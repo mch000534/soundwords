@@ -158,6 +158,56 @@ async function loadModels() {
   showModels();
 }
 
+function termInput(term, key, label) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.placeholder = label;
+  input.setAttribute('aria-label', label);
+  input.value = term[key];
+  input.addEventListener('input', () => {
+    term[key] = input.value;
+    save();
+  });
+  input.addEventListener('keydown', (event) => {
+    // 229 is the Enter that confirms a word in a Chinese input method.
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) addTerm();
+  });
+  return input;
+}
+
+function termRow(term) {
+  const row = document.createElement('div');
+  row.className = 'term';
+  const arrow = document.createElement('span');
+  arrow.textContent = '→';
+  const remove = document.createElement('button');
+  remove.textContent = '移除';
+  remove.addEventListener('click', () => {
+    settings.glossary = settings.glossary.filter((other) => other !== term);
+    showGlossary();
+    save();
+  });
+  row.append(termInput(term, 'source', '原文'), arrow, termInput(term, 'translation', '譯法'), remove);
+  return row;
+}
+
+function showGlossary() {
+  $('glossary').hidden = !settings.glossary.length;
+  $('glossary').replaceChildren(...settings.glossary.map(termRow));
+}
+
+/** Moves to the unused last row if there is one, instead of piling up empty rows. */
+function addTerm() {
+  const last = settings.glossary.at(-1);
+  if (!last || last.source.trim() || last.translation.trim()) {
+    settings.glossary.push({ source: '', translation: '' });
+    showGlossary();
+  }
+  $('glossary').lastElementChild.querySelector('input').focus();
+}
+
 function showAll() {
   for (const group of document.querySelectorAll('.segments')) {
     const value = settings[group.dataset.setting];
@@ -166,6 +216,7 @@ function showAll() {
   $('translation-settings').hidden = settings.display === 'source';
   $('microphone').value = settings.microphone ?? '';
   showTarget();
+  showGlossary();
   $('prompt').value = settings.prompt;
   showRecording();
   showStyle();
@@ -236,6 +287,8 @@ $('target-other').addEventListener('change', (event) => {
   settings.target = language;
   save();
 });
+
+$('term-add').addEventListener('click', addTerm);
 
 $('prompt').addEventListener('input', (event) => {
   settings.prompt = event.target.value;

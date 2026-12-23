@@ -109,14 +109,7 @@ pub async fn try_translation(app: AppHandle) -> Reply<Trial> {
     let started = Instant::now();
     let translation = state
         .llm
-        .translate(
-            &endpoint,
-            &settings.target,
-            &settings.prompt,
-            &[],
-            source,
-            |_| {},
-        )
+        .translate(&endpoint, &settings.guide(), &[], source, |_| {})
         .await
         .map_err(explain)?;
     Ok(Trial {

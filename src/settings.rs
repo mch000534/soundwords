@@ -6,7 +6,7 @@ use anyhow::Result;
 use security_framework::passwords;
 use serde::{Deserialize, Serialize};
 
-use crate::llm::{Endpoint, Provider};
+use crate::llm::{Endpoint, Guide, Provider, Term};
 use crate::session::EngineKind;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -92,6 +92,8 @@ pub struct Settings {
     pub target: String,
     /// The user's own additions to the translator's system prompt.
     pub prompt: String,
+    /// As typed in the settings window, so entries may still be incomplete.
+    pub glossary: Vec<Term>,
     pub provider: Provider,
     pub save_audio: bool,
     pub save_text: bool,
@@ -110,6 +112,7 @@ impl Default for Settings {
             display: Display::default(),
             target: "written".into(),
             prompt: String::new(),
+            glossary: Vec::new(),
             provider: Provider::default(),
             save_audio: false,
             save_text: false,
@@ -141,6 +144,24 @@ impl Settings {
         let draft = path.with_extension("tmp");
         fs::write(&draft, serde_json::to_vec_pretty(self)?)?;
         Ok(fs::rename(draft, path)?)
+    }
+
+    /// The translator's instructions, leaving out dictionary entries that are not filled in yet.
+    pub fn guide(&self) -> Guide {
+        let glossary = self
+            .glossary
+            .iter()
+            .map(|term| Term {
+                source: term.source.trim().to_owned(),
+                translation: term.translation.trim().to_owned(),
+            })
+            .filter(|term| !term.source.is_empty() && !term.translation.is_empty())
+            .collect();
+        Guide {
+            target: self.target.clone(),
+            prompt: self.prompt.clone(),
+            glossary,
+        }
     }
 
     pub fn endpoint(&self, key: Option<String>) -> Endpoint {
@@ -208,6 +229,20 @@ mod tests {
         assert_eq!(settings.endpoint(None).url, "http://llm.local:11434/v1/");
         assert_eq!(settings.target, "written");
         assert_eq!(settings.prompt, "");
+        assert!(settings.glossary.is_empty());
+    }
+
+    #[test]
+    fn unfinished_dictionary_entries_are_not_used() {
+        let term = |source: &str, translation: &str| Term {
+            source: source.into(),
+            translation: translation.into(),
+        };
+        let settings = Settings {
+            glossary: vec![term(" 阿Ken ", "Ken "), term("中環", " "), term("", "x")],
+            ..Default::default()
+        };
+        assert_eq!(settings.guide().glossary, [term("阿Ken", "Ken")]);
     }
 
     #[test]

@@ -176,6 +176,31 @@ textarea {
   resize: vertical;
 }
 
+#glossary {
+  max-height: 260px;
+  padding: 8px 14px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.term {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.term + .term {
+  margin-top: 6px;
+}
+
+.term > input {
+  flex: 1 1 0;
+}
+
+.term > span {
+  color: var(--dim);
+}
+
 .row.tall {
   align-items: flex-start;
 }

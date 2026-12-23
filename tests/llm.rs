@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
-use st_captions::llm::{Client, Endpoint, Exchange, Provider};
+use st_captions::llm::{Client, Endpoint, Exchange, Guide, Provider, Term};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -67,6 +67,14 @@ fn endpoint(provider: Provider, url: &str) -> Endpoint {
     }
 }
 
+fn guide(target: &str, prompt: &str) -> Guide {
+    Guide {
+        target: target.into(),
+        prompt: prompt.into(),
+        glossary: Vec::new(),
+    }
+}
+
 #[tokio::test]
 async fn openai_format_streams_text_split_inside_a_character() {
     let stream = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n\
@@ -93,8 +101,7 @@ async fn openai_format_streams_text_split_inside_a_character() {
         .unwrap()
         .translate(
             &endpoint(Provider::OpenAi, &url),
-            "written",
-            "",
+            &guide("written", ""),
             &history,
             "我哋聽日去",
             |t| updates.push(t.to_owned()),
@@ -141,7 +148,7 @@ async fn anthropic_steps_down_from_unsupported_thinking_and_remembers() {
     for _ in 0..2 {
         assert_eq!(
             client
-                .translate(&endpoint, "en", "", &[], "你好", |_| {})
+                .translate(&endpoint, &guide("en", ""), &[], "你好", |_| {})
                 .await
                 .unwrap(),
             "Hello"
@@ -180,8 +187,7 @@ async fn inline_thinking_is_never_shown() {
         .unwrap()
         .translate(
             &endpoint(Provider::Custom, &url),
-            "written",
-            "",
+            &guide("written", ""),
             &[],
             "好啦",
             |t| updates.push(t.to_owned()),
@@ -207,7 +213,7 @@ async fn errors_are_explained() {
     let endpoint = endpoint(Provider::OpenAi, &url);
 
     let error = client
-        .translate(&endpoint, "en", "", &[], "你好", |_| {})
+        .translate(&endpoint, &guide("en", ""), &[], "你好", |_| {})
         .await
         .unwrap_err()
         .to_string();
@@ -216,7 +222,7 @@ async fn errors_are_explained() {
         "API key 無效或沒有權限（401）Incorrect API key provided"
     );
     let error = client
-        .translate(&endpoint, "en", "", &[], "你好", |_| {})
+        .translate(&endpoint, &guide("en", ""), &[], "你好", |_| {})
         .await
         .unwrap_err()
         .to_string();
@@ -260,7 +266,13 @@ async fn the_users_prompt_is_added_after_the_built_in_instructions() {
         (Provider::OpenAi, " \n"),
     ] {
         client
-            .translate(&endpoint(provider, &url), "en", prompt, &[], "你好", |_| {})
+            .translate(
+                &endpoint(provider, &url),
+                &guide("en", prompt),
+                &[],
+                "你好",
+                |_| {},
+            )
             .await
             .unwrap();
     }
@@ -277,4 +289,37 @@ async fn the_users_prompt_is_added_after_the_built_in_instructions() {
     }
     let blank = requests[2].body["messages"][0]["content"].as_str().unwrap();
     assert!(!blank.contains("The user has added"));
+}
+
+#[tokio::test]
+async fn the_dictionary_is_listed_before_the_users_prompt() {
+    let reply = b"data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\n".to_vec();
+    let (url, requests) = serve(vec![(200, vec![reply.clone()]), (200, vec![reply])]).await;
+    let client = Client::new().unwrap();
+    let endpoint = endpoint(Provider::OpenAi, &url);
+    let mut guide = guide("en", "語氣正式");
+    client
+        .translate(&endpoint, &guide, &[], "你好", |_| {})
+        .await
+        .unwrap();
+    for (source, translation) in [("阿Ken", "Ken"), ("港鐵", "MTR")] {
+        guide.glossary.push(Term {
+            source: source.into(),
+            translation: translation.into(),
+        });
+    }
+    client
+        .translate(&endpoint, &guide, &[], "你好", |_| {})
+        .await
+        .unwrap();
+
+    let requests = requests.lock().unwrap();
+    let system = |index: usize| {
+        requests[index].body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+    };
+    assert!(!system(0).contains("dictionary"));
+    assert!(system(1).contains("\n\n阿Ken → Ken\n港鐵 → MTR\n\n"));
+    assert!(system(1).ends_with("\n\n語氣正式"));
 }

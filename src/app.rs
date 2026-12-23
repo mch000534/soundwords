@@ -127,7 +127,7 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         overlay::place(app)?;
     }
     // Earlier translations would keep steering the model towards the old instructions.
-    if before.target != after.target || before.prompt != after.prompt {
+    if before.guide() != after.guide() {
         state.history.lock().unwrap().clear();
     }
     if state.listening() && (before.engine != after.engine || before.microphone != after.microphone)

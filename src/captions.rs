@@ -8,7 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
 use crate::engine::Event;
-use crate::llm::{Endpoint, Exchange};
+use crate::llm::{Endpoint, Exchange, Guide};
 use crate::model;
 use crate::recorder::{self, RecordOptions};
 use crate::session::{self, EngineKind};
@@ -145,8 +145,8 @@ fn show(app: &AppHandle, id: &mut u64, event: Event) {
                     translating,
                 },
             );
-            if let Some((endpoint, target)) = translator {
-                tauri::async_runtime::spawn(translate(app.clone(), *id, endpoint, target, text));
+            if let Some((endpoint, guide)) = translator {
+                tauri::async_runtime::spawn(translate(app.clone(), *id, endpoint, guide, text));
             }
             *id = state.next_caption();
         }
@@ -154,8 +154,8 @@ fn show(app: &AppHandle, id: &mut u64, event: Event) {
     }
 }
 
-/// Where to translate and into what, or `None` if the user only wants, or can only get, the original.
-fn translator(state: &State) -> Option<(Endpoint, String)> {
+/// Where to translate and how, or `None` if the user only wants, or can only get, the original.
+fn translator(state: &State) -> Option<(Endpoint, Guide)> {
     let settings = state.settings();
     if settings.display == Display::Source {
         return None;
@@ -164,16 +164,15 @@ fn translator(state: &State) -> Option<(Endpoint, String)> {
     let ready = !endpoint.model.is_empty()
         && !endpoint.url.is_empty()
         && (endpoint.key.is_some() || settings.provider.self_hosted());
-    ready.then_some((endpoint, settings.target))
+    ready.then(|| (endpoint, settings.guide()))
 }
 
-async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, target: String, source: String) {
+async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, source: String) {
     let state = app.state::<State>();
-    let prompt = state.settings().prompt;
     let history: Vec<Exchange> = state.history.lock().unwrap().iter().cloned().collect();
     let result = state
         .llm
-        .translate(&endpoint, &target, &prompt, &history, &source, |text| {
+        .translate(&endpoint, &guide, &history, &source, |text| {
             let _ = app.emit(
                 "translation",
                 Translation {

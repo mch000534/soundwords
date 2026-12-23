@@ -142,3 +142,26 @@ fn original_text_is_flushed_after_each_caption() {
     assert!(transcript.contains("我哋"), "{transcript}");
     fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn recordings_are_private_to_the_user() {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = std::env::temp_dir().join(format!("st-private-{}", std::process::id()));
+    let recorder = Recorder::start(
+        &directory,
+        RecordOptions {
+            audio: true,
+            text: true,
+        },
+    )
+    .unwrap();
+    for path in [recorder.wav_path(), recorder.text_path()] {
+        let mode = std::fs::metadata(path.unwrap())
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    drop(recorder);
+    std::fs::remove_dir_all(directory).unwrap();
+}

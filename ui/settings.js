@@ -9,7 +9,7 @@ const SELF_HOSTED = {
 };
 const ENGINE_NOTES = {
   apple: '逐字即時顯示，不用下載，聲音不會離開這部 Mac。',
-  qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電；真人錄音測試中較 Apple 準確。',
+  qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。',
 };
 const UNITS = {
   size: (v) => `${v} px`,
@@ -112,6 +112,29 @@ function showModels() {
   fillSelect($('model'), options, model);
 }
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+/** Says where captions go when they are translated, and warns if they travel unencrypted. */
+function showSharing() {
+  const { provider } = settings;
+  const selfHosted = provider in SELF_HOSTED;
+  let url;
+  try {
+    url = new URL(account().url || (provider === 'ollama' ? SELF_HOSTED.ollama : ''));
+  } catch {
+    // Not filled in yet, or not an address.
+  }
+  const local = selfHosted && LOCAL_HOSTS.includes(url?.hostname);
+  const receiver = selfHosted ? url?.host || t('你填寫的伺服器') : $('provider').selectedOptions[0].text;
+  setText(
+    $('sharing-note'),
+    local
+      ? '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。'
+      : `${t('翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。錄音不會傳送。')}`,
+  );
+  $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
+}
+
 function showProvider() {
   const { provider } = settings;
   const selfHosted = provider in SELF_HOSTED;
@@ -119,6 +142,7 @@ function showProvider() {
   $('url-row').hidden = !selfHosted;
   $('url').placeholder = t(SELF_HOSTED[provider] ?? '');
   $('url').value = account().url;
+  showSharing();
   $('key').value = '';
   $('key').placeholder = t(hasKey ? '已儲存在 macOS 鑰匙圈' : selfHosted ? '沒有就留空' : '貼上你的 API key');
   setText($('key-save'), hasKey ? '移除' : '儲存');
@@ -189,6 +213,9 @@ function termRow(term) {
     showGlossary();
     save();
   });
+  const nameButton = () => remove.setAttribute('aria-label', `${t('移除')} ${term.source}`.trim());
+  row.addEventListener('input', nameButton);
+  nameButton();
   row.append(termInput(term, 'source', '原文'), arrow, termInput(term, 'translation', '譯法'), remove);
   return row;
 }
@@ -311,6 +338,7 @@ $('provider').addEventListener('change', async (event) => {
 });
 $('url').addEventListener('change', async (event) => {
   account().url = event.target.value.trim();
+  showSharing();
   await saveNow();
   loadModels();
 });
@@ -420,7 +448,7 @@ listen('listening', ({ payload }) => {
   showHint(listening ? '對着咪高峰說話，字幕會即時出現。' : '按「開始收音」，字幕會出現在螢幕頂部。');
 });
 listen('notice', ({ payload }) => {
-  if (payload.kind !== 'info') showHint(payload.text, payload.kind === 'error');
+  if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');
 });
 listen('settings', ({ payload }) => {
   // The menu bar can change the display mode; everything else is edited here.

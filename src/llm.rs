@@ -3,7 +3,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-use reqwest::{RequestBuilder, Response, StatusCode};
+use reqwest::header::HeaderValue;
+use reqwest::{RequestBuilder, Response, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -81,11 +82,20 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
+    /// Keys are marked sensitive so they never show up in debug output.
     fn authorize(&self, request: RequestBuilder) -> RequestBuilder {
         match (&self.key, self.provider) {
-            (Some(key), Provider::Anthropic) => request
-                .header("x-api-key", key)
-                .header("anthropic-version", "2026-10-21"),
+            (Some(key), Provider::Anthropic) => {
+                let request = request.header("anthropic-version", "2026-10-21");
+                match HeaderValue::from_str(key) {
+                    Ok(mut key) => {
+                        key.set_sensitive(true);
+                        request.header("x-api-key", key)
+                    }
+                    // Lets the request fail with an explanation.
+                    Err(_) => request.header("x-api-key", key),
+                }
+            }
             (Some(key), _) => request.bearer_auth(key),
             (None, _) => request,
         }
@@ -95,6 +105,12 @@ impl Endpoint {
         format!("{}/{path}", self.url.trim_end_matches('/'))
     }
 }
+
+/// Limits, in bytes, that keep a faulty server from filling the memory. A streamed reply is
+/// mostly event wrapping, and may include the model's thinking.
+const MAX_REPLY: usize = 4 << 20;
+const MAX_MODEL_LIST: usize = 16 << 20;
+const MAX_ERROR: usize = 64 << 10;
 
 /// An earlier caption and its translation, sent along so names and pronouns stay consistent.
 #[derive(Debug, Clone)]
@@ -132,6 +148,8 @@ impl Client {
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(6))
             .read_timeout(Duration::from_secs(20))
+            // Following one would hand the key and the captions to another address.
+            .redirect(redirect::Policy::none())
             .build()?;
         Ok(Self {
             http,
@@ -154,7 +172,8 @@ impl Client {
             "models"
         };
         let request = endpoint.authorize(self.http.get(endpoint.path(path)));
-        let page: Page = check(send(request).await?).await?.json().await.context(t(
+        let body = read_body(check(send(request).await?).await?, MAX_MODEL_LIST).await;
+        let page: Page = serde_json::from_slice(&body).context(t(
             "看不懂伺服器回傳的 model 清單",
             "Could not read the server's model list",
         ))?;
@@ -182,11 +201,16 @@ impl Client {
             .await?;
         let mut lines = Lines::default();
         let mut written = String::new();
+        let mut received = 0;
         while let Some(chunk) = response
             .chunk()
             .await
             .context(t("LLM 連線中斷", "The connection to the LLM was lost"))?
         {
+            received += chunk.len();
+            if received > MAX_REPLY {
+                bail!(t("LLM 的回覆太長", "The LLM's reply is too long"));
+            }
             for line in lines.push(&chunk) {
                 let Some(delta) = read_event(&line)? else {
                     continue;
@@ -317,12 +341,26 @@ async fn send(request: RequestBuilder) -> Result<Response> {
     })
 }
 
+/// Reads at most about `limit` bytes; whatever follows is dropped.
+async fn read_body(mut response: Response, limit: usize) -> Vec<u8> {
+    let mut body = Vec::new();
+    while let Ok(Some(chunk)) = response.chunk().await {
+        body.extend_from_slice(&chunk);
+        if body.len() >= limit {
+            break;
+        }
+    }
+    body
+}
+
+/// The error's own text is safe to show over other apps; what the server said is in its source.
 async fn check(response: Response) -> Result<Response> {
     let status = response.status();
     if status.is_success() {
         return Ok(response);
     }
-    let body = response.text().await.unwrap_or_default();
+    let body = read_body(response, MAX_ERROR).await;
+    let body = String::from_utf8_lossy(&body).into_owned();
     let summary = match status.as_u16() {
         401 | 403 => t(
             "API key 無效或沒有權限",
@@ -341,6 +379,10 @@ async fn check(response: Response) -> Result<Response> {
             "LLM 伺服器暫時出錯",
             "The LLM server has a temporary problem",
         ),
+        300..=399 => t(
+            "伺服器要求轉到另一個地址，請直接填寫最終地址",
+            "The server redirects elsewhere. Enter its final address instead.",
+        ),
         _ => t("LLM 不接受這個請求", "The LLM rejected the request"),
     };
     let detail = serde_json::from_str(&body)
@@ -348,8 +390,13 @@ async fn check(response: Response) -> Result<Response> {
         .and_then(|body| error_message(&body))
         .unwrap_or(body);
     let detail: String = detail.chars().take(200).collect();
-    let (open, close) = (t("（", " ("), t("）", ") "));
-    bail!("{summary}{open}{}{close}{detail}", status.as_u16())
+    let (open, close) = (t("（", " ("), t("）", ")"));
+    let summary = format!("{summary}{open}{}{close}", status.as_u16());
+    Err(if detail.trim().is_empty() {
+        anyhow!(summary)
+    } else {
+        anyhow!(detail).context(summary)
+    })
 }
 
 /// Providers put errors in an `error` object, a bare string, or an array holding either.
@@ -372,10 +419,7 @@ fn read_event(line: &str) -> Result<Option<String>> {
         return Ok(None);
     };
     if let Some(message) = error_message(&event) {
-        bail!(
-            "{}{message}",
-            t("LLM 中途出錯：", "The LLM failed midway: ")
-        );
+        return Err(anyhow!(message).context(t("LLM 中途出錯", "The LLM failed midway")));
     }
     let text = event
         .pointer("/choices/0/delta/content")
@@ -425,8 +469,10 @@ struct Lines(Vec<u8>);
 
 impl Lines {
     fn push(&mut self, chunk: &[u8]) -> Vec<String> {
+        let end = chunk.iter().rposition(|&byte| byte == b'\n');
+        let end = end.map(|end| self.0.len() + end);
         self.0.extend_from_slice(chunk);
-        let Some(end) = self.0.iter().rposition(|&byte| byte == b'\n') else {
+        let Some(end) = end else {
             return Vec::new();
         };
         let complete: Vec<u8> = self.0.drain(..=end).collect();

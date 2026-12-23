@@ -19,7 +19,7 @@
       <section>
         <div class="row">
           <span>介面語言（Language）</span>
-          <div class="segments" data-setting="language">
+          <div class="segments" data-setting="language" role="radiogroup" aria-label="介面語言（Language）">
             <label><input type="radio" name="language" value="zh" />繁體中文</label>
             <label><input type="radio" name="language" value="en" />English</label>
           </div>
@@ -34,7 +34,7 @@
         </label>
         <div class="row">
           <span>語音辨識</span>
-          <div class="segments" data-setting="engine">
+          <div class="segments" data-setting="engine" role="radiogroup" aria-label="語音辨識">
             <label><input type="radio" name="engine" value="apple" />Apple 內置</label>
             <label><input type="radio" name="engine" value="qwen" />Qwen3-ASR</label>
           </div>
@@ -51,6 +51,7 @@
         <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" /></label>
         <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" /></label>
         <p class="note">預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，唔包括譯文。檔案只會留在本機，設定由下一次開始收音生效。</p>
+        <p class="note">錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。</p>
         <div class="row">
           <span>保存位置</span>
           <div class="group">
@@ -65,7 +66,7 @@
       <section>
         <div class="row">
           <span>顯示</span>
-          <div class="segments" data-setting="display">
+          <div class="segments" data-setting="display" role="radiogroup" aria-label="顯示">
             <label><input type="radio" name="display" value="source" />只有原文</label>
             <label><input type="radio" name="display" value="translation" />只有譯文</label>
             <label><input type="radio" name="display" value="both" />兩者</label>
@@ -99,10 +100,12 @@
               <option value="custom">自訂（OpenAI 兼容）</option>
             </select>
           </label>
+          <p class="note" id="sharing-note"></p>
           <label class="row" id="url-row">
             <span>伺服器地址</span>
             <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
           </label>
+          <p class="note error" id="url-warning" role="status" hidden>這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。</p>
           <div class="row" id="key-row">
             <label for="key">API key</label>
             <div class="group">
@@ -130,7 +133,7 @@
           <p class="note">指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。</p>
           <div class="row tall">
             <label for="prompt">系統提示詞</label>
-            <textarea id="prompt" rows="4" spellcheck="false" placeholder="例如：這是醫學講座。「阿Ken」譯成 Ken，語氣要正式。"></textarea>
+            <textarea id="prompt" rows="4" spellcheck="false" placeholder="例如：這是科技講座，語氣要輕鬆。"></textarea>
           </div>
           <p class="note">可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。</p>
           <div class="row">
@@ -138,6 +141,7 @@
             <button id="try">測試翻譯</button>
           </div>
         </div>
+        <p class="note">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>
       </section>
 
       <h2>原文字樣式</h2>

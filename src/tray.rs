@@ -3,8 +3,9 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry, include_image};
 
-use crate::app::{self, Notice, State};
+use crate::app::{self, State};
 use crate::language::t;
+use crate::recorder::RecordOptions;
 use crate::settings::Display;
 use crate::{captions, overlay};
 
@@ -57,7 +58,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| {
             if let Err(error) = choose(app, event.id().as_ref()) {
-                app::notify(app, Notice::Error, &format!("{error:#}"));
+                app::notify_error(app, &error);
             }
         })
         .build(app)?;
@@ -106,12 +107,20 @@ pub fn sync(app: &AppHandle) {
         include_image!("icons/tray-idle.png")
     };
     let _ = tray.icon.set_icon_templated(Some(image));
+    let record = *state.record.lock().unwrap();
+    let _ = tray.icon.set_title(Some(match (listening, record) {
+        (true, RecordOptions { audio: true, .. }) => t("錄音中", "Recording"),
+        (true, RecordOptions { text: true, .. }) => t("記錄中", "Saving text"),
+        _ => "",
+    }));
     let _ = tray.listen.set_text(if listening {
         t("停止收音", "Stop Listening")
     } else {
         t("開始收音", "Start Listening")
     });
-    let _ = tray.icon.set_tooltip(Some(t("即時字幕", "Live Captions")));
+    let _ = tray
+        .icon
+        .set_tooltip(Some(t("即時字幕", "Cantonese Captions")));
     let _ = tray.display.set_text(t("顯示", "Show"));
     let _ = tray.unlock.set_text(t("移動字幕", "Move Captions"));
     let _ = tray

@@ -215,18 +215,18 @@ async fn errors_are_explained() {
     let error = client
         .translate(&endpoint, &guide("en", ""), &[], "你好", |_| {})
         .await
-        .unwrap_err()
-        .to_string();
+        .unwrap_err();
+    // The captions only show the summary; the server's own words stay in the settings window.
+    assert_eq!(error.to_string(), "API key 無效或沒有權限（401）");
     assert_eq!(
-        error,
-        "API key 無效或沒有權限（401）Incorrect API key provided"
+        format!("{error:#}"),
+        "API key 無效或沒有權限（401）: Incorrect API key provided"
     );
     let error = client
         .translate(&endpoint, &guide("en", ""), &[], "你好", |_| {})
         .await
-        .unwrap_err()
-        .to_string();
-    assert_eq!(error, "LLM 中途出錯：Overloaded");
+        .unwrap_err();
+    assert_eq!(format!("{error:#}"), "LLM 中途出錯: Overloaded");
 }
 
 #[tokio::test]
@@ -322,4 +322,49 @@ async fn the_dictionary_is_listed_before_the_users_prompt() {
     assert!(!system(0).contains("dictionary"));
     assert!(system(1).contains("\n\n阿Ken → Ken\n港鐵 → MTR\n\n"));
     assert!(system(1).ends_with("\n\n語氣正式"));
+}
+
+#[tokio::test]
+async fn redirects_are_refused_so_the_key_stays_put() {
+    let (elsewhere, stolen) = serve(vec![(200, vec![])]).await;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let _ = socket.read(&mut [0; 8192]).await.unwrap();
+        let reply = format!(
+            "HTTP/1.1 307 X\r\nlocation: {elsewhere}/messages\r\nconnection: close\r\ncontent-length: 0\r\n\r\n"
+        );
+        socket.write_all(reply.as_bytes()).await.unwrap();
+    });
+    let error = Client::new()
+        .unwrap()
+        .translate(
+            &endpoint(Provider::Anthropic, &url),
+            &guide("en", ""),
+            &[],
+            "你好",
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("（307）"), "{error}");
+    assert!(stolen.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn an_endless_reply_is_cut_off() {
+    let (url, _) = serve(vec![(200, vec![vec![b'x'; 5 << 20]])]).await;
+    let error = Client::new()
+        .unwrap()
+        .translate(
+            &endpoint(Provider::Custom, &url),
+            &guide("en", ""),
+            &[],
+            "你好",
+            |_| {},
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "LLM 的回覆太長");
 }

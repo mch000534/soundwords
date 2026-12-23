@@ -4,14 +4,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
+use serde::Serialize;
 use time::{OffsetDateTime, format_description};
 
+use crate::files::create_private;
 use crate::language::t;
 
 /// One second of 16 kHz mono 16-bit audio.
 const SYNC_INTERVAL: u32 = 32_000;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct RecordOptions {
     pub audio: bool,
     pub text: bool,
@@ -77,7 +79,7 @@ impl Recorder {
 
         let wav = match &wav_path {
             Some(path) => {
-                let mut file = File::create(path).context(t(
+                let mut file = create_private(path).context(t(
                     "無法建立原文錄音",
                     "Could not create the audio recording",
                 ))?;
@@ -93,13 +95,13 @@ impl Recorder {
         let transcript = match &text_path {
             Some(path) => {
                 let mut writer = BufWriter::new(
-                    File::create(path)
+                    create_private(path)
                         .context(t("無法建立原文字檔", "Could not create the transcript"))?,
                 );
                 writeln!(
                     writer,
                     "{}",
-                    t("即時字幕原文記錄", "Live Captions transcript")
+                    t("即時字幕原文記錄", "Cantonese Captions transcript")
                 )?;
                 let started = now.format(&format_description::parse_borrowed::<3>(
                     "[year]-[month]-[day] [hour]:[minute]:[second]",

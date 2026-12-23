@@ -4,6 +4,7 @@ pub mod audio;
 mod captions;
 mod commands;
 pub mod engine;
+mod files;
 mod fonts;
 pub mod hongkong;
 pub mod language;

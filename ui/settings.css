@@ -7,6 +7,9 @@
   --dim: #6e6e73;
   --control: rgb(0 0 0 / 0.06);
   --accent: #2f5fd0;
+  /* Behind white text, so dark enough in both themes. */
+  --fill: #2f5fd0;
+  --fill-active: #c02626;
   --danger: #c02626;
 }
 
@@ -122,6 +125,10 @@ section {
   margin: 0;
   padding: 8px 14px;
   color: var(--dim);
+}
+
+.note.error {
+  color: var(--danger);
 }
 
 .note:empty {
@@ -254,13 +261,13 @@ button.primary {
   height: 34px;
   padding: 0 20px;
   border-radius: 8px;
-  background: var(--accent);
+  background: var(--fill);
   color: #fff;
   font-weight: 600;
 }
 
 button.primary.active {
-  background: var(--danger);
+  background: var(--fill-active);
 }
 
 .segments {
@@ -281,7 +288,7 @@ button.primary.active {
 }
 
 .segments label:has(:checked) {
-  background: var(--accent);
+  background: var(--fill);
   color: #fff;
 }
 

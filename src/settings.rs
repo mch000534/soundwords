@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 
 use anyhow::Result;
 use security_framework::passwords;
 use serde::{Deserialize, Serialize};
 
+use crate::files::create_private;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
 use crate::session::EngineKind;
@@ -145,7 +147,7 @@ impl Settings {
 
     pub fn save(&self, path: &Path) -> Result<()> {
         let draft = path.with_extension("tmp");
-        fs::write(&draft, serde_json::to_vec_pretty(self)?)?;
+        create_private(&draft)?.write_all(&serde_json::to_vec_pretty(self)?)?;
         Ok(fs::rename(draft, path)?)
     }
 

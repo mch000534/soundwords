@@ -1,7 +1,7 @@
 /** English wording, keyed by the Chinese text used in the HTML and scripts. */
 const ENGLISH = {
   // Settings window
-  '即時字幕': 'Live Captions',
+  '即時字幕': 'Cantonese Captions',
   '未開始': 'Not listening',
   '正在收音': 'Listening',
   '開始收音': 'Start Listening',
@@ -20,8 +20,8 @@ const ENGLISH = {
   'Apple 內置': 'Apple built-in',
   '逐字即時顯示，不用下載，聲音不會離開這部 Mac。':
     'Shows words as you speak, with nothing to download. Audio never leaves this Mac.',
-  '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電；真人錄音測試中較 Apple 準確。':
-    'Open-source model. Audio never leaves this Mac. Runs on the CPU, so captions lag by a second or two and use more power; more accurate than Apple in tests with real recordings.',
+  '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。':
+    'Open-source model. Audio never leaves this Mac. Runs on the CPU, so captions lag by a second or two and use more power.',
   '下載模型（約 880 MB）': 'Download model (about 880 MB)',
   '暫停下載': 'Pause download',
   '繼續下載': 'Resume download',
@@ -34,6 +34,8 @@ const ENGLISH = {
   '保存原文字': 'Save transcript',
   '預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，唔包括譯文。檔案只會留在本機，設定由下一次開始收音生效。':
     'Off by default. When on, each listening session saves a 16 kHz mono WAV and/or a TXT. The TXT holds only the original text and times, not translations. Files stay on this Mac. Changes apply from the next session.',
+  '錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。':
+    'Before recording or transcribing other people, tell them and get their consent; some places require it by law. While saving, the menu bar icon shows “Recording” or “Saving text”.',
   '保存位置': 'Save to',
   '選擇資料夾…': 'Choose Folder…',
   '打開資料夾': 'Open Folder',
@@ -55,6 +57,14 @@ const ENGLISH = {
   '例如：法文、台灣國語、正式公文': 'e.g. French, Taiwanese Mandarin',
   'LLM 供應商': 'LLM provider',
   '自訂（OpenAI 兼容）': 'Custom (OpenAI-compatible)',
+  '你填寫的伺服器': 'the server you enter',
+  '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。':
+    'The text of each caption is translated by a server on this Mac. If it uses a cloud model, the text still leaves this Mac.',
+  '翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：':
+    'When translating, the text of each caption, up to three earlier ones, your dictionary and your system prompt are sent over the network to: ',
+  '。錄音不會傳送。': '. Audio is never sent.',
+  '這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。':
+    'This address uses unencrypted http://. Others on the network may see your API key and captions. Use it only on a network you trust, or switch to https://.',
   '伺服器地址': 'Server address',
   '例如 http://192.168.1.20:8000/v1': 'e.g. http://192.168.1.20:8000/v1',
   '已儲存在 macOS 鑰匙圈': 'Saved in the macOS Keychain',
@@ -77,10 +87,12 @@ const ENGLISH = {
   '指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。':
     'Set how names, places or terms are translated, e.g. “港鐵 → MTR”. A term is used once both sides are filled in, starting with the next caption. After changing the translation language, check that your terms still fit.',
   '系統提示詞': 'System prompt',
-  '例如：這是醫學講座。「阿Ken」譯成 Ken，語氣要正式。': 'e.g. This is a medical lecture. Use a formal tone.',
+  '例如：這是科技講座，語氣要輕鬆。': 'e.g. This is a tech talk. Keep the tone casual.',
   '可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。':
     'Optional. Added after the built-in translation rules, starting with the next caption. Longer prompts may slow translation down.',
   '選一個反應快的 model，字幕會跟得更貼。': 'A fast model keeps captions closer to the speech.',
+  '字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。':
+    'Captions and translations are generated automatically and can be wrong even when they read well. Do not rely on them alone for medical, legal or other important decisions.',
   '測試翻譯': 'Test Translation',
   '翻譯中…': 'Translating…',
 
@@ -143,7 +155,7 @@ while (walker.nextNode()) {
   const text = walker.currentNode.data.trim();
   if (text in ENGLISH) texts.set(walker.currentNode, text);
 }
-for (const name of ['placeholder', 'title']) {
+for (const name of ['placeholder', 'title', 'aria-label']) {
   for (const element of document.querySelectorAll(`[${name}]`)) {
     attributes.push([element, name, element.getAttribute(name)]);
   }

@@ -15,5 +15,7 @@ cp target/release/st-captions "$app/Contents/MacOS/st-captions"
 # macOS ties the microphone permission and saved API keys to the signature, so a real
 # identity keeps them across rebuilds. "-" signs ad hoc when there is none.
 identity=$(security find-identity -v -p codesigning | awk '/^ *1\)/ { print $2 }')
-codesign --force --sign "${identity:--}" "$app"
+# The hardened runtime keeps other programs from loading code into the app and borrowing its
+# microphone permission and keys; the entitlement lets it still use the microphone.
+codesign --force --options runtime --entitlements entitlements.plist --sign "${identity:--}" "$app"
 echo "$PWD/$app"

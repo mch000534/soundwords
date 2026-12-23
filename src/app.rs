@@ -10,11 +10,16 @@ use tauri::{
     ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
     WindowEvent,
 };
+use tokio::sync::Semaphore;
 
 use crate::language::t;
 use crate::llm::{Client, Exchange, Provider};
+use crate::recorder::RecordOptions;
 use crate::settings::{self, Settings};
 use crate::{captions, commands, language, model, overlay, tray};
+
+/// Translations in progress at the same time; later captions wait their turn.
+const TRANSLATIONS: usize = 3;
 
 pub struct State {
     pub data: PathBuf,
@@ -24,6 +29,10 @@ pub struct State {
     pub history: Mutex<VecDeque<Exchange>>,
     /// Cancel flag of the running model download.
     pub download: Mutex<Option<Arc<AtomicBool>>>,
+    /// What the running session saves to disk.
+    pub record: Mutex<RecordOptions>,
+    /// Limits how many captions are translated at once.
+    pub translating: Semaphore,
     settings: Mutex<Settings>,
     keys: Mutex<HashMap<Provider, Option<String>>>,
     next_caption: AtomicU64,
@@ -41,6 +50,8 @@ impl State {
             llm: Client::new()?,
             session: Mutex::default(),
             history: Mutex::default(),
+            record: Mutex::default(),
+            translating: Semaphore::new(TRANSLATIONS),
             download: Mutex::default(),
             keys: Mutex::default(),
             next_caption: AtomicU64::new(1),
@@ -115,6 +126,19 @@ pub fn notify(app: &AppHandle, kind: Notice, text: &str) {
     let _ = app.emit("notice", serde_json::json!({ "kind": kind, "text": text }));
 }
 
+/// The captions show only a summary, as other people may see the screen. The settings window
+/// also shows the cause, which can quote the server.
+pub fn notify_error(app: &AppHandle, error: &anyhow::Error) {
+    let _ = app.emit(
+        "notice",
+        serde_json::json!({
+            "kind": Notice::Error,
+            "text": error.to_string(),
+            "detail": format!("{error:#}"),
+        }),
+    );
+}
+
 pub fn listening_changed(app: &AppHandle) {
     let _ = app.emit("listening", app.state::<State>().listening());
     tray::sync(app);
@@ -156,7 +180,7 @@ pub fn set_preview(app: &AppHandle, preview: bool) {
 }
 
 fn title() -> &'static str {
-    t("即時字幕", "Live Captions")
+    t("即時字幕", "Cantonese Captions")
 }
 
 pub fn open_settings(app: &AppHandle) -> Result<()> {

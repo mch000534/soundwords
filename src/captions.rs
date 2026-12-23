@@ -55,6 +55,11 @@ pub fn start(app: &AppHandle) {
         }
         *session = Some(stop.clone());
     }
+    let record = RecordOptions {
+        audio: settings.save_audio,
+        text: settings.save_text,
+    };
+    *state.record.lock().unwrap() = record;
     app::listening_changed(app);
     if settings.engine == EngineKind::Qwen {
         app::notify(
@@ -69,10 +74,7 @@ pub fn start(app: &AppHandle) {
         microphone: settings.microphone,
         qwen_model: model::qwen_dir(&state.data),
         voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
-        record: RecordOptions {
-            audio: settings.save_audio,
-            text: settings.save_text,
-        },
+        record,
         recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
     };
     let app = app.clone();
@@ -81,7 +83,7 @@ pub fn start(app: &AppHandle) {
         let mut id = state.next_caption();
         let result = session::run(&config, &stop, &mut |event| show(&app, &mut id, event));
         if let Err(error) = result {
-            app::notify(&app, Notice::Error, &format!("{error:#}"));
+            app::notify_error(&app, &error);
         }
         let mut session = state.session.lock().unwrap();
         if session
@@ -191,6 +193,8 @@ fn translator(state: &State) -> Option<(Endpoint, Guide)> {
 
 async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, source: String) {
     let state = app.state::<State>();
+    // Fast speech and a slow model must not pile up requests, each of which costs money.
+    let _turn = state.translating.acquire().await;
     let history: Vec<Exchange> = state.history.lock().unwrap().iter().cloned().collect();
     let result = state
         .llm
@@ -233,7 +237,7 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
                     finished: true,
                 },
             );
-            app::notify(&app, Notice::Error, &format!("{error:#}"));
+            app::notify_error(&app, &error);
         }
     }
 }

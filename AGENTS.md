@@ -1,0 +1,66 @@
+# AGENTS.md
+
+即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with a small Swift bridge to Apple's Speech framework and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
+
+## Commands
+
+```bash
+./build.sh                                  # release build, assembled and signed as dist/即時字幕.app
+cargo test                                  # needs no microphone, API key or Qwen model
+cargo test --test llm redirects             # one test in tests/llm.rs, by name substring
+cargo test --lib settings::                 # unit tests inside one module of src/
+cargo clippy --all-targets
+cargo fmt
+
+cargo run --example devices                                  # list microphones
+cargo run --release --example replay -- apple recording.wav  # feed a WAV to an engine in real time
+cargo run --release --example score -- apple folder          # character error rate; see README for the folder layout
+```
+
+For Qwen, replace `apple` in the examples with the path to the model folder.
+
+- Quit the running app before `build.sh`, which overwrites the bundle in place: `osascript -e 'tell application id "local.st.captions" to quit'`. Do not kill it; on a normal quit it finishes the recording files.
+- `ui/` is embedded in the binary, so interface changes also need a rebuild.
+- `./release.sh X.Y.Z`, on a clean and up-to-date `main`, bumps every version number and pushes a tag. `.github/workflows/release.yml` then tests, builds and **publishes immediately**, without a draft.
+- Only distribute what `package.sh` makes. `build.sh` signs with the developer's own certificate and leaves local paths in the binary.
+
+## Architecture
+
+### From sound to captions
+
+`captions::start` runs `session::run` on its own thread, which loops until a stop flag is set: `audio::Capture` delivers 16 kHz mono samples, `Recorder` optionally writes them to disk, and an `Engine` (`engine.rs`) turns them into `Event`s. `captions::show` forwards those to the windows and, for each `Event::Final`, spawns a translation.
+
+Both engines use `Splitter` (Silero voice detection) to decide where a caption ends, but in different ways:
+
+- **Apple** (`apple.rs`, `swift/AppleSpeech.swift`) streams partial results. To end a caption it asks the recognizer to finalize and feeds it silence, holding back new audio until the answer arrives, because the recognizer drops a word it is halfway through. Swift calls back through a C function pointer; the `closed` event must be the last one, as Rust frees the callback context on it.
+- **Qwen** (`qwen.rs`) is an offline model on the CPU. It decodes a caption at its boundary and only previews during short silences; decoding more often makes it fall behind the microphone. `hongkong.rs` converts its output to Hong Kong Traditional characters.
+
+### Translation
+
+`llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history that is sent as context, so old wording does not linger.
+
+Redirects are refused on purpose, since following one could send the API key elsewhere.
+
+### State and windows
+
+- `app::State` holds everything shared. Change settings through `app::change_settings`, which saves them, emits `settings` to both windows and applies side effects such as restarting the session. `State::update` only saves.
+- The two windows are `ui/settings.*` and `ui/overlay.*`. The settings window sends its whole settings object to `save_settings`; `position` is the exception, because only the overlay changes it.
+- A new Tauri command goes in `commands.rs` and must be registered in the `invoke_handler` in `app.rs`.
+- `Settings` uses `#[serde(default)]`, so new fields need a default but no migration. An unreadable file is renamed to `settings.corrupt.json`.
+- API keys live only in the macOS Keychain, never in the settings file.
+- Report failures with `app::notify_error`: the overlay shows only the top-level message, as others may see the screen, and the settings window shows the full error chain. Put server-supplied text in the cause, not the summary.
+
+### Interface language
+
+The interface is in Traditional Chinese and English, independent of the caption and translation languages.
+
+- Rust: wrap every user-visible string in `language::t("中文", "English")`.
+- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts, use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
+- `tests/language.rs` fails when a Chinese string in the HTML or `settings.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
+- Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
+
+## Constraints
+
+- The app is signed with the hardened runtime. Any capability it restricts needs an entry in `entitlements.plist`.
+- Files holding what the user said, or their settings, are created with `files::create_private`.
+- README.md is in Traditional Chinese and documents behaviour, privacy and setup for users; update it when those change.

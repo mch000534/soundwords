@@ -7,6 +7,7 @@ use tauri::{
 };
 
 use crate::app::State;
+use crate::language::t;
 use crate::settings::Position;
 
 const LABEL: &str = "overlay";
@@ -59,7 +60,10 @@ pub fn create(app: &AppHandle) -> Result<()> {
 pub fn begin_drag(app: &AppHandle) -> Result<()> {
     let window = window(app)?;
     let native = unsafe { &*window.ns_window()?.cast::<NSWindow>() };
-    let mtm = MainThreadMarker::new().context("拖曳必須在主線程開始")?;
+    let mtm = MainThreadMarker::new().context(t(
+        "拖曳必須在主線程開始",
+        "Dragging must start on the main thread",
+    ))?;
     if let Some(event) = NSApp(mtm).currentEvent() {
         native.performWindowDragWithEvent(&event);
     }
@@ -67,7 +71,8 @@ pub fn begin_drag(app: &AppHandle) -> Result<()> {
 }
 
 fn window(app: &AppHandle) -> Result<WebviewWindow> {
-    app.get_webview_window(LABEL).context("字幕視窗不存在")
+    app.get_webview_window(LABEL)
+        .context(t("字幕視窗不存在", "The caption window does not exist"))
 }
 
 /// Moves the captions to the saved position, or to the top of the main display.
@@ -96,7 +101,7 @@ pub fn place(app: &AppHandle) -> Result<()> {
         .primary_monitor()?
         .as_ref()
         .map(area)
-        .context("找不到螢幕")?;
+        .context(t("找不到螢幕", "No display found"))?;
     let (display, top) = saved.unwrap_or_else(|| {
         (
             &main,

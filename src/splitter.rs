@@ -4,6 +4,7 @@ use anyhow::{Context, Result};
 use sherpa_onnx::{VadModelConfig, VoiceActivityDetector};
 
 use crate::engine::SAMPLE_RATE;
+use crate::language::t;
 
 const SECOND: usize = SAMPLE_RATE as usize;
 const WINDOW: usize = 512;
@@ -35,7 +36,10 @@ impl Splitter {
         config.silero_vad.min_speech_duration = 0.1;
         config.silero_vad.max_speech_duration = 60.0;
         config.silero_vad.window_size = WINDOW as i32;
-        let vad = VoiceActivityDetector::create(&config, 60.0).context("無法載入語音偵測模型")?;
+        let vad = VoiceActivityDetector::create(&config, 60.0).context(t(
+            "無法載入語音偵測模型",
+            "Could not load the voice detection model",
+        ))?;
         Ok(Self {
             vad,
             pending: Vec::new(),

@@ -167,6 +167,7 @@ document.addEventListener('mousedown', (event) => {
 
 listen('settings', ({ payload }) => {
   settings = payload;
+  setLanguage(settings.language);
   applyStyle();
   showSample();
   trim();
@@ -186,6 +187,7 @@ listen('unlocked', ({ payload }) => setUnlocked(payload));
 
 invoke('snapshot').then((state) => {
   settings = state.settings;
+  setLanguage(settings.language);
   preview = state.preview;
   applyStyle();
   setUnlocked(state.unlocked);

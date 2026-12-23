@@ -6,6 +6,7 @@ mod commands;
 pub mod engine;
 mod fonts;
 pub mod hongkong;
+pub mod language;
 pub mod llm;
 pub mod model;
 mod overlay;

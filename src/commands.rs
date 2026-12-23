@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::{self, State};
 use crate::audio::{self, Microphone};
 use crate::fonts::{self, Font};
+use crate::language::t;
 use crate::llm::Provider;
 use crate::settings::Settings;
 use crate::{captions, model, overlay, recorder, tray};
@@ -135,7 +136,7 @@ pub async fn install_qwen(app: AppHandle) -> Reply<()> {
         .replace(cancel.clone())
         .is_some()
     {
-        return Err("已經在下載".into());
+        return Err(t("已經在下載", "Already downloading").into());
     }
     let result = model::install(
         &model::QWEN,
@@ -174,15 +175,31 @@ pub fn open_recordings(app: AppHandle) -> Reply<()> {
     let state = app.state::<State>();
     let settings = state.settings();
     let directory = recorder::directory(&state.data, settings.recordings_dir.as_deref());
-    std::fs::create_dir_all(&directory).map_err(|error| format!("無法建立保存資料夾：{error}"))?;
+    std::fs::create_dir_all(&directory).map_err(|error| {
+        format!(
+            "{}{error}",
+            t(
+                "無法建立保存資料夾：",
+                "Could not create the recordings folder: "
+            )
+        )
+    })?;
     let status = std::process::Command::new("open")
         .arg(&directory)
         .status()
-        .map_err(|error| format!("無法打開保存資料夾：{error}"))?;
+        .map_err(|error| {
+            format!(
+                "{}{error}",
+                t(
+                    "無法打開保存資料夾：",
+                    "Could not open the recordings folder: "
+                )
+            )
+        })?;
     if status.success() {
         Ok(())
     } else {
-        Err("無法打開保存資料夾".into())
+        Err(t("無法打開保存資料夾", "Could not open the recordings folder").into())
     }
 }
 
@@ -205,12 +222,18 @@ pub fn choose_recordings_directory(app: AppHandle) -> Reply<Option<String>> {
             .to_string_lossy()
             .into_owned()
     });
-    let mtm = MainThreadMarker::new().ok_or_else(|| "只能在主線程選擇資料夾".to_owned())?;
+    let mtm = MainThreadMarker::new().ok_or_else(|| {
+        t(
+            "只能在主線程選擇資料夾",
+            "Folders can only be chosen on the main thread",
+        )
+        .to_owned()
+    })?;
     let panel = NSOpenPanel::openPanel(mtm);
     panel.setCanChooseFiles(false);
     panel.setCanChooseDirectories(true);
     panel.setAllowsMultipleSelection(false);
-    panel.setPrompt(Some(&NSString::from_str("選擇")));
+    panel.setPrompt(Some(&NSString::from_str(t("選擇", "Choose"))));
     panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&current))));
     if panel.runModal() != NSModalResponseOK {
         return Ok(None);

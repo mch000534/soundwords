@@ -6,6 +6,8 @@ use std::time::Duration;
 use anyhow::{Context, Result};
 use time::{OffsetDateTime, format_description};
 
+use crate::language::t;
+
 /// One second of 16 kHz mono 16-bit audio.
 const SYNC_INTERVAL: u32 = 32_000;
 
@@ -56,13 +58,16 @@ impl Recorder {
                 finished: false,
             });
         }
-        fs::create_dir_all(directory).context("無法建立原文保存資料夾")?;
+        fs::create_dir_all(directory).context(t(
+            "無法建立原文保存資料夾",
+            "Could not create the recordings folder",
+        ))?;
         let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
         let stamp = now
             .format(&format_description::parse_borrowed::<3>(
                 "[year]-[month]-[day]_[hour]-[minute]-[second]",
             )?)
-            .context("無法建立錄音檔名")?;
+            .context(t("無法建立錄音檔名", "Could not name the recording"))?;
         let base = directory.join(format!(
             "{stamp}-{}",
             now.unix_timestamp_nanos() / 1_000_000
@@ -72,7 +77,10 @@ impl Recorder {
 
         let wav = match &wav_path {
             Some(path) => {
-                let mut file = File::create(path).context("無法建立原文錄音")?;
+                let mut file = File::create(path).context(t(
+                    "無法建立原文錄音",
+                    "Could not create the audio recording",
+                ))?;
                 file.write_all(&wav_header(0))?;
                 Some(Wav {
                     file,
@@ -84,12 +92,19 @@ impl Recorder {
         };
         let transcript = match &text_path {
             Some(path) => {
-                let mut writer = BufWriter::new(File::create(path).context("無法建立原文字檔")?);
-                writeln!(writer, "即時字幕原文記錄")?;
+                let mut writer = BufWriter::new(
+                    File::create(path)
+                        .context(t("無法建立原文字檔", "Could not create the transcript"))?,
+                );
+                writeln!(
+                    writer,
+                    "{}",
+                    t("即時字幕原文記錄", "Live Captions transcript")
+                )?;
                 let started = now.format(&format_description::parse_borrowed::<3>(
                     "[year]-[month]-[day] [hour]:[minute]:[second]",
                 )?)?;
-                writeln!(writer, "開始時間：{started}")?;
+                writeln!(writer, "{}{started}", t("開始時間：", "Started: "))?;
                 writeln!(writer)?;
                 writer.flush()?;
                 Some(writer)
@@ -126,11 +141,13 @@ impl Recorder {
             let value = (sample.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16;
             pcm.extend_from_slice(&value.to_le_bytes());
         }
-        wav.file.write_all(&pcm).context("寫入原文錄音失敗")?;
-        wav.data_bytes = wav
-            .data_bytes
-            .checked_add(pcm.len() as u32)
-            .context("錄音超過 WAV 格式可保存的長度")?;
+        wav.file
+            .write_all(&pcm)
+            .context(t("寫入原文錄音失敗", "Could not write the audio recording"))?;
+        wav.data_bytes = wav.data_bytes.checked_add(pcm.len() as u32).context(t(
+            "錄音超過 WAV 格式可保存的長度",
+            "The recording is too long for a WAV file",
+        ))?;
         if wav.data_bytes - wav.synced_bytes >= SYNC_INTERVAL {
             wav.sync_header()?;
         }
@@ -150,9 +167,11 @@ impl Recorder {
             transcript,
             "[{hours:02}:{minutes:02}:{seconds:02}.{fraction:03}] {text}"
         )
-        .context("寫入原文字失敗")?;
+        .context(t("寫入原文字失敗", "Could not write the transcript"))?;
         // Captions must survive a crash, so flush every line.
-        transcript.flush().context("保存原文字失敗")
+        transcript
+            .flush()
+            .context(t("保存原文字失敗", "Could not save the transcript"))
     }
 
     pub fn finish(&mut self) -> Result<()> {
@@ -161,10 +180,13 @@ impl Recorder {
         }
         self.finished = true;
         if let Some(transcript) = &mut self.transcript {
-            transcript.flush().context("保存原文字失敗")?;
+            transcript
+                .flush()
+                .context(t("保存原文字失敗", "Could not save the transcript"))?;
         }
         if let Some(wav) = &mut self.wav {
-            wav.sync_header().context("保存原文錄音失敗")?;
+            wav.sync_header()
+                .context(t("保存原文錄音失敗", "Could not save the audio recording"))?;
         }
         Ok(())
     }

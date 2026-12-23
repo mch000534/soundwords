@@ -5,6 +5,7 @@ use sherpa_onnx::{OfflineQwen3ASRModelConfig, OfflineRecognizer, OfflineRecogniz
 
 use crate::engine::{Emit, Engine, Event, SAMPLE_RATE};
 use crate::hongkong::HongKong;
+use crate::language::t;
 use crate::splitter::Splitter;
 
 const SECOND: usize = SAMPLE_RATE as usize;
@@ -45,7 +46,10 @@ impl Qwen {
         config.model_config.tokens = Some(String::new());
         config.model_config.num_threads = worker_threads();
         Ok(Self {
-            recognizer: OfflineRecognizer::create(&config).context("無法載入 Qwen3-ASR 模型")?,
+            recognizer: OfflineRecognizer::create(&config).context(t(
+                "無法載入 Qwen3-ASR 模型",
+                "Could not load the Qwen3-ASR model",
+            ))?,
             hongkong: HongKong::new()?,
             splitter,
             decoded: 0,

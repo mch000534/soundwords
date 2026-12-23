@@ -9,6 +9,8 @@ use reqwest::{StatusCode, header::RANGE};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::language::t;
+
 /// Silero voice activity detector (MIT licence), small enough to ship inside the app.
 const VOICE_DETECTOR: &[u8] = include_bytes!("../assets/silero_vad.onnx");
 
@@ -66,7 +68,10 @@ pub async fn install(
     progress(Progress::Verifying);
     if sha256(&download)? != archive.sha256 {
         fs::remove_file(&download)?;
-        bail!("下載的模型檔案損壞，請重新下載");
+        bail!(t(
+            "下載的模型檔案損壞，請重新下載",
+            "The downloaded model is damaged. Please download it again."
+        ));
     }
 
     progress(Progress::Extracting);
@@ -87,7 +92,8 @@ pub async fn install(
         .await?;
     ensure!(
         tar.status.success(),
-        "無法解壓模型：{}",
+        "{}{}",
+        t("無法解壓模型：", "Could not unpack the model: "),
         String::from_utf8_lossy(&tar.stderr).trim()
     );
     fs::rename(&unpacked, target)?;
@@ -119,10 +125,16 @@ async fn fetch(
     if received > 0 {
         request = request.header(RANGE, format!("bytes={received}-"));
     }
-    let mut response = request.send().await.context("連不上下載伺服器")?;
+    let mut response = request
+        .send()
+        .await
+        .context(t("連不上下載伺服器", "Could not reach the download server"))?;
     if response.status() != StatusCode::PARTIAL_CONTENT {
         received = 0;
-        response = response.error_for_status().context("下載伺服器拒絕要求")?;
+        response = response.error_for_status().context(t(
+            "下載伺服器拒絕要求",
+            "The download server refused the request",
+        ))?;
     }
     let mut file = if received > 0 {
         File::options().append(true).open(path)?
@@ -130,14 +142,18 @@ async fn fetch(
         File::create(path)?
     };
     let mut reported = 0;
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .context("下載中斷，再按一次會由中斷處繼續")?
-    {
-        ensure!(!cancel.load(Ordering::Relaxed), "已暫停下載");
-        file.write_all(&chunk)
-            .context("無法寫入模型檔案，可能是磁碟空間不足")?;
+    while let Some(chunk) = response.chunk().await.context(t(
+        "下載中斷，再按一次會由中斷處繼續",
+        "Download interrupted. Press again to resume.",
+    ))? {
+        ensure!(
+            !cancel.load(Ordering::Relaxed),
+            t("已暫停下載", "Download paused")
+        );
+        file.write_all(&chunk).context(t(
+            "無法寫入模型檔案，可能是磁碟空間不足",
+            "Could not write the model file. The disk may be full.",
+        ))?;
         received += chunk.len() as u64;
         if received - reported > total / 500 || received == total {
             reported = received;

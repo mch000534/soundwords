@@ -14,11 +14,11 @@ const ENGINE_NOTES = {
 const UNITS = {
   size: (v) => `${v} px`,
   weight: (v) => v,
-  outlineWidth: (v) => (v ? `${v} px` : '沒有'),
-  backgroundOpacity: (v) => (v ? `${Math.round(v * 100)}%` : '全透明'),
+  outlineWidth: (v) => (v ? `${v} px` : t('沒有')),
+  backgroundOpacity: (v) => (v ? `${Math.round(v * 100)}%` : t('全透明')),
   width: (v) => `${Math.round(v * 100)}%`,
-  captions: (v) => `${v} 句`,
-  clearAfter: (v) => (v ? `${v} 秒` : '不清除'),
+  captions: (v) => `${v}${t(' 句')}`,
+  clearAfter: (v) => (v ? `${v}${t(' 秒')}` : t('不清除')),
 };
 UNITS.translationSize = UNITS.size;
 UNITS.translationWeight = UNITS.weight;
@@ -61,7 +61,7 @@ async function saveNow() {
 }
 
 function showHint(text, isError = false) {
-  $('hint').textContent = text;
+  setText($('hint'), text);
   $('hint').classList.toggle('error', isError);
 }
 
@@ -71,15 +71,15 @@ function fillSelect(select, options, value) {
 }
 
 function showListening() {
-  $('status').textContent = listening ? '正在收音' : '未開始';
-  $('listen').textContent = listening ? '停止收音' : '開始收音';
+  setText($('status'), listening ? '正在收音' : '未開始');
+  setText($('listen'), listening ? '停止收音' : '開始收音');
   $('listen').classList.toggle('active', listening);
 }
 
 function showRecording() {
   $('save-audio').checked = settings.save_audio;
   $('save-text').checked = settings.save_text;
-  $('recordings-path').textContent = settings.recordings_dir || '預設（應用程式資料夾）';
+  setText($('recordings-path'), settings.recordings_dir || '預設（應用程式資料夾）');
   $('recordings-path').title = settings.recordings_dir || '';
 }
 
@@ -92,7 +92,7 @@ function showStyle() {
 }
 
 async function showEngine() {
-  $('engine-note').textContent = ENGINE_NOTES[settings.engine];
+  setText($('engine-note'), ENGINE_NOTES[settings.engine]);
   $('qwen-download').hidden = settings.engine !== 'qwen' || (await invoke('qwen_installed'));
 }
 
@@ -107,8 +107,8 @@ function showModels() {
   const { model } = account();
   const ids = model && !models.includes(model) ? [model, ...models] : models;
   const options = ids.map((id) => new Option(id, id));
-  if (!model) options.unshift(new Option(models.length ? '請選擇…' : '未載入清單', ''));
-  options.push(new Option('自行輸入…', OTHER));
+  if (!model) options.unshift(new Option(t(models.length ? '請選擇…' : '未載入清單'), ''));
+  options.push(new Option(t('自行輸入…'), OTHER));
   fillSelect($('model'), options, model);
 }
 
@@ -117,11 +117,11 @@ function showProvider() {
   const selfHosted = provider in SELF_HOSTED;
   $('provider').value = provider;
   $('url-row').hidden = !selfHosted;
-  $('url').placeholder = SELF_HOSTED[provider] ?? '';
+  $('url').placeholder = t(SELF_HOSTED[provider] ?? '');
   $('url').value = account().url;
   $('key').value = '';
-  $('key').placeholder = hasKey ? '已儲存在 macOS 鑰匙圈' : selfHosted ? '沒有就留空' : '貼上你的 API key';
-  $('key-save').textContent = hasKey ? '移除' : '儲存';
+  $('key').placeholder = t(hasKey ? '已儲存在 macOS 鑰匙圈' : selfHosted ? '沒有就留空' : '貼上你的 API key');
+  setText($('key-save'), hasKey ? '移除' : '儲存');
   $('model-other-row').hidden = true;
   showModels();
 }
@@ -131,7 +131,7 @@ async function loadProvider() {
   const { provider } = settings;
   models = [];
   hasKey = false;
-  $('model-note').textContent = '';
+  setText($('model-note'), '');
   showProvider();
   const found = await invoke('has_key', { provider });
   if (provider !== settings.provider) return;
@@ -144,16 +144,16 @@ async function loadModels() {
   const { provider } = settings;
   const note = $('model-note');
   note.classList.remove('error');
-  note.textContent = '正在載入 model 清單…';
+  setText(note, '正在載入 model 清單…');
   try {
     const found = await invoke('list_models');
     if (provider !== settings.provider) return;
     models = found;
-    note.textContent = models.length ? '' : '這個供應商沒有可用的 model。';
+    setText(note, models.length ? '' : '這個供應商沒有可用的 model。');
   } catch (error) {
     if (provider !== settings.provider) return;
     note.classList.add('error');
-    note.textContent = error;
+    setText(note, error);
   }
   showModels();
 }
@@ -163,8 +163,8 @@ function termInput(term, key, label) {
   input.type = 'text';
   input.spellcheck = false;
   input.autocomplete = 'off';
-  input.placeholder = label;
-  input.setAttribute('aria-label', label);
+  input.placeholder = t(label);
+  input.setAttribute('aria-label', t(label));
   input.value = term[key];
   input.addEventListener('input', () => {
     term[key] = input.value;
@@ -183,7 +183,7 @@ function termRow(term) {
   const arrow = document.createElement('span');
   arrow.textContent = '→';
   const remove = document.createElement('button');
-  remove.textContent = '移除';
+  remove.textContent = t('移除');
   remove.addEventListener('click', () => {
     settings.glossary = settings.glossary.filter((other) => other !== term);
     showGlossary();
@@ -223,8 +223,16 @@ function showAll() {
   showEngine();
 }
 
+/** Redraws the texts that `setLanguage` cannot reach because they are not fixed. */
+function showLanguage() {
+  setLanguage(settings.language);
+  showProvider();
+  loadMicrophones();
+  loadFonts();
+}
+
 function showUnlocked() {
-  $('move').textContent = unlocked ? '完成移動' : '移動字幕';
+  setText($('move'), unlocked ? '完成移動' : '移動字幕');
 }
 
 $('listen').addEventListener('click', async () => {
@@ -235,6 +243,7 @@ $('listen').addEventListener('click', async () => {
 for (const group of document.querySelectorAll('.segments')) {
   group.addEventListener('change', (event) => {
     settings[group.dataset.setting] = event.target.value;
+    if (group.dataset.setting === 'language') showLanguage();
     showAll();
     save();
   });
@@ -314,7 +323,7 @@ async function saveKey() {
     await loadProvider();
   } catch (error) {
     $('model-note').classList.add('error');
-    $('model-note').textContent = error;
+    setText($('model-note'), error);
   }
 }
 $('key-save').addEventListener('click', saveKey);
@@ -324,7 +333,7 @@ $('key').addEventListener('keydown', (event) => {
 $('key').addEventListener('input', () => {
   // Typing over a saved key replaces it.
   if (hasKey && $('key').value) hasKey = false;
-  $('key-save').textContent = hasKey ? '移除' : '儲存';
+  setText($('key-save'), hasKey ? '移除' : '儲存');
 });
 
 $('model').addEventListener('change', (event) => {
@@ -352,14 +361,14 @@ $('try').addEventListener('click', async () => {
   await saveNow();
   $('try').disabled = true;
   trial.className = '';
-  trial.textContent = '翻譯中…';
+  setText(trial, '翻譯中…');
   try {
     const { source, translation, seconds } = await invoke('try_translation');
     trial.className = 'done';
-    trial.textContent = `${source} → ${translation}（${seconds.toFixed(1)} 秒）`;
+    setText(trial, `${source} → ${translation} (${seconds.toFixed(1)} s)`);
   } catch (error) {
     trial.className = 'error';
-    trial.textContent = error;
+    setText(trial, error);
   }
   $('try').disabled = false;
 });
@@ -383,7 +392,7 @@ $('qwen-install').addEventListener('click', async () => {
     return;
   }
   installing = true;
-  $('qwen-install').textContent = '暫停下載';
+  setText($('qwen-install'), '暫停下載');
   try {
     await invoke('install_qwen');
     showHint('Qwen3-ASR 已經可以使用。');
@@ -391,7 +400,7 @@ $('qwen-install').addEventListener('click', async () => {
     showHint(error, true);
   }
   installing = false;
-  $('qwen-install').textContent = '繼續下載';
+  setText($('qwen-install'), '繼續下載');
   $('qwen-install').disabled = false;
   showEngine();
 });
@@ -403,7 +412,7 @@ listen('model-progress', ({ payload }) => {
   }
   $('qwen-progress').removeAttribute('value');
   $('qwen-install').disabled = true;
-  $('qwen-install').textContent = payload.phase === 'verifying' ? '檢查檔案…' : '解壓中…';
+  setText($('qwen-install'), payload.phase === 'verifying' ? '檢查檔案…' : '解壓中…');
 });
 listen('listening', ({ payload }) => {
   listening = payload;
@@ -426,7 +435,7 @@ listen('unlocked', ({ payload }) => {
 
 async function loadMicrophones() {
   const options = (await invoke('microphones')).map(({ id, name }) => new Option(name, id));
-  fillSelect($('microphone'), [new Option('系統預設', ''), ...options], settings.microphone ?? '');
+  fillSelect($('microphone'), [new Option(t('系統預設'), ''), ...options], settings.microphone ?? '');
 }
 
 function fontGroups(fonts) {
@@ -435,7 +444,7 @@ function fontGroups(fonts) {
     ['其他字型（部分廣東話字會用另一款字型顯示）', fonts.filter((font) => !font.cantonese)],
   ].map(([label, list]) => {
     const group = document.createElement('optgroup');
-    group.label = label;
+    group.label = t(label);
     group.append(...list.map(({ family, name }) => new Option(name, family)));
     return group;
   });
@@ -449,6 +458,7 @@ async function loadFonts() {
 
 invoke('snapshot').then(async (state) => {
   settings = state.settings;
+  setLanguage(settings.language);
   listening = state.listening;
   unlocked = state.unlocked;
   showListening();

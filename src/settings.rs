@@ -6,6 +6,7 @@ use anyhow::Result;
 use security_framework::passwords;
 use serde::{Deserialize, Serialize};
 
+use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
 use crate::session::EngineKind;
 
@@ -85,6 +86,7 @@ pub struct Position {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    pub language: Language,
     pub engine: EngineKind,
     pub microphone: Option<String>,
     pub display: Display,
@@ -107,6 +109,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: Language::default(),
             engine: EngineKind::default(),
             microphone: None,
             display: Display::default(),
@@ -230,6 +233,7 @@ mod tests {
         assert_eq!(settings.target, "written");
         assert_eq!(settings.prompt, "");
         assert!(settings.glossary.is_empty());
+        assert_eq!(settings.language, Language::Chinese);
     }
 
     #[test]

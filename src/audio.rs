@@ -8,6 +8,7 @@ use serde::Serialize;
 use sherpa_onnx::LinearResampler;
 
 use crate::engine::SAMPLE_RATE;
+use crate::language::t;
 
 #[derive(Serialize)]
 pub struct Microphone {
@@ -98,7 +99,10 @@ impl Capture {
             Some(id) => id.parse().ok().and_then(|id| host.device_by_id(&id)),
             None => host.default_input_device(),
         }
-        .context("找不到咪高峰，請在設定重新選擇")?;
+        .context(t(
+            "找不到咪高峰，請在設定重新選擇",
+            "Microphone not found. Choose another one in Settings.",
+        ))?;
 
         let supported = input.default_input_config()?;
         let config = supported.config();
@@ -126,14 +130,23 @@ impl Capture {
                 move |error| forward_error(&errors, error),
                 None,
             )?,
-            format => bail!("咪高峰使用了不支援的音效格式：{format:?}"),
+            format => bail!(
+                "{}{format:?}",
+                t(
+                    "咪高峰使用了不支援的音效格式：",
+                    "The microphone uses an unsupported audio format: "
+                )
+            ),
         };
         stream.play()?;
 
         let resampler = if rate == SAMPLE_RATE {
             None
         } else {
-            Some(LinearResampler::create(rate, SAMPLE_RATE).context("無法轉換咪高峰的取樣率")?)
+            Some(LinearResampler::create(rate, SAMPLE_RATE).context(t(
+                "無法轉換咪高峰的取樣率",
+                "Could not convert the microphone's sample rate",
+            ))?)
         };
         Ok(Self {
             device: device.map(str::to_owned),
@@ -154,7 +167,7 @@ impl Capture {
                     *self = Self::open(self.device.as_deref())?;
                     return Ok(Vec::new());
                 }
-                Signal::Gone => bail!("咪高峰已中斷連接"),
+                Signal::Gone => bail!(t("咪高峰已中斷連接", "The microphone was disconnected")),
             }
             next = self.signals.try_recv().ok();
         }

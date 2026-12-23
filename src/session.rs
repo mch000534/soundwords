@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::apple::{self, Apple};
 use crate::audio::Capture;
 use crate::engine::{Emit, Engine, Event};
+use crate::language::t;
 use crate::qwen::Qwen;
 use crate::recorder::{RecordOptions, Recorder};
 use crate::splitter::Splitter;
@@ -33,7 +34,10 @@ pub struct Config {
 pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
     ensure!(
         apple::request_microphone(),
-        "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟"
+        t(
+            "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟",
+            "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone."
+        )
     );
     let splitter = Splitter::new(&config.voice_model)?;
     let mut engine: Box<dyn Engine> = match config.engine {

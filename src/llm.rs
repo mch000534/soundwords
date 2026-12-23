@@ -7,6 +7,8 @@ use reqwest::{RequestBuilder, Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::language::t;
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
@@ -152,11 +154,10 @@ impl Client {
             "models"
         };
         let request = endpoint.authorize(self.http.get(endpoint.path(path)));
-        let page: Page = check(send(request).await?)
-            .await?
-            .json()
-            .await
-            .context("看不懂伺服器回傳的 model 清單")?;
+        let page: Page = check(send(request).await?).await?.json().await.context(t(
+            "看不懂伺服器回傳的 model 清單",
+            "Could not read the server's model list",
+        ))?;
         let mut models: Vec<String> = page
             .data
             .into_iter()
@@ -181,7 +182,11 @@ impl Client {
             .await?;
         let mut lines = Lines::default();
         let mut written = String::new();
-        while let Some(chunk) = response.chunk().await.context("LLM 連線中斷")? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .context(t("LLM 連線中斷", "The connection to the LLM was lost"))?
+        {
             for line in lines.push(&chunk) {
                 let Some(delta) = read_event(&line)? else {
                     continue;
@@ -195,7 +200,7 @@ impl Client {
         }
         let translation = without_thinking(&written);
         if translation.is_empty() {
-            bail!("LLM 沒有回覆任何文字");
+            bail!(t("LLM 沒有回覆任何文字", "The LLM returned no text"));
         }
         Ok(translation.to_owned())
     }
@@ -299,9 +304,15 @@ fn instructions(guide: &Guide) -> String {
 async fn send(request: RequestBuilder) -> Result<Response> {
     request.send().await.map_err(|error| {
         if error.is_timeout() {
-            anyhow!("LLM 伺服器太久沒有回應")
+            anyhow!(t(
+                "LLM 伺服器太久沒有回應",
+                "The LLM server took too long to respond"
+            ))
         } else {
-            anyhow!("連不上 LLM 伺服器，請檢查網絡或伺服器地址")
+            anyhow!(t(
+                "連不上 LLM 伺服器，請檢查網絡或伺服器地址",
+                "Could not reach the LLM server. Check your network or the server address."
+            ))
         }
     })
 }
@@ -313,19 +324,32 @@ async fn check(response: Response) -> Result<Response> {
     }
     let body = response.text().await.unwrap_or_default();
     let summary = match status.as_u16() {
-        401 | 403 => "API key 無效或沒有權限",
-        402 => "帳戶餘額不足",
-        404 => "找不到這個 model 或伺服器地址",
-        429 => "用量超出上限或請求太頻密",
-        500.. => "LLM 伺服器暫時出錯",
-        _ => "LLM 不接受這個請求",
+        401 | 403 => t(
+            "API key 無效或沒有權限",
+            "The API key is invalid or lacks permission",
+        ),
+        402 => t("帳戶餘額不足", "The account has insufficient balance"),
+        404 => t(
+            "找不到這個 model 或伺服器地址",
+            "Model or server address not found",
+        ),
+        429 => t(
+            "用量超出上限或請求太頻密",
+            "Usage limit reached or too many requests",
+        ),
+        500.. => t(
+            "LLM 伺服器暫時出錯",
+            "The LLM server has a temporary problem",
+        ),
+        _ => t("LLM 不接受這個請求", "The LLM rejected the request"),
     };
     let detail = serde_json::from_str(&body)
         .ok()
         .and_then(|body| error_message(&body))
         .unwrap_or(body);
     let detail: String = detail.chars().take(200).collect();
-    bail!("{summary}（{}）{detail}", status.as_u16())
+    let (open, close) = (t("（", " ("), t("）", ") "));
+    bail!("{summary}{open}{}{close}{detail}", status.as_u16())
 }
 
 /// Providers put errors in an `error` object, a bare string, or an array holding either.
@@ -348,7 +372,10 @@ fn read_event(line: &str) -> Result<Option<String>> {
         return Ok(None);
     };
     if let Some(message) = error_message(&event) {
-        bail!("LLM 中途出錯：{message}");
+        bail!(
+            "{}{message}",
+            t("LLM 中途出錯：", "The LLM failed midway: ")
+        );
     }
     let text = event
         .pointer("/choices/0/delta/content")

@@ -3,6 +3,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
 
 use crate::engine::{Emit, Engine, Event, SAMPLE_RATE};
+use crate::language::t;
 use crate::splitter::Splitter;
 
 type Callback = extern "C" fn(*mut c_void, i32, *const c_char);
@@ -186,7 +187,13 @@ impl Engine for Apple {
     fn poll(&mut self, emit: Emit) {
         while let Ok(message) = self.messages.try_recv() {
             if self.handle_message(message, emit) {
-                emit(Event::Failed("語音辨識意外停止，請重新開始".into()));
+                emit(Event::Failed(
+                    t(
+                        "語音辨識意外停止，請重新開始",
+                        "Speech recognition stopped unexpectedly. Please start again.",
+                    )
+                    .into(),
+                ));
                 return;
             }
         }

@@ -8,6 +8,7 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
 use crate::engine::Event;
+use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
 use crate::model;
 use crate::recorder::{self, RecordOptions};
@@ -36,7 +37,14 @@ pub fn start(app: &AppHandle) {
     let state = app.state::<State>();
     let settings = state.settings();
     if settings.engine == EngineKind::Qwen && !model::qwen_installed(&state.data) {
-        app::notify(app, Notice::Error, "請先在設定下載 Qwen3-ASR 模型");
+        app::notify(
+            app,
+            Notice::Error,
+            t(
+                "請先在設定下載 Qwen3-ASR 模型",
+                "Download the Qwen3-ASR model in Settings first",
+            ),
+        );
         return;
     }
     let stop = Arc::new(AtomicBool::new(false));
@@ -49,7 +57,11 @@ pub fn start(app: &AppHandle) {
     }
     app::listening_changed(app);
     if settings.engine == EngineKind::Qwen {
-        app::notify(app, Notice::Busy, "正在載入 Qwen3-ASR…");
+        app::notify(
+            app,
+            Notice::Busy,
+            t("正在載入 Qwen3-ASR…", "Loading Qwen3-ASR…"),
+        );
     }
 
     let config = session::Config {
@@ -110,16 +122,26 @@ pub fn stop(app: &AppHandle) {
 fn show(app: &AppHandle, id: &mut u64, event: Event) {
     let state = app.state::<State>();
     match event {
-        Event::Installing => app::notify(app, Notice::Busy, "正在下載 Apple 的廣東話語音模型…"),
+        Event::Installing => app::notify(
+            app,
+            Notice::Busy,
+            t(
+                "正在下載 Apple 的廣東話語音模型…",
+                "Downloading Apple's Cantonese speech model…",
+            ),
+        ),
         Event::Listening => {
             if state.settings().display != Display::Source && translator(&state).is_none() {
                 app::notify(
                     app,
                     Notice::Info,
-                    "正在聽…（未設定翻譯用的 LLM，只顯示原文）",
+                    t(
+                        "正在聽…（未設定翻譯用的 LLM，只顯示原文）",
+                        "Listening… (no translation LLM set up, showing the original only)",
+                    ),
                 );
             } else {
-                app::notify(app, Notice::Info, "正在聽…");
+                app::notify(app, Notice::Info, t("正在聽…", "Listening…"));
             }
         }
         Event::Partial(text) => {

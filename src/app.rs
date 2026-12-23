@@ -11,9 +11,10 @@ use tauri::{
     WindowEvent,
 };
 
+use crate::language::t;
 use crate::llm::{Client, Exchange, Provider};
 use crate::settings::{self, Settings};
-use crate::{captions, commands, model, overlay, tray};
+use crate::{captions, commands, language, model, overlay, tray};
 
 pub struct State {
     pub data: PathBuf,
@@ -32,8 +33,10 @@ pub struct State {
 
 impl State {
     fn new(data: PathBuf) -> Result<Self> {
+        let settings = Settings::load(&data.join("settings.json"));
+        language::set(settings.language);
         Ok(Self {
-            settings: Mutex::new(Settings::load(&data.join("settings.json"))),
+            settings: Mutex::new(settings),
             data,
             llm: Client::new()?,
             session: Mutex::default(),
@@ -55,6 +58,7 @@ impl State {
         let mut settings = self.settings.lock().unwrap();
         let before = settings.clone();
         change(&mut settings);
+        language::set(settings.language);
         settings.save(&self.data.join("settings.json"))?;
         Ok(before)
     }
@@ -123,6 +127,11 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     let after = state.settings();
     app.emit("settings", &after)?;
     tray::sync(app);
+    if before.language != after.language
+        && let Some(window) = app.get_webview_window("settings")
+    {
+        window.set_title(title())?;
+    }
     if before.style.width != after.style.width {
         overlay::place(app)?;
     }
@@ -146,11 +155,15 @@ pub fn set_preview(app: &AppHandle, preview: bool) {
     let _ = app.emit("preview", preview);
 }
 
+fn title() -> &'static str {
+    t("即時字幕", "Live Captions")
+}
+
 pub fn open_settings(app: &AppHandle) -> Result<()> {
     let window = match app.get_webview_window("settings") {
         Some(window) => window,
         None => WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-            .title("即時字幕")
+            .title(title())
             .inner_size(560.0, 760.0)
             .min_inner_size(480.0, 420.0)
             .center()

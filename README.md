@@ -26,7 +26,11 @@
 
 目前只在 Apple silicon 上編譯和測試過。
 
-## 快速開始
+## 下載
+
+可在 [Releases](https://github.com/mch000534/subtitle/releases/latest) 下載編譯好的 App（只支援 Apple silicon）。App 未經 Apple 公證，第一次打開要到「系統設定 › 私隱與保安」按「強制打開」。
+
+## 自行編譯
 
 ```bash
 ./build.sh
@@ -150,6 +154,16 @@ cargo run --release --example score -- apple 測試資料夾
 要測試 Qwen，把 `apple` 換成模型資料夾的路徑，例如 `"$HOME/Library/Application Support/local.st.captions/qwen3-asr"`。
 
 `score` 的資料夾要有 16 kHz 的 WAV 和一個 `ref.tsv`，每行是「檔名、Tab、正確文字」。
+
+### 發佈新版本
+
+```bash
+./release.sh 0.2.0
+```
+
+腳本會更新版本號、commit、加上標籤並 push。之後 GitHub Actions（`.github/workflows/release.yml`）會測試、編譯，全部通過才公開 Release；更新內容取自 commit 標題。
+
+`package.sh` 製作發佈用的 zip：使用 ad hoc 簽署，並移除編譯路徑，不會包含開發者的個人資料。
 
 ## 常見問題
 

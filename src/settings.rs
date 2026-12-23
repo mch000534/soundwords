@@ -1,0 +1,251 @@
+use std::collections::HashMap;
+use std::fs;
+use std::path::Path;
+
+use anyhow::Result;
+use security_framework::passwords;
+use serde::{Deserialize, Serialize};
+
+use crate::llm::{Endpoint, Provider};
+use crate::session::EngineKind;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Display {
+    Source,
+    Translation,
+    #[default]
+    Both,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Account {
+    /// Only used by self-hosted providers; the others have a fixed address.
+    pub url: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Style {
+    pub font: String,
+    pub size: f64,
+    pub weight: u16,
+    pub color: String,
+    pub outline_color: String,
+    pub outline_width: f64,
+    pub translation_font: String,
+    pub translation_size: f64,
+    pub translation_weight: u16,
+    pub translation_color: String,
+    pub translation_outline_color: String,
+    pub translation_outline_width: f64,
+    pub background_color: String,
+    pub background_opacity: f64,
+    /// Fraction of the screen's width.
+    pub width: f64,
+    /// How many captions stay on screen.
+    pub captions: u8,
+    /// Seconds of silence before the captions disappear.
+    pub clear_after: f64,
+}
+
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            font: "PingFang HK".into(),
+            size: 40.0,
+            weight: 600,
+            color: "#ffffff".into(),
+            outline_color: "#000000".into(),
+            outline_width: 3.0,
+            translation_font: "PingFang HK".into(),
+            translation_size: 40.0,
+            translation_weight: 600,
+            translation_color: "#ffffff".into(),
+            translation_outline_color: "#000000".into(),
+            translation_outline_width: 3.0,
+            background_color: "#000000".into(),
+            background_opacity: 0.0,
+            width: 0.8,
+            captions: 2,
+            clear_after: 8.0,
+        }
+    }
+}
+
+/// Where the middle of the captions' top edge sits, in screen points.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Position {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub engine: EngineKind,
+    pub microphone: Option<String>,
+    pub display: Display,
+    /// One of the presets in `llm`, or any language the user typed.
+    pub target: String,
+    /// The user's own additions to the translator's system prompt.
+    pub prompt: String,
+    pub provider: Provider,
+    pub save_audio: bool,
+    pub save_text: bool,
+    /// User-selected recording folder; `None` uses the app data folder.
+    pub recordings_dir: Option<String>,
+    pub accounts: HashMap<Provider, Account>,
+    pub style: Style,
+    pub position: Option<Position>,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            engine: EngineKind::default(),
+            microphone: None,
+            display: Display::default(),
+            target: "written".into(),
+            prompt: String::new(),
+            provider: Provider::default(),
+            save_audio: false,
+            save_text: false,
+            recordings_dir: None,
+            accounts: HashMap::new(),
+            style: Style::default(),
+            position: None,
+        }
+    }
+}
+
+impl Settings {
+    pub fn load(path: &Path) -> Self {
+        let Ok(json) = fs::read(path) else {
+            return Self::default();
+        };
+        match serde_json::from_slice(&json) {
+            Ok(settings) => settings,
+            Err(_) => {
+                // Keep the unreadable file so a bad write never silently loses the user's setup.
+                let backup = path.with_extension("corrupt.json");
+                let _ = fs::rename(path, backup);
+                Self::default()
+            }
+        }
+    }
+
+    pub fn save(&self, path: &Path) -> Result<()> {
+        let draft = path.with_extension("tmp");
+        fs::write(&draft, serde_json::to_vec_pretty(self)?)?;
+        Ok(fs::rename(draft, path)?)
+    }
+
+    pub fn endpoint(&self, key: Option<String>) -> Endpoint {
+        let account = self
+            .accounts
+            .get(&self.provider)
+            .cloned()
+            .unwrap_or_default();
+        let url = if self.provider.self_hosted() && !account.url.trim().is_empty() {
+            account.url.trim().to_owned()
+        } else {
+            self.provider.default_url().to_owned()
+        };
+        Endpoint {
+            provider: self.provider,
+            url,
+            model: account.model.trim().to_owned(),
+            key,
+        }
+    }
+}
+
+const KEYCHAIN_SERVICE: &str = "local.st.captions";
+
+fn keychain_account(provider: Provider) -> String {
+    format!("{provider:?}").to_lowercase()
+}
+
+pub fn load_key(provider: Provider) -> Option<String> {
+    let key =
+        passwords::get_generic_password(KEYCHAIN_SERVICE, &keychain_account(provider)).ok()?;
+    String::from_utf8(key).ok()
+}
+
+pub fn store_key(provider: Provider, key: &str) -> Result<()> {
+    Ok(passwords::set_generic_password(
+        KEYCHAIN_SERVICE,
+        &keychain_account(provider),
+        key.as_bytes(),
+    )?)
+}
+
+pub fn delete_key(provider: Provider) -> Result<()> {
+    Ok(passwords::delete_generic_password(
+        KEYCHAIN_SERVICE,
+        &keychain_account(provider),
+    )?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_files_keep_their_values_and_gain_defaults() {
+        let settings: Settings = serde_json::from_str(
+            r##"{"engine":"qwen","provider":"ollama","accounts":{"ollama":{"url":"http://llm.local:11434/v1/","model":"q"}},"style":{"size":64}}"##,
+        )
+        .unwrap();
+        assert_eq!(settings.engine, EngineKind::Qwen);
+        assert_eq!(
+            (settings.style.size, settings.style.color.as_str()),
+            (64.0, "#ffffff")
+        );
+        assert_eq!(settings.endpoint(None).url, "http://llm.local:11434/v1/");
+        assert_eq!(settings.target, "written");
+        assert_eq!(settings.prompt, "");
+    }
+
+    #[test]
+    fn hosted_providers_ignore_a_stored_address() {
+        let mut settings = Settings {
+            provider: Provider::OpenAi,
+            ..Default::default()
+        };
+        settings.accounts.insert(
+            Provider::OpenAi,
+            Account {
+                url: "http://evil.example".into(),
+                model: " m ".into(),
+            },
+        );
+        let endpoint = settings.endpoint(Some("k".into()));
+        assert_eq!(
+            (endpoint.url.as_str(), endpoint.model.as_str()),
+            ("https://api.openai.com/v1", "m")
+        );
+    }
+
+    #[test]
+    fn saves_and_loads() {
+        let path = std::env::temp_dir().join(format!("st-settings-{}.json", std::process::id()));
+        let mut settings = Settings {
+            position: Some(Position { x: 10.0, y: 20.5 }),
+            ..Default::default()
+        };
+        settings.accounts.insert(
+            Provider::Anthropic,
+            Account {
+                model: "claude".into(),
+                ..Default::default()
+            },
+        );
+        settings.save(&path).unwrap();
+        assert_eq!(Settings::load(&path), settings);
+        fs::remove_file(path).unwrap();
+    }
+}

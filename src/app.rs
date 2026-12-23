@@ -1,0 +1,220 @@
+use std::collections::{HashMap, VecDeque};
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use anyhow::Result;
+use serde::Serialize;
+use tauri::{
+    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent,
+};
+
+use crate::llm::{Client, Exchange, Provider};
+use crate::settings::{self, Settings};
+use crate::{captions, commands, model, overlay, tray};
+
+pub struct State {
+    pub data: PathBuf,
+    pub llm: Client,
+    /// Stop flag of the running session.
+    pub session: Mutex<Option<Arc<AtomicBool>>>,
+    pub history: Mutex<VecDeque<Exchange>>,
+    /// Cancel flag of the running model download.
+    pub download: Mutex<Option<Arc<AtomicBool>>>,
+    settings: Mutex<Settings>,
+    keys: Mutex<HashMap<Provider, Option<String>>>,
+    next_caption: AtomicU64,
+    preview: AtomicBool,
+    unlocked: AtomicBool,
+}
+
+impl State {
+    fn new(data: PathBuf) -> Result<Self> {
+        Ok(Self {
+            settings: Mutex::new(Settings::load(&data.join("settings.json"))),
+            data,
+            llm: Client::new()?,
+            session: Mutex::default(),
+            history: Mutex::default(),
+            download: Mutex::default(),
+            keys: Mutex::default(),
+            next_caption: AtomicU64::new(1),
+            preview: AtomicBool::new(false),
+            unlocked: AtomicBool::new(false),
+        })
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    /// Changes and saves the settings, and returns what they were before.
+    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings> {
+        let mut settings = self.settings.lock().unwrap();
+        let before = settings.clone();
+        change(&mut settings);
+        settings.save(&self.data.join("settings.json"))?;
+        Ok(before)
+    }
+
+    pub fn key(&self, provider: Provider) -> Option<String> {
+        self.keys
+            .lock()
+            .unwrap()
+            .entry(provider)
+            .or_insert_with(|| settings::load_key(provider))
+            .clone()
+    }
+
+    pub fn set_key(&self, provider: Provider, key: Option<String>) -> Result<()> {
+        match &key {
+            Some(key) => settings::store_key(provider, key)?,
+            None => settings::delete_key(provider)?,
+        }
+        self.keys.lock().unwrap().insert(provider, key);
+        Ok(())
+    }
+
+    pub fn next_caption(&self) -> u64 {
+        self.next_caption.fetch_add(1, Ordering::Relaxed)
+    }
+
+    pub fn listening(&self) -> bool {
+        self.session.lock().unwrap().is_some()
+    }
+
+    pub fn preview(&self) -> bool {
+        self.preview.load(Ordering::Relaxed)
+    }
+
+    pub fn unlocked(&self) -> bool {
+        self.unlocked.load(Ordering::Relaxed)
+    }
+
+    pub fn set_unlocked(&self, unlocked: bool) {
+        self.unlocked.store(unlocked, Ordering::Relaxed);
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Notice {
+    Info,
+    /// Stays up until the next notice.
+    Busy,
+    Error,
+}
+
+pub fn notify(app: &AppHandle, kind: Notice, text: &str) {
+    let _ = app.emit("notice", serde_json::json!({ "kind": kind, "text": text }));
+}
+
+pub fn listening_changed(app: &AppHandle) {
+    let _ = app.emit("listening", app.state::<State>().listening());
+    tray::sync(app);
+}
+
+/// Changes the settings and brings everything that depends on them up to date.
+pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> Result<()> {
+    let state = app.state::<State>();
+    let before = state.update(change)?;
+    let after = state.settings();
+    app.emit("settings", &after)?;
+    tray::sync(app);
+    if before.style.width != after.style.width {
+        overlay::place(app)?;
+    }
+    // Earlier translations would keep steering the model towards the old instructions.
+    if before.target != after.target || before.prompt != after.prompt {
+        state.history.lock().unwrap().clear();
+    }
+    if state.listening() && (before.engine != after.engine || before.microphone != after.microphone)
+    {
+        captions::stop(app);
+        captions::start(app);
+    }
+    Ok(())
+}
+
+/// Shows sample captions while the settings window is open.
+pub fn set_preview(app: &AppHandle, preview: bool) {
+    app.state::<State>()
+        .preview
+        .store(preview, Ordering::Relaxed);
+    let _ = app.emit("preview", preview);
+}
+
+pub fn open_settings(app: &AppHandle) -> Result<()> {
+    let window = match app.get_webview_window("settings") {
+        Some(window) => window,
+        None => WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
+            .title("即時字幕")
+            .inner_size(560.0, 760.0)
+            .min_inner_size(480.0, 420.0)
+            .center()
+            .build()?,
+    };
+    window.center()?;
+    window.show()?;
+    window.set_focus()?;
+    set_preview(app, false);
+    Ok(())
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            commands::snapshot,
+            commands::fonts,
+            commands::microphones,
+            commands::save_settings,
+            commands::set_listening,
+            commands::has_key,
+            commands::save_key,
+            commands::list_models,
+            commands::try_translation,
+            commands::qwen_installed,
+            commands::install_qwen,
+            commands::cancel_install,
+            commands::set_unlocked,
+            commands::reset_position,
+            commands::open_recordings,
+            commands::begin_overlay_drag,
+            commands::set_preview,
+            commands::choose_recordings_directory,
+        ])
+        .setup(|app| {
+            app.set_activation_policy(ActivationPolicy::Accessory);
+            let data = app.path().app_data_dir()?;
+            fs::create_dir_all(&data)?;
+            model::write_voice_detector(&data)?;
+            app.manage(State::new(data)?);
+            overlay::create(app.handle())?;
+            tray::create(app.handle())?;
+            open_settings(app.handle())?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "settings"
+            {
+                api.prevent_close();
+                let _ = window.hide();
+                set_preview(window.app_handle(), false);
+            }
+        })
+        .build(tauri::generate_context!())
+        .expect("failed to start")
+        .run(|app, event| match event {
+            RunEvent::Reopen { .. } => {
+                let _ = open_settings(app);
+            }
+            // Covers the menu bar Quit item, Cmd-Q and system-initiated quits.
+            RunEvent::ExitRequested { .. } => {
+                captions::stop_and_wait(app, std::time::Duration::from_secs(4));
+            }
+            _ => {}
+        });
+}

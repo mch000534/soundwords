@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>local.st.captions</string>
+  <key>CFBundleName</key>
+  <string>即時字幕</string>
+  <key>CFBundleDisplayName</key>
+  <string>即時字幕</string>
+  <key>CFBundleExecutable</key>
+  <string>st-captions</string>
+  <key>CFBundleIconFile</key>
+  <string>icon</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>0.1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>zh-HK</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>zh-HK</string>
+    <string>zh-Hant</string>
+    <string>en</string>
+  </array>
+  <key>LSMinimumSystemVersion</key>
+  <string>26.0</string>
+  <key>LSUIElement</key>
+  <true/>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>用咪高峰收音，即時轉成字幕。</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>在這部 Mac 上把你的說話轉成文字。</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>連接你在本地網絡自設的 LLM 伺服器來翻譯字幕。</string>
+</dict>
+</plist>

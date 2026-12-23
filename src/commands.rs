@@ -1,0 +1,237 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+use objc2_foundation::{NSString, NSURL};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::app::{self, State};
+use crate::audio::{self, Microphone};
+use crate::fonts::{self, Font};
+use crate::llm::Provider;
+use crate::settings::Settings;
+use crate::{captions, model, overlay, recorder, tray};
+
+type Reply<T> = Result<T, String>;
+
+fn explain(error: anyhow::Error) -> String {
+    format!("{error:#}")
+}
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    settings: Settings,
+    listening: bool,
+    preview: bool,
+    unlocked: bool,
+}
+
+#[tauri::command]
+pub fn snapshot(app: AppHandle) -> Snapshot {
+    let state = app.state::<State>();
+    Snapshot {
+        settings: state.settings(),
+        listening: state.listening(),
+        preview: state.preview(),
+        unlocked: state.unlocked(),
+    }
+}
+
+#[tauri::command]
+pub fn fonts() -> Vec<Font> {
+    fonts::installed(MainThreadMarker::new().expect("synchronous commands run on the main thread"))
+}
+
+#[tauri::command(async)]
+pub fn microphones() -> Vec<Microphone> {
+    audio::microphones()
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, settings: Settings) -> Reply<()> {
+    app::change_settings(&app, |current| {
+        // The settings window does not know about captions dragged since it last looked.
+        let position = current.position;
+        *current = Settings {
+            position,
+            ..settings
+        };
+    })
+    .map_err(explain)
+}
+
+#[tauri::command]
+pub fn set_listening(app: AppHandle, on: bool) {
+    if on {
+        captions::start(&app)
+    } else {
+        captions::stop(&app)
+    }
+}
+
+#[tauri::command(async)]
+pub fn has_key(app: AppHandle, provider: Provider) -> bool {
+    app.state::<State>().key(provider).is_some()
+}
+
+#[tauri::command(async)]
+pub fn save_key(app: AppHandle, provider: Provider, key: String) -> Reply<()> {
+    let key = key.trim().to_owned();
+    app.state::<State>()
+        .set_key(provider, (!key.is_empty()).then_some(key))
+        .map_err(explain)
+}
+
+#[tauri::command]
+pub async fn list_models(app: AppHandle) -> Reply<Vec<String>> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let endpoint = settings.endpoint(state.key(settings.provider));
+    state.llm.models(&endpoint).await.map_err(explain)
+}
+
+#[derive(Serialize)]
+pub struct Trial {
+    source: &'static str,
+    translation: String,
+    seconds: f32,
+}
+
+#[tauri::command]
+pub async fn try_translation(app: AppHandle) -> Reply<Trial> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let endpoint = settings.endpoint(state.key(settings.provider));
+    let source = "佢哋話聽日先至得閒，不如我哋而家去食嘢先啦";
+    let started = Instant::now();
+    let translation = state
+        .llm
+        .translate(
+            &endpoint,
+            &settings.target,
+            &settings.prompt,
+            &[],
+            source,
+            |_| {},
+        )
+        .await
+        .map_err(explain)?;
+    Ok(Trial {
+        source,
+        translation,
+        seconds: started.elapsed().as_secs_f32(),
+    })
+}
+
+#[tauri::command]
+pub fn qwen_installed(app: AppHandle) -> bool {
+    model::qwen_installed(&app.state::<State>().data)
+}
+
+#[tauri::command]
+pub async fn install_qwen(app: AppHandle) -> Reply<()> {
+    let state = app.state::<State>();
+    let cancel = Arc::new(AtomicBool::new(false));
+    if state
+        .download
+        .lock()
+        .unwrap()
+        .replace(cancel.clone())
+        .is_some()
+    {
+        return Err("已經在下載".into());
+    }
+    let result = model::install(
+        &model::QWEN,
+        &model::qwen_dir(&state.data),
+        &cancel,
+        |progress| {
+            let _ = app.emit("model-progress", progress);
+        },
+    )
+    .await;
+    *state.download.lock().unwrap() = None;
+    result.map_err(explain)
+}
+
+#[tauri::command]
+pub fn cancel_install(app: AppHandle) {
+    if let Some(cancel) = &*app.state::<State>().download.lock().unwrap() {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+#[tauri::command]
+pub fn set_unlocked(app: AppHandle, on: bool) -> Reply<()> {
+    overlay::set_unlocked(&app, on).map_err(explain)?;
+    tray::sync(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn reset_position(app: AppHandle) -> Reply<()> {
+    overlay::reset_position(&app).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn open_recordings(app: AppHandle) -> Reply<()> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let directory = recorder::directory(&state.data, settings.recordings_dir.as_deref());
+    std::fs::create_dir_all(&directory).map_err(|error| format!("無法建立保存資料夾：{error}"))?;
+    let status = std::process::Command::new("open")
+        .arg(&directory)
+        .status()
+        .map_err(|error| format!("無法打開保存資料夾：{error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("無法打開保存資料夾".into())
+    }
+}
+
+#[tauri::command]
+pub fn begin_overlay_drag(app: AppHandle) -> Reply<()> {
+    overlay::begin_drag(&app).map_err(explain)
+}
+
+#[tauri::command]
+pub fn set_preview(app: AppHandle, on: bool) {
+    app::set_preview(&app, on);
+}
+
+#[tauri::command]
+pub fn choose_recordings_directory(app: AppHandle) -> Reply<Option<String>> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let current = settings.recordings_dir.unwrap_or_else(|| {
+        recorder::directory(&state.data, None)
+            .to_string_lossy()
+            .into_owned()
+    });
+    let mtm = MainThreadMarker::new().ok_or_else(|| "只能在主線程選擇資料夾".to_owned())?;
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setCanChooseFiles(false);
+    panel.setCanChooseDirectories(true);
+    panel.setAllowsMultipleSelection(false);
+    panel.setPrompt(Some(&NSString::from_str("選擇")));
+    panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&NSString::from_str(&current))));
+    if panel.runModal() != NSModalResponseOK {
+        return Ok(None);
+    }
+    let Some(path) = panel
+        .URL()
+        .and_then(|url| url.path())
+        .map(|path| path.to_string())
+    else {
+        return Ok(None);
+    };
+    app::change_settings(&app, |settings| {
+        settings.recordings_dir = Some(path.clone())
+    })
+    .map_err(explain)?;
+    Ok(Some(path))
+}

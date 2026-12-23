@@ -1,0 +1,217 @@
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use sha2::{Digest, Sha256};
+use st_captions::model::{self, Archive};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+fn workspace(name: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("st-model-{name}-{}", std::process::id()));
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+/// Serves the archive slowly and records Range headers, like a resumable download server.
+async fn serve(bytes: Arc<Vec<u8>>) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/model.tar.bz2", listener.local_addr().unwrap());
+    let ranges = Arc::new(Mutex::new(Vec::new()));
+    let log = ranges.clone();
+    tokio::spawn(async move {
+        for _ in 0..2 {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            loop {
+                let mut buffer = [0; 1024];
+                let read = socket.read(&mut buffer).await.unwrap();
+                request.extend_from_slice(&buffer[..read]);
+                if request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    break;
+                }
+            }
+            let request = String::from_utf8_lossy(&request).into_owned();
+            let range = request.lines().find_map(|line| {
+                line.to_ascii_lowercase()
+                    .strip_prefix("range: bytes=")
+                    .map(str::to_owned)
+            });
+            let start = range
+                .as_deref()
+                .and_then(|value| value.trim_end_matches('-').parse::<usize>().ok())
+                .unwrap_or(0);
+            log.lock().unwrap().push(request);
+            if start >= bytes.len() {
+                let _ = socket
+                    .write_all(b"HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                    .await;
+                continue;
+            }
+            let status = if start > 0 {
+                "206 Partial Content"
+            } else {
+                "200 OK"
+            };
+            let headers = format!(
+                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                bytes.len() - start
+            );
+            if socket.write_all(headers.as_bytes()).await.is_err() {
+                continue;
+            }
+            for chunk in bytes[start..].chunks(16 * 1024) {
+                if socket.write_all(chunk).await.is_err() {
+                    break;
+                }
+                socket.flush().await.unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+        }
+    });
+    (url, ranges)
+}
+
+#[tokio::test]
+async fn an_interrupted_download_resumes_and_is_verified_before_unpacking() {
+    let work = workspace("resume");
+    let source = work.join("source");
+    fs::create_dir(&source).unwrap();
+    // Incompressible data makes the server send enough chunks to interrupt it.
+    let mut random = 0x1234_5678u32;
+    let contents: Vec<u8> = (0..1_200_000)
+        .map(|_| {
+            random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (random >> 24) as u8
+        })
+        .collect();
+    fs::write(source.join("model.txt"), &contents).unwrap();
+    let archive_path = work.join("model.tar.bz2");
+    assert!(
+        Command::new("/usr/bin/tar")
+            .args([
+                "-cjf".as_ref(),
+                archive_path.as_os_str(),
+                "-C".as_ref(),
+                source.as_os_str(),
+                ".".as_ref()
+            ])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let bytes = Arc::new(fs::read(&archive_path).unwrap());
+    let sha256 = Sha256::digest(bytes.as_slice())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let (url, requests) = serve(bytes.clone()).await;
+    let archive = Archive {
+        url: &url,
+        sha256: &sha256,
+        size: bytes.len() as u64,
+    };
+    let target = work.join("installed");
+    let cancel = AtomicBool::new(false);
+
+    let error = model::install(&archive, &target, &cancel, |progress| {
+        if let model::Progress::Downloading { received, .. } = progress
+            && received > 0
+        {
+            cancel.store(true, Ordering::Relaxed);
+        }
+    })
+    .await
+    .unwrap_err();
+    assert_eq!(error.to_string(), "已暫停下載");
+    assert!(target.with_extension("download").exists());
+    assert!(!target.exists());
+
+    cancel.store(false, Ordering::Relaxed);
+    model::install(&archive, &target, &cancel, |_| {})
+        .await
+        .unwrap();
+    assert_eq!(fs::read(target.join("model.txt")).unwrap(), contents);
+    assert!(!target.with_extension("download").exists());
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert!(
+        requests[1].to_ascii_lowercase().contains("range: bytes="),
+        "second request did not resume: {}",
+        requests[1]
+    );
+    fs::remove_dir_all(work).unwrap();
+}
+
+#[tokio::test]
+async fn a_corrupt_download_is_not_installed() {
+    let work = workspace("corrupt");
+    let bytes = Arc::new(vec![7; 100_000]);
+    let (url, _) = serve(bytes.clone()).await;
+    let archive = Archive {
+        url: &url,
+        sha256: "not-the-right-hash",
+        size: bytes.len() as u64,
+    };
+    let target = work.join("installed");
+    let error = model::install(&archive, &target, &AtomicBool::new(false), |_| {})
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("損壞"));
+    assert!(!target.exists());
+    assert!(!target.with_extension("download").exists());
+    fs::remove_dir_all(work).unwrap();
+}
+
+#[tokio::test]
+async fn an_oversized_partial_download_is_discarded_and_restarted() {
+    let work = workspace("oversized");
+    let source = work.join("source");
+    fs::create_dir(&source).unwrap();
+    fs::write(source.join("model.txt"), b"ok").unwrap();
+    let archive_path = work.join("model.tar.bz2");
+    assert!(
+        Command::new("/usr/bin/tar")
+            .args([
+                "-cjf".as_ref(),
+                archive_path.as_os_str(),
+                "-C".as_ref(),
+                source.as_os_str(),
+                ".".as_ref()
+            ])
+            .status()
+            .unwrap()
+            .success()
+    );
+    let bytes = Arc::new(fs::read(&archive_path).unwrap());
+    let sha256 = Sha256::digest(bytes.as_slice())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let (url, requests) = serve(bytes.clone()).await;
+    let archive = Archive {
+        url: &url,
+        sha256: &sha256,
+        size: bytes.len() as u64,
+    };
+    let target = work.join("installed");
+    fs::write(
+        target.with_extension("download"),
+        vec![9; bytes.len() + 100],
+    )
+    .unwrap();
+
+    model::install(&archive, &target, &AtomicBool::new(false), |_| {})
+        .await
+        .unwrap();
+    assert_eq!(fs::read(target.join("model.txt")).unwrap(), b"ok");
+    let requests = requests.lock().unwrap();
+    assert!(
+        !requests[0].to_ascii_lowercase().contains("range:"),
+        "should restart without a Range header: {}",
+        requests[0]
+    );
+    fs::remove_dir_all(work).unwrap();
+}

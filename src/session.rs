@@ -1,0 +1,81 @@
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use anyhow::{Result, ensure};
+use serde::{Deserialize, Serialize};
+
+use crate::apple::{self, Apple};
+use crate::audio::Capture;
+use crate::engine::{Emit, Engine, Event};
+use crate::qwen::Qwen;
+use crate::recorder::{RecordOptions, Recorder};
+use crate::splitter::Splitter;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum EngineKind {
+    #[default]
+    Apple,
+    Qwen,
+}
+
+pub struct Config {
+    pub engine: EngineKind,
+    pub microphone: Option<String>,
+    pub qwen_model: PathBuf,
+    pub voice_model: PathBuf,
+    pub record: RecordOptions,
+    pub recordings_dir: PathBuf,
+}
+
+/// Listens until `stop` is set. Blocks, so run it on its own thread.
+pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
+    ensure!(
+        apple::request_microphone(),
+        "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟"
+    );
+    let splitter = Splitter::new(&config.voice_model)?;
+    let mut engine: Box<dyn Engine> = match config.engine {
+        EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
+        EngineKind::Qwen => Box::new(Qwen::load(&config.qwen_model, splitter)?),
+    };
+    let mut capture = Capture::open(config.microphone.as_deref())?;
+    let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;
+    let started = Instant::now();
+    while !stop.load(Ordering::Relaxed) {
+        let samples = capture.read()?;
+        recorder.write_audio(&samples)?;
+        engine.push(&samples);
+        let mut failure = None;
+        engine.poll(&mut |event| {
+            if let Err(error) = forward(&mut recorder, event, started, emit) {
+                failure = Some(error);
+            }
+        });
+        if let Some(error) = failure {
+            let _ = recorder.finish();
+            return Err(error);
+        }
+    }
+    drop(capture);
+    let mut failure = None;
+    engine.finish(&mut |event| {
+        if let Err(error) = forward(&mut recorder, event, started, emit) {
+            failure = Some(error);
+        }
+    });
+    recorder.finish()?;
+    failure.map_or(Ok(()), Err)
+}
+
+/// Saves a finished caption's original text, then forwards the event to the overlay.
+fn forward(recorder: &mut Recorder, event: Event, started: Instant, emit: Emit) -> Result<()> {
+    match &event {
+        Event::Failed(reason) => return Err(anyhow::anyhow!(reason.clone())),
+        Event::Final(text) => recorder.write_text(started.elapsed(), text)?,
+        _ => {}
+    }
+    emit(event);
+    Ok(())
+}

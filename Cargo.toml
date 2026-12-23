@@ -1,0 +1,31 @@
+[package]
+name = "st-captions"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+anyhow = "1.0.105"
+cpal = "0.18.2"
+ferrous-opencc = "0.4.0"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSFont", "NSFontDescriptor", "NSFontManager", "NSResponder", "NSWindow", "NSApplication", "NSEvent", "NSOpenPanel", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSCharacterSet", "NSString", "NSURL"] }
+reqwest = { version = "0.13.5", features = ["json"] }
+security-framework = "3.7.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sherpa-onnx = "2.0.4"
+tauri = { version = "2.13.1", features = ["custom-protocol", "macos-private-api", "tray-icon", "image-png"] }
+time = { version = "0.3.55", features = ["formatting", "local-offset"] }
+tokio = { version = "1.55.0", features = ["process"] }
+
+[dev-dependencies]
+tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "rt", "time"] }
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[profile.release]
+strip = true

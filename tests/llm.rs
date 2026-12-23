@@ -1,0 +1,280 @@
+use std::sync::{Arc, Mutex};
+
+use serde_json::Value;
+use st_captions::llm::{Client, Endpoint, Exchange, Provider};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+struct Request {
+    head: String,
+    body: Value,
+}
+
+/// Answers each connection with the next of `replies`, written in the given pieces.
+async fn serve(replies: Vec<(u16, Vec<Vec<u8>>)>) -> (String, Arc<Mutex<Vec<Request>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let log = requests.clone();
+    tokio::spawn(async move {
+        for (status, pieces) in replies {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut data = Vec::new();
+            let (head, body) = loop {
+                let mut buffer = [0; 4096];
+                let read = socket.read(&mut buffer).await.unwrap();
+                data.extend_from_slice(&buffer[..read]);
+                let text = String::from_utf8_lossy(&data).into_owned();
+                let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                    continue;
+                };
+                let length = head
+                    .lines()
+                    .find_map(|line| {
+                        line.to_lowercase()
+                            .strip_prefix("content-length: ")
+                            .map(|n| n.parse::<usize>().unwrap())
+                    })
+                    .unwrap_or(0);
+                if body.len() >= length {
+                    break (head.to_owned(), body.to_owned());
+                }
+            };
+            log.lock().unwrap().push(Request {
+                head,
+                body: serde_json::from_str(&body).unwrap_or(Value::Null),
+            });
+            socket
+                .write_all(format!("HTTP/1.1 {status} X\r\nconnection: close\r\n\r\n").as_bytes())
+                .await
+                .unwrap();
+            for piece in pieces {
+                socket.write_all(&piece).await.unwrap();
+                socket.flush().await.unwrap();
+                tokio::time::sleep(std::time::Duration::from_millis(15)).await;
+            }
+        }
+    });
+    (url, requests)
+}
+
+fn endpoint(provider: Provider, url: &str) -> Endpoint {
+    Endpoint {
+        provider,
+        url: url.into(),
+        model: "m".into(),
+        key: Some("secret".into()),
+    }
+}
+
+#[tokio::test]
+async fn openai_format_streams_text_split_inside_a_character() {
+    let stream = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"\"}}]}\n\n\
+                  data: {\"choices\":[{\"delta\":{\"content\":\"我們\"}}]}\r\n\r\n\
+                  data: {\"choices\":[{\"delta\":{\"content\":\"明天去。\"}}]}\n\ndata: {\"choices\":[]}\n\ndata: [DONE]\n\n"
+        .as_bytes();
+    let middle = stream
+        .windows(3)
+        .position(|w| w == "們".as_bytes())
+        .unwrap()
+        + 1;
+    let (url, requests) = serve(vec![(
+        200,
+        vec![stream[..middle].to_vec(), stream[middle..].to_vec()],
+    )])
+    .await;
+
+    let mut updates = Vec::new();
+    let history = [Exchange {
+        source: "佢喺邊".into(),
+        translation: "他在哪裏".into(),
+    }];
+    let result = Client::new()
+        .unwrap()
+        .translate(
+            &endpoint(Provider::OpenAi, &url),
+            "written",
+            "",
+            &history,
+            "我哋聽日去",
+            |t| updates.push(t.to_owned()),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(result, "我們明天去。");
+    assert_eq!(updates, ["我們", "我們明天去。"]);
+    let request = &requests.lock().unwrap()[0];
+    assert!(request.head.starts_with("POST /v1/chat/completions"));
+    assert!(
+        request
+            .head
+            .to_lowercase()
+            .contains("authorization: bearer secret")
+    );
+    assert_eq!(request.body["reasoning_effort"], "none");
+    let messages = request.body["messages"].as_array().unwrap();
+    assert_eq!(
+        messages
+            .iter()
+            .map(|m| m["role"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["system", "user", "assistant", "user"]
+    );
+    assert!(messages[0]["content"].as_str().unwrap().contains("書面語"));
+    assert_eq!(messages[3]["content"], "我哋聽日去");
+}
+
+#[tokio::test]
+async fn anthropic_steps_down_from_unsupported_thinking_and_remembers() {
+    let reject = r#"{"type":"error","error":{"type":"invalid_request_error","message":"thinking.type: disabled is not supported"}}"#;
+    let stream = "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"content\":[]}}\n\n\
+                  event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"hmm\"}}\n\n\
+                  event: ping\ndata: {\"type\":\"ping\"}\n\n\
+                  event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hello\"}}\n\n\
+                  event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n";
+    let ok = || (200, vec![stream.as_bytes().to_vec()]);
+    let (url, requests) = serve(vec![(400, vec![reject.into()]), ok(), ok()]).await;
+
+    let client = Client::new().unwrap();
+    let endpoint = endpoint(Provider::Anthropic, &url);
+    for _ in 0..2 {
+        assert_eq!(
+            client
+                .translate(&endpoint, "en", "", &[], "你好", |_| {})
+                .await
+                .unwrap(),
+            "Hello"
+        );
+    }
+
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 3);
+    assert!(requests[0].head.starts_with("POST /v1/messages"));
+    assert!(
+        requests[0]
+            .head
+            .to_lowercase()
+            .contains("x-api-key: secret")
+    );
+    assert_eq!(requests[0].body["thinking"]["type"], "disabled");
+    for retry in &requests[1..] {
+        assert_eq!(retry.body["output_config"]["effort"], "low");
+        assert!(retry.body.get("thinking").is_none());
+        assert!(
+            retry.body["system"]
+                .as_str()
+                .unwrap()
+                .contains("natural English")
+        );
+    }
+}
+
+#[tokio::test]
+async fn inline_thinking_is_never_shown() {
+    let stream = "data: {\"choices\":[{\"delta\":{\"content\":\"<thi\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"nk>let me\"}}]}\n\n\
+                  data: {\"choices\":[{\"delta\":{\"content\":\" see</think>\\n\\n好的\"}}]}\n\n";
+    let (url, _) = serve(vec![(200, vec![stream.into()])]).await;
+    let mut updates = Vec::new();
+    let result = Client::new()
+        .unwrap()
+        .translate(
+            &endpoint(Provider::Custom, &url),
+            "written",
+            "",
+            &[],
+            "好啦",
+            |t| updates.push(t.to_owned()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        (result.as_str(), updates),
+        ("好的", vec!["好的".to_owned()])
+    );
+}
+
+#[tokio::test]
+async fn errors_are_explained() {
+    let body = r#"{"error":{"message":"Incorrect API key provided"}}"#;
+    let overloaded = "event: error\ndata: {\"type\":\"error\",\"error\":{\"type\":\"overloaded_error\",\"message\":\"Overloaded\"}}\n\n";
+    let (url, _) = serve(vec![
+        (401, vec![body.into()]),
+        (200, vec![overloaded.into()]),
+    ])
+    .await;
+    let client = Client::new().unwrap();
+    let endpoint = endpoint(Provider::OpenAi, &url);
+
+    let error = client
+        .translate(&endpoint, "en", "", &[], "你好", |_| {})
+        .await
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        error,
+        "API key 無效或沒有權限（401）Incorrect API key provided"
+    );
+    let error = client
+        .translate(&endpoint, "en", "", &[], "你好", |_| {})
+        .await
+        .unwrap_err()
+        .to_string();
+    assert_eq!(error, "LLM 中途出錯：Overloaded");
+}
+
+#[tokio::test]
+async fn model_list_leaves_out_models_that_cannot_chat() {
+    let body = r#"{"object":"list","data":[{"id":"zeta-chat"},{"id":"text-embedding-3"},{"id":"alpha-mini"},{"id":"whisper-1"}]}"#;
+    let (url, requests) = serve(vec![(200, vec![body.into()])]).await;
+    let models = Client::new()
+        .unwrap()
+        .models(&endpoint(Provider::OpenAi, &url))
+        .await
+        .unwrap();
+    assert_eq!(models, ["alpha-mini", "zeta-chat"]);
+    assert!(
+        requests.lock().unwrap()[0]
+            .head
+            .starts_with("GET /v1/models")
+    );
+}
+
+#[tokio::test]
+async fn the_users_prompt_is_added_after_the_built_in_instructions() {
+    let openai = b"data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}]}\n\n".to_vec();
+    let anthropic =
+        b"data: {\"type\":\"content_block_delta\",\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi\"}}\n\n"
+            .to_vec();
+    let (url, requests) = serve(vec![
+        (200, vec![openai.clone()]),
+        (200, vec![anthropic]),
+        (200, vec![openai]),
+    ])
+    .await;
+
+    let client = Client::new().unwrap();
+    for (provider, prompt) in [
+        (Provider::OpenAi, "  阿Ken 譯成 Ken\n"),
+        (Provider::Anthropic, "  阿Ken 譯成 Ken\n"),
+        (Provider::OpenAi, " \n"),
+    ] {
+        client
+            .translate(&endpoint(provider, &url), "en", prompt, &[], "你好", |_| {})
+            .await
+            .unwrap();
+    }
+
+    let requests = requests.lock().unwrap();
+    let systems = [
+        requests[0].body["messages"][0]["content"].as_str().unwrap(),
+        requests[1].body["system"].as_str().unwrap(),
+    ];
+    for system in systems {
+        assert!(system.starts_with("You translate live captions."));
+        assert!(system.contains("natural English"));
+        assert!(system.ends_with("\n\n阿Ken 譯成 Ken"));
+    }
+    let blank = requests[2].body["messages"][0]["content"].as_str().unwrap();
+    assert!(!blank.contains("The user has added"));
+}

@@ -1,0 +1,166 @@
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::{StatusCode, header::RANGE};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+/// Silero voice activity detector (MIT licence), small enough to ship inside the app.
+const VOICE_DETECTOR: &[u8] = include_bytes!("../assets/silero_vad.onnx");
+
+pub struct Archive<'a> {
+    pub url: &'a str,
+    pub sha256: &'a str,
+    pub size: u64,
+}
+
+pub const QWEN: Archive<'static> = Archive {
+    url: "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-qwen3-asr-0.6B-int8-2026-03-25.tar.bz2",
+    sha256: "393f8a14e2f5fb96746aaab342997a40641001fbd5bf9592a080a8329178ee96",
+    size: 878_702_423,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(tag = "phase", rename_all = "lowercase")]
+pub enum Progress {
+    Downloading { received: u64, total: u64 },
+    Verifying,
+    Extracting,
+}
+
+/// File name of the voice detector in the data folder.
+pub const VOICE_DETECTOR_FILE: &str = "silero_vad.onnx";
+
+/// The voice detector can only be loaded from a file.
+pub fn write_voice_detector(data: &Path) -> Result<()> {
+    let path = data.join(VOICE_DETECTOR_FILE);
+    if fs::read(&path).ok().as_deref() != Some(VOICE_DETECTOR) {
+        fs::write(&path, VOICE_DETECTOR)?;
+    }
+    Ok(())
+}
+
+pub fn qwen_dir(data: &Path) -> PathBuf {
+    data.join("qwen3-asr")
+}
+
+/// The folder only appears once a verified download has been fully extracted.
+pub fn qwen_installed(data: &Path) -> bool {
+    qwen_dir(data).is_dir()
+}
+
+/// Downloads and unpacks the archive to `target`, continuing an interrupted download.
+pub async fn install(
+    archive: &Archive<'_>,
+    target: &Path,
+    cancel: &AtomicBool,
+    mut progress: impl FnMut(Progress),
+) -> Result<()> {
+    let download = target.with_extension("download");
+    fetch(archive, &download, cancel, &mut progress).await?;
+
+    progress(Progress::Verifying);
+    if sha256(&download)? != archive.sha256 {
+        fs::remove_file(&download)?;
+        bail!("下載的模型檔案損壞，請重新下載");
+    }
+
+    progress(Progress::Extracting);
+    let unpacked = target.with_extension("unpacked");
+    if unpacked.exists() {
+        fs::remove_dir_all(&unpacked)?;
+    }
+    fs::create_dir_all(&unpacked)?;
+    let tar = tokio::process::Command::new("/usr/bin/tar")
+        .args([
+            "-xjf".as_ref(),
+            download.as_os_str(),
+            "-C".as_ref(),
+            unpacked.as_os_str(),
+        ])
+        .args(["--strip-components", "1", "--exclude", "*/test_wavs"])
+        .output()
+        .await?;
+    ensure!(
+        tar.status.success(),
+        "無法解壓模型：{}",
+        String::from_utf8_lossy(&tar.stderr).trim()
+    );
+    fs::rename(&unpacked, target)?;
+    fs::remove_file(&download)?;
+    Ok(())
+}
+
+async fn fetch(
+    archive: &Archive<'_>,
+    path: &Path,
+    cancel: &AtomicBool,
+    progress: &mut impl FnMut(Progress),
+) -> Result<()> {
+    let total = archive.size;
+    let mut received = fs::metadata(path).map_or(0, |file| file.len());
+    if received > total {
+        // A corrupt partial file is longer than the real archive; start over.
+        fs::remove_file(path)?;
+        received = 0;
+    }
+    if received == total {
+        return Ok(());
+    }
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(15))
+        .read_timeout(Duration::from_secs(60))
+        .build()?;
+    let mut request = client.get(archive.url);
+    if received > 0 {
+        request = request.header(RANGE, format!("bytes={received}-"));
+    }
+    let mut response = request.send().await.context("連不上下載伺服器")?;
+    if response.status() != StatusCode::PARTIAL_CONTENT {
+        received = 0;
+        response = response.error_for_status().context("下載伺服器拒絕要求")?;
+    }
+    let mut file = if received > 0 {
+        File::options().append(true).open(path)?
+    } else {
+        File::create(path)?
+    };
+    let mut reported = 0;
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .context("下載中斷，再按一次會由中斷處繼續")?
+    {
+        ensure!(!cancel.load(Ordering::Relaxed), "已暫停下載");
+        file.write_all(&chunk)
+            .context("無法寫入模型檔案，可能是磁碟空間不足")?;
+        received += chunk.len() as u64;
+        if received - reported > total / 500 || received == total {
+            reported = received;
+            progress(Progress::Downloading { received, total });
+        }
+    }
+    Ok(())
+}
+
+fn sha256(path: &Path) -> Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buffer = vec![0; 1 << 20];
+    loop {
+        let read = file.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        hasher.update(&buffer[..read]);
+    }
+    Ok(hasher
+        .finalize()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect())
+}

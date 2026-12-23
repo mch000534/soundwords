@@ -1,0 +1,405 @@
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+
+const OTHER = 'other';
+const SELF_HOSTED = {
+  ollama: 'http://localhost:11434/v1',
+  custom: '例如 http://192.168.1.20:8000/v1',
+};
+const ENGINE_NOTES = {
+  apple: '逐字即時顯示，不用下載，聲音不會離開這部 Mac。',
+  qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電；真人錄音測試中較 Apple 準確。',
+};
+const UNITS = {
+  size: (v) => `${v} px`,
+  weight: (v) => v,
+  outlineWidth: (v) => (v ? `${v} px` : '沒有'),
+  backgroundOpacity: (v) => (v ? `${Math.round(v * 100)}%` : '全透明'),
+  width: (v) => `${Math.round(v * 100)}%`,
+  captions: (v) => `${v} 句`,
+  clearAfter: (v) => (v ? `${v} 秒` : '不清除'),
+};
+UNITS.translationSize = UNITS.size;
+UNITS.translationWeight = UNITS.weight;
+UNITS.translationOutlineWidth = UNITS.outlineWidth;
+
+let settings;
+let listening = false;
+let unlocked = false;
+let installing = false;
+/** Whether the current provider has a saved key. */
+let hasKey = false;
+let models = [];
+let saveTimer;
+let previewTimer;
+
+/** Shows the sample caption only briefly while the user is adjusting its style. */
+function pulsePreview() {
+  invoke('set_preview', { on: true });
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(() => invoke('set_preview', { on: false }), 4000);
+}
+
+function account() {
+  return (settings.accounts[settings.provider] ??= { url: '', model: '' });
+}
+
+/** Sends changes at most every 80 ms, so dragging a slider updates the captions smoothly. */
+function save() {
+  saveTimer ??= setTimeout(saveNow, 80);
+}
+
+async function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  try {
+    await invoke('save_settings', { settings });
+  } catch (error) {
+    showHint(error, true);
+  }
+}
+
+function showHint(text, isError = false) {
+  $('hint').textContent = text;
+  $('hint').classList.toggle('error', isError);
+}
+
+function fillSelect(select, options, value) {
+  select.replaceChildren(...options);
+  select.value = value;
+}
+
+function showListening() {
+  $('status').textContent = listening ? '正在收音' : '未開始';
+  $('listen').textContent = listening ? '停止收音' : '開始收音';
+  $('listen').classList.toggle('active', listening);
+}
+
+function showRecording() {
+  $('save-audio').checked = settings.save_audio;
+  $('save-text').checked = settings.save_text;
+  $('recordings-path').textContent = settings.recordings_dir || '預設（應用程式資料夾）';
+  $('recordings-path').title = settings.recordings_dir || '';
+}
+
+function showStyle() {
+  for (const input of document.querySelectorAll('[data-style]')) {
+    const name = input.dataset.style;
+    input.value = settings.style[name];
+    if (UNITS[name]) input.nextElementSibling.textContent = UNITS[name](settings.style[name]);
+  }
+}
+
+async function showEngine() {
+  $('engine-note').textContent = ENGINE_NOTES[settings.engine];
+  $('qwen-download').hidden = settings.engine !== 'qwen' || (await invoke('qwen_installed'));
+}
+
+function showTarget() {
+  const preset = [...$('target').options].some((option) => option.value === settings.target);
+  $('target').value = preset ? settings.target : OTHER;
+  $('target-other-row').hidden = preset;
+  if (!preset) $('target-other').value = settings.target;
+}
+
+function showModels() {
+  const { model } = account();
+  const ids = model && !models.includes(model) ? [model, ...models] : models;
+  const options = ids.map((id) => new Option(id, id));
+  if (!model) options.unshift(new Option(models.length ? '請選擇…' : '未載入清單', ''));
+  options.push(new Option('自行輸入…', OTHER));
+  fillSelect($('model'), options, model);
+}
+
+function showProvider() {
+  const { provider } = settings;
+  const selfHosted = provider in SELF_HOSTED;
+  $('provider').value = provider;
+  $('url-row').hidden = !selfHosted;
+  $('url').placeholder = SELF_HOSTED[provider] ?? '';
+  $('url').value = account().url;
+  $('key').value = '';
+  $('key').placeholder = hasKey ? '已儲存在 macOS 鑰匙圈' : selfHosted ? '沒有就留空' : '貼上你的 API key';
+  $('key-save').textContent = hasKey ? '移除' : '儲存';
+  $('model-other-row').hidden = true;
+  showModels();
+}
+
+/** Loads what depends on the provider: whether it has a key, and its models. */
+async function loadProvider() {
+  const { provider } = settings;
+  models = [];
+  hasKey = false;
+  $('model-note').textContent = '';
+  showProvider();
+  const found = await invoke('has_key', { provider });
+  if (provider !== settings.provider) return;
+  hasKey = found;
+  showProvider();
+  if (hasKey || (provider in SELF_HOSTED && (provider === 'ollama' || account().url))) await loadModels();
+}
+
+async function loadModels() {
+  const { provider } = settings;
+  const note = $('model-note');
+  note.classList.remove('error');
+  note.textContent = '正在載入 model 清單…';
+  try {
+    const found = await invoke('list_models');
+    if (provider !== settings.provider) return;
+    models = found;
+    note.textContent = models.length ? '' : '這個供應商沒有可用的 model。';
+  } catch (error) {
+    if (provider !== settings.provider) return;
+    note.classList.add('error');
+    note.textContent = error;
+  }
+  showModels();
+}
+
+function showAll() {
+  for (const group of document.querySelectorAll('.segments')) {
+    const value = settings[group.dataset.setting];
+    group.querySelector(`[value="${value}"]`).checked = true;
+  }
+  $('translation-settings').hidden = settings.display === 'source';
+  $('microphone').value = settings.microphone ?? '';
+  showTarget();
+  $('prompt').value = settings.prompt;
+  showRecording();
+  showStyle();
+  showEngine();
+}
+
+function showUnlocked() {
+  $('move').textContent = unlocked ? '完成移動' : '移動字幕';
+}
+
+$('listen').addEventListener('click', async () => {
+  await saveNow();
+  invoke('set_listening', { on: !listening });
+});
+
+for (const group of document.querySelectorAll('.segments')) {
+  group.addEventListener('change', (event) => {
+    settings[group.dataset.setting] = event.target.value;
+    showAll();
+    save();
+  });
+}
+
+for (const [id, key] of [['save-audio', 'save_audio'], ['save-text', 'save_text']]) {
+  $(id).addEventListener('change', (event) => {
+    settings[key] = event.target.checked;
+    save();
+  });
+}
+$('choose-recordings').addEventListener('click', async () => {
+  try {
+    const selected = await invoke('choose_recordings_directory');
+    if (selected) {
+      settings.recordings_dir = selected;
+      showRecording();
+    }
+  } catch (error) {
+    showHint(error, true);
+  }
+});
+
+$('open-recordings').addEventListener('click', async () => {
+  try {
+    await invoke('open_recordings');
+  } catch (error) {
+    showHint(error, true);
+  }
+});
+
+$('microphone').addEventListener('change', (event) => {
+  settings.microphone = event.target.value || null;
+  save();
+});
+
+$('target').addEventListener('change', (event) => {
+  if (event.target.value === OTHER) {
+    $('target-other-row').hidden = false;
+    $('target-other').focus();
+    return;
+  }
+  settings.target = event.target.value;
+  showTarget();
+  save();
+});
+$('target-other').addEventListener('change', (event) => {
+  const language = event.target.value.trim();
+  if (!language) return;
+  settings.target = language;
+  save();
+});
+
+$('prompt').addEventListener('input', (event) => {
+  settings.prompt = event.target.value;
+  save();
+});
+
+$('provider').addEventListener('change', async (event) => {
+  settings.provider = event.target.value;
+  await saveNow();
+  loadProvider();
+});
+$('url').addEventListener('change', async (event) => {
+  account().url = event.target.value.trim();
+  await saveNow();
+  loadModels();
+});
+
+async function saveKey() {
+  const key = hasKey ? '' : $('key').value.trim();
+  if (!hasKey && !key) return;
+  try {
+    await invoke('save_key', { provider: settings.provider, key });
+    await loadProvider();
+  } catch (error) {
+    $('model-note').classList.add('error');
+    $('model-note').textContent = error;
+  }
+}
+$('key-save').addEventListener('click', saveKey);
+$('key').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') saveKey();
+});
+$('key').addEventListener('input', () => {
+  // Typing over a saved key replaces it.
+  if (hasKey && $('key').value) hasKey = false;
+  $('key-save').textContent = hasKey ? '移除' : '儲存';
+});
+
+$('model').addEventListener('change', (event) => {
+  if (event.target.value === OTHER) {
+    $('model-other-row').hidden = false;
+    $('model-other').value = account().model;
+    $('model-other').focus();
+    return;
+  }
+  $('model-other-row').hidden = true;
+  account().model = event.target.value;
+  showModels();
+  save();
+});
+$('model-other').addEventListener('change', (event) => {
+  account().model = event.target.value.trim();
+  $('model-other-row').hidden = true;
+  showModels();
+  save();
+});
+$('model-refresh').addEventListener('click', loadModels);
+
+$('try').addEventListener('click', async () => {
+  const trial = $('trial');
+  await saveNow();
+  $('try').disabled = true;
+  trial.className = '';
+  trial.textContent = '翻譯中…';
+  try {
+    const { source, translation, seconds } = await invoke('try_translation');
+    trial.className = 'done';
+    trial.textContent = `${source} → ${translation}（${seconds.toFixed(1)} 秒）`;
+  } catch (error) {
+    trial.className = 'error';
+    trial.textContent = error;
+  }
+  $('try').disabled = false;
+});
+
+for (const input of document.querySelectorAll('[data-style]')) {
+  input.addEventListener('input', () => {
+    const name = input.dataset.style;
+    settings.style[name] = input.type === 'range' ? Number(input.value) : input.value;
+    showStyle();
+    pulsePreview();
+    save();
+  });
+}
+
+$('reset').addEventListener('click', () => invoke('reset_position'));
+$('move').addEventListener('click', () => invoke('set_unlocked', { on: !unlocked }));
+
+$('qwen-install').addEventListener('click', async () => {
+  if (installing) {
+    invoke('cancel_install');
+    return;
+  }
+  installing = true;
+  $('qwen-install').textContent = '暫停下載';
+  try {
+    await invoke('install_qwen');
+    showHint('Qwen3-ASR 已經可以使用。');
+  } catch (error) {
+    showHint(error, true);
+  }
+  installing = false;
+  $('qwen-install').textContent = '繼續下載';
+  $('qwen-install').disabled = false;
+  showEngine();
+});
+
+listen('model-progress', ({ payload }) => {
+  if (payload.phase === 'downloading') {
+    $('qwen-progress').value = payload.received / payload.total;
+    return;
+  }
+  $('qwen-progress').removeAttribute('value');
+  $('qwen-install').disabled = true;
+  $('qwen-install').textContent = payload.phase === 'verifying' ? '檢查檔案…' : '解壓中…';
+});
+listen('listening', ({ payload }) => {
+  listening = payload;
+  showListening();
+  showHint(listening ? '對着咪高峰說話，字幕會即時出現。' : '按「開始收音」，字幕會出現在螢幕頂部。');
+});
+listen('notice', ({ payload }) => {
+  if (payload.kind !== 'info') showHint(payload.text, payload.kind === 'error');
+});
+listen('settings', ({ payload }) => {
+  // The menu bar can change the display mode; everything else is edited here.
+  if (settings.display === payload.display) return;
+  settings.display = payload.display;
+  showAll();
+});
+listen('unlocked', ({ payload }) => {
+  unlocked = payload;
+  showUnlocked();
+});
+
+async function loadMicrophones() {
+  const options = (await invoke('microphones')).map(({ id, name }) => new Option(name, id));
+  fillSelect($('microphone'), [new Option('系統預設', ''), ...options], settings.microphone ?? '');
+}
+
+function fontGroups(fonts) {
+  return [
+    ['支援廣東話字', fonts.filter((font) => font.cantonese)],
+    ['其他字型（部分廣東話字會用另一款字型顯示）', fonts.filter((font) => !font.cantonese)],
+  ].map(([label, list]) => {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    group.append(...list.map(({ family, name }) => new Option(name, family)));
+    return group;
+  });
+}
+
+async function loadFonts() {
+  const fonts = await invoke('fonts');
+  fillSelect($('font'), fontGroups(fonts), settings.style.font);
+  fillSelect($('translation-font'), fontGroups(fonts), settings.style.translationFont);
+}
+
+invoke('snapshot').then(async (state) => {
+  settings = state.settings;
+  listening = state.listening;
+  unlocked = state.unlocked;
+  showListening();
+  showUnlocked();
+  showAll();
+  await Promise.all([loadMicrophones(), loadFonts(), loadProvider()]);
+});

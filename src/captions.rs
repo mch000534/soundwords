@@ -1,0 +1,218 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::app::{self, Notice, State};
+use crate::engine::Event;
+use crate::llm::{Endpoint, Exchange};
+use crate::model;
+use crate::recorder::{self, RecordOptions};
+use crate::session::{self, EngineKind};
+use crate::settings::Display;
+
+/// Earlier captions sent along with each translation.
+const HISTORY: usize = 3;
+
+#[derive(Clone, Serialize)]
+struct Caption<'a> {
+    id: u64,
+    text: &'a str,
+    finished: bool,
+    translating: bool,
+}
+
+#[derive(Clone, Serialize)]
+struct Translation<'a> {
+    id: u64,
+    text: &'a str,
+    finished: bool,
+}
+
+pub fn start(app: &AppHandle) {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    if settings.engine == EngineKind::Qwen && !model::qwen_installed(&state.data) {
+        app::notify(app, Notice::Error, "請先在設定下載 Qwen3-ASR 模型");
+        return;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut session = state.session.lock().unwrap();
+        if session.is_some() {
+            return;
+        }
+        *session = Some(stop.clone());
+    }
+    app::listening_changed(app);
+    if settings.engine == EngineKind::Qwen {
+        app::notify(app, Notice::Busy, "正在載入 Qwen3-ASR…");
+    }
+
+    let config = session::Config {
+        engine: settings.engine,
+        microphone: settings.microphone,
+        qwen_model: model::qwen_dir(&state.data),
+        voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
+        record: RecordOptions {
+            audio: settings.save_audio,
+            text: settings.save_text,
+        },
+        recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
+    };
+    let app = app.clone();
+    thread::spawn(move || {
+        let state = app.state::<State>();
+        let mut id = state.next_caption();
+        let result = session::run(&config, &stop, &mut |event| show(&app, &mut id, event));
+        if let Err(error) = result {
+            app::notify(&app, Notice::Error, &format!("{error:#}"));
+        }
+        let mut session = state.session.lock().unwrap();
+        if session
+            .as_ref()
+            .is_some_and(|current| Arc::ptr_eq(current, &stop))
+        {
+            *session = None;
+            drop(session);
+            app::listening_changed(&app);
+        }
+    });
+}
+
+/// Stops the microphone and waits for the last caption and the recording files to be written.
+pub fn stop_and_wait(app: &AppHandle, timeout: Duration) {
+    stop(app);
+    let state = app.state::<State>();
+    let deadline = Instant::now() + timeout;
+    while state.listening() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Exits only after the session has finished, so recordings and transcripts are complete.
+pub fn quit(app: &AppHandle) {
+    stop_and_wait(app, Duration::from_secs(4));
+    app.exit(0);
+}
+
+pub fn stop(app: &AppHandle) {
+    let session = app.state::<State>().session.lock().unwrap().take();
+    if let Some(stop) = session {
+        stop.store(true, Ordering::Relaxed);
+        app::listening_changed(app);
+    }
+}
+
+fn show(app: &AppHandle, id: &mut u64, event: Event) {
+    let state = app.state::<State>();
+    match event {
+        Event::Installing => app::notify(app, Notice::Busy, "正在下載 Apple 的廣東話語音模型…"),
+        Event::Listening => {
+            if state.settings().display != Display::Source && translator(&state).is_none() {
+                app::notify(
+                    app,
+                    Notice::Info,
+                    "正在聽…（未設定翻譯用的 LLM，只顯示原文）",
+                );
+            } else {
+                app::notify(app, Notice::Info, "正在聽…");
+            }
+        }
+        Event::Partial(text) => {
+            let _ = app.emit(
+                "caption",
+                Caption {
+                    id: *id,
+                    text: &text,
+                    finished: false,
+                    translating: false,
+                },
+            );
+        }
+        Event::Final(text) => {
+            let translator = translator(&state);
+            let translating = translator.is_some();
+            let _ = app.emit(
+                "caption",
+                Caption {
+                    id: *id,
+                    text: &text,
+                    finished: true,
+                    translating,
+                },
+            );
+            if let Some((endpoint, target)) = translator {
+                tauri::async_runtime::spawn(translate(app.clone(), *id, endpoint, target, text));
+            }
+            *id = state.next_caption();
+        }
+        Event::Failed(reason) => app::notify(app, Notice::Error, &reason),
+    }
+}
+
+/// Where to translate and into what, or `None` if the user only wants, or can only get, the original.
+fn translator(state: &State) -> Option<(Endpoint, String)> {
+    let settings = state.settings();
+    if settings.display == Display::Source {
+        return None;
+    }
+    let endpoint = settings.endpoint(state.key(settings.provider));
+    let ready = !endpoint.model.is_empty()
+        && !endpoint.url.is_empty()
+        && (endpoint.key.is_some() || settings.provider.self_hosted());
+    ready.then_some((endpoint, settings.target))
+}
+
+async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, target: String, source: String) {
+    let state = app.state::<State>();
+    let prompt = state.settings().prompt;
+    let history: Vec<Exchange> = state.history.lock().unwrap().iter().cloned().collect();
+    let result = state
+        .llm
+        .translate(&endpoint, &target, &prompt, &history, &source, |text| {
+            let _ = app.emit(
+                "translation",
+                Translation {
+                    id,
+                    text,
+                    finished: false,
+                },
+            );
+        })
+        .await;
+    match result {
+        Ok(translation) => {
+            let _ = app.emit(
+                "translation",
+                Translation {
+                    id,
+                    text: &translation,
+                    finished: true,
+                },
+            );
+            let mut history = state.history.lock().unwrap();
+            history.push_back(Exchange {
+                source,
+                translation,
+            });
+            if history.len() > HISTORY {
+                history.pop_front();
+            }
+        }
+        Err(error) => {
+            let _ = app.emit(
+                "translation",
+                Translation {
+                    id,
+                    text: "",
+                    finished: true,
+                },
+            );
+            app::notify(&app, Notice::Error, &format!("{error:#}"));
+        }
+    }
+}

@@ -63,4 +63,4 @@ The interface is in Traditional Chinese and English, independent of the caption 
 
 - The app is signed with the hardened runtime. Any capability it restricts needs an entry in `entitlements.plist`.
 - Files holding what the user said, or their settings, are created with `files::create_private`.
-- README.md is in Traditional Chinese and documents behaviour, privacy and setup for users; update it when those change.
+- README.md (Traditional Chinese) and README.en.md (English) document behaviour, privacy and setup for users. Update both when those change.

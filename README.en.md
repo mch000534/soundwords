@@ -1,0 +1,197 @@
+# 即時字幕 (Cantonese Captions)
+
+[繁體中文](README.md) | **English**
+
+> A macOS menu bar app that listens through the microphone, turns spoken Cantonese into captions floating over your screen, and can translate them as you go.
+
+## Features
+
+- **On-device speech recognition**: choose Apple's built-in recognition or Qwen3-ASR. Audio never leaves your Mac.
+- **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
+- **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
+- **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
+- **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
+- **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
+
+## Requirements
+
+**To run**
+
+- macOS 26 or later
+- A microphone
+- For Qwen3-ASR: a download of about 880 MB, plus space to unpack it
+
+**To build**
+
+- Rust (edition 2024; tested with 1.100.1)
+- Xcode or the Command Line Tools with the macOS 26 SDK or later (tested with Swift 6.4.4)
+
+So far it has only been built and tested on Apple silicon.
+
+## Download
+
+Get the built app from [Releases](https://github.com/mch000534/subtitle/releases/latest) (Apple silicon only). It is not notarized by Apple, so the first time you open it, go to System Settings › Privacy & Security and click Open Anyway.
+
+The interface starts in Traditional Chinese. To change it, choose **English** at the top of the settings window, under 「介面語言（Language）」.
+
+## Build it yourself
+
+```bash
+./build.sh
+open dist/即時字幕.app
+```
+
+`build.sh` compiles a release build, assembles `dist/即時字幕.app` and signs it. The first build needs a network connection to download dependencies.
+
+The app is signed with the hardened runtime, which keeps other programs from loading code into it. Its microphone entitlement is in `entitlements.plist`.
+
+The script uses the first code signing identity in your keychain, or signs ad hoc if there is none. macOS ties the microphone permission and saved API keys to the signing identity, so you may have to grant access again after rebuilding an ad hoc signed version.
+
+## Usage
+
+1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on.
+2. Press **Start Listening** and allow access to the microphone.
+3. Speak, and captions appear at the top of the screen.
+
+The first time you use the Apple engine, macOS may download its Cantonese speech model.
+
+From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset them to the top of the screen, open the settings and quit.
+
+### Interface language
+
+Choose 繁體中文 or English under **Language** at the top of the settings. It takes effect at once, and only changes the app's own windows, menu and messages, not speech recognition or the translation language.
+
+The app's name and the macOS permission prompts stay in Chinese.
+
+### Speech engines
+
+| Engine | Notes |
+|--------|-------|
+| Apple built-in (default) | Shows words as you speak; no model to download in the app |
+| Qwen3-ASR 0.6B | Runs on the CPU, so captions lag by a second or two and use more power; download the model in the settings first |
+
+If the download is interrupted, press the button again to resume. The file's SHA-256 is checked before it is installed.
+
+### Setting up translation
+
+1. In the settings, set **Show** to **Translation** or **Both**.
+2. Choose a language under **Translate into**, and an **LLM provider**.
+3. Enter your API key and press **Save**. Ollama and custom servers may not need one.
+4. Choose a model.
+5. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
+6. Optionally, use **System prompt** for your own instructions, such as the occasion or tone. They are added after the built-in translation rules; leave it empty to use only those.
+7. Press **Test Translation** to check the result and how long it takes.
+
+| Provider | Address |
+|----------|---------|
+| OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter | Fixed |
+| Ollama | `http://localhost:11434/v1` by default; can be changed |
+| Custom (OpenAI-compatible) | Your own, such as `http://192.168.1.20:8000/v1` |
+
+Until this is set up, the app only shows the original.
+
+## Data and privacy
+
+| Data | Location |
+|------|----------|
+| Settings | `~/Library/Application Support/local.st.captions/settings.json` |
+| Qwen3-ASR model | `qwen3-asr/` in the same folder |
+| Recordings and transcripts | `recordings/` in the same folder by default; can be changed in the settings |
+| API keys | macOS Keychain, under the service name `local.st.captions` |
+
+- Speech is recognized on your Mac. Recordings are never uploaded.
+- Recordings, transcripts and settings can only be read by your macOS account (file mode `0600`). Some external disks do not support permissions.
+- While a session is being saved, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
+- The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
+- With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
+- With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
+- Transcripts hold only the original text, not translations.
+
+If the settings file cannot be read, it is renamed to `settings.corrupt.json` and the defaults are used.
+
+## Development
+
+```bash
+cargo test
+```
+
+The tests need no microphone, API key or downloaded Qwen model.
+
+### How it works
+
+```text
+Microphone → 16 kHz mono → Silero finds pauses → Speech engine → Caption window
+               └→ WAV (optional)                   ├→ TXT (optional)
+                                                   └→ LLM translation → Caption window
+```
+
+### Project structure
+
+| Path | Purpose |
+|------|---------|
+| `src/app.rs`, `commands.rs`, `tray.rs`, `overlay.rs` | App state, interface commands, menu bar, caption window |
+| `src/session.rs`, `captions.rs` | Listening sessions; passes recognized text to the captions and translation |
+| `src/audio.rs`, `splitter.rs` | Microphone input, splitting speech into captions |
+| `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
+| `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
+| `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
+| `src/llm.rs` | Translation prompt and the providers' streaming APIs |
+| `src/model.rs` | Downloads, verifies and installs the Qwen model |
+| `src/recorder.rs`, `settings.rs`, `fonts.rs` | Saving the original, settings and Keychain, font list |
+| `swift/AppleSpeech.swift` | Bridge to Apple's Speech framework, compiled by `build.rs` |
+| `ui/` | Settings and caption windows (HTML, CSS and JavaScript, with no build step) |
+| `tests/`, `examples/` | Integration tests, developer tools |
+
+### Developer tools
+
+```bash
+# List microphones
+cargo run --example devices
+
+# Feed a WAV to an engine in real time and see when captions appear
+cargo run --release --example replay -- apple recording.wav
+
+# Measure the character error rate
+cargo run --release --example score -- apple test-folder
+```
+
+To test Qwen, replace `apple` with the path to the model folder, such as `"$HOME/Library/Application Support/local.st.captions/qwen3-asr"`.
+
+The folder for `score` needs 16 kHz WAV files and a `ref.tsv`, where each line is a file name, a tab and the correct text.
+
+### Releasing a new version
+
+```bash
+./release.sh 0.2.0
+```
+
+The script updates the version number, commits, tags and pushes. GitHub Actions (`.github/workflows/release.yml`) then tests and builds, and publishes the release only if everything passes. The list of changes comes from the commit titles.
+
+`package.sh` makes the zip for a release. It signs ad hoc and removes build paths, so the zip holds none of the developer's personal details.
+
+## Troubleshooting
+
+**Nothing happens, or it says “Microphone access is off”**
+Turn on access in System Settings › Privacy & Security › Microphone, then start listening again.
+
+**Only the original appears, with no translation**
+Check that **Show** is not set to **Original**, and that the provider has an API key and a model.
+
+**Translations are slow**
+Switch to a faster model, and compare times with **Test Translation**.
+
+**Cannot reach an LLM server on the local network**
+Check the server address, and make sure the app is allowed in System Settings › Privacy & Security › Local Network.
+
+**The captions cover something**
+Choose **Move Captions** from the menu bar icon and drag them. To undo this, choose **Reset Captions to Top**.
+
+## Limitations
+
+Captions and translations are generated automatically and can be wrong. Do not rely on them alone for medical, legal or other important decisions.
+
+## License
+
+This project is under the [MIT License](LICENSE).
+
+The bundled Silero voice detection model (`assets/silero_vad.onnx`) is also under the MIT License. Dependencies and the separately downloaded Qwen3-ASR model are under their own licenses.

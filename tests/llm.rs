@@ -395,3 +395,25 @@ async fn dictated_text_is_sent_alone_with_its_own_instructions() {
         ])
     );
 }
+
+#[tokio::test]
+async fn a_reply_that_was_cut_off_is_an_error() {
+    for (provider, end) in [
+        (
+            Provider::Custom,
+            r#"{"choices":[{"delta":{"content":"一半"},"finish_reason":"length"}]}"#,
+        ),
+        (
+            Provider::Anthropic,
+            r#"{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}"#,
+        ),
+    ] {
+        let (url, _) = serve(vec![(200, vec![format!("data: {end}\n\n").into()])]).await;
+        let error = Client::new()
+            .unwrap()
+            .rewrite(&endpoint(provider, &url), "", "x", |_| {})
+            .await
+            .unwrap_err();
+        assert_eq!(error.to_string(), "文字太長，LLM 未能完成回覆");
+    }
+}

@@ -33,8 +33,8 @@ const SILENCE: Duration = Duration::from_secs(30);
 const LOADING: Duration = Duration::from_secs(5 * 60);
 /// How long to wait for the speech model once the user has finished.
 const PREPARATION: Duration = Duration::from_secs(20);
-/// The original is typed if the LLM takes longer.
-const PATIENCE: Duration = Duration::from_secs(60);
+/// How long the LLM may take.
+const PATIENCE: Duration = Duration::from_secs(120);
 const RECENT: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -42,7 +42,7 @@ const RECENT: usize = 20;
 pub enum Mode {
     /// Types each phrase as recognized, without an LLM.
     Original,
-    /// Types what the LLM makes of everything that was said. Nothing can be typed earlier, as the
+    /// Types what the LLM makes of everything that was said, or has it change the selected text. Nothing can be typed earlier, as the
     /// user may still take it back or say how they want it written.
     Ai,
 }
@@ -80,6 +80,8 @@ struct Active {
     pressed: Option<Instant>,
     /// Phrases that have not been typed yet.
     said: VecDeque<String>,
+    /// Whether text was selected at the start, for the LLM to change.
+    selected: bool,
     /// The phrase being said.
     partial: String,
     /// A phrase is being pasted, which must not be interrupted.
@@ -167,6 +169,7 @@ struct Status {
     /// `None` once it is over.
     phase: Option<Phase>,
     mode: Mode,
+    selected: bool,
     text: String,
 }
 
@@ -175,6 +178,7 @@ fn show(app: &AppHandle, active: &Active) {
     let status = Status {
         phase: Some(active.phase),
         mode: active.mode,
+        selected: active.selected,
         text: active.text(),
     };
     let _ = app.emit("dictation", status);
@@ -261,6 +265,7 @@ fn start(app: &AppHandle, mode: Mode, key: bool) -> Result<()> {
         stop: stop.clone(),
         pressed: key.then(Instant::now),
         said: VecDeque::new(),
+        selected: false,
         partial: String::new(),
         typing: false,
         touched: None,
@@ -549,6 +554,16 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
     let mut before = String::new();
     let mut place = 0;
     let mut finished = Instant::now();
+    if mode == Mode::Ai {
+        let selected = async_runtime::spawn_blocking(|| {
+            typing::selection(typing::current_app(), false).is_some()
+        });
+        let selected = selected.await.unwrap_or_default();
+        dictation.update(id, |active| {
+            active.selected = selected;
+            show(&app, active);
+        });
+    }
     while queue.wait().await {
         // Pasting does not work while the user holds down other keys.
         let held = dictation.update(id, |active| active.pressed.is_some());
@@ -561,25 +576,57 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
             before.clear();
             place = target;
         }
+        let selection = match mode {
+            Mode::Original => None,
+            Mode::Ai => async_runtime::spawn_blocking(move || typing::selection(target, true))
+                .await
+                .unwrap_or_default(),
+        };
+        let read = Instant::now();
         let rewritten = match mode {
             Mode::Original => Ok(source.clone()),
-            Mode::Ai => rewrite(&app, &source).await,
+            Mode::Ai => rewrite(&app, &source, selection.as_deref()).await,
         };
-        let text = rewritten.unwrap_or_else(|error| {
-            typed.unprocessed = Some(error);
-            source.clone()
-        });
+        let (text, blocked) = match rewritten {
+            // The user may have selected something else, which must not be replaced.
+            Ok(text) if selection.is_some() && typing::untouched() < read.elapsed() => {
+                let error = anyhow!(t(
+                    "處理期間你按過鍵或滑鼠，為免蓋掉其他內容，結果未有輸入，可在設定的「最近輸入」複製",
+                    "You pressed a key or clicked meanwhile, so the result was not typed, as it could have replaced something else. Copy it from Recent in Settings."
+                ));
+                (text, Some(error))
+            }
+            Ok(text) => (text, None),
+            // What was said is an instruction, and must not replace the text it is about.
+            Err(error) if selection.is_some() => {
+                let error = error.context(t(
+                    "AI 處理失敗，選取的文字沒有改變",
+                    "The AI step failed, so the selected text was left as it was",
+                ));
+                (source.clone(), Some(error))
+            }
+            Err(error) => {
+                typed.unprocessed = Some(error);
+                (source.clone(), None)
+            }
+        };
         if dictation
             .update(id, |active| active.typing = true)
             .is_none()
         {
             return typed;
         }
-        let pasted = {
-            let text = format!("{}{text}", link(&before, &text));
-            async_runtime::spawn_blocking(move || typing::insert(&text, target)).await
+        let failure = match blocked {
+            Some(error) => Some(error),
+            None => {
+                let text = format!("{}{text}", link(&before, &text));
+                async_runtime::spawn_blocking(move || typing::insert(&text, target))
+                    .await
+                    .map_err(Error::from)
+                    .flatten()
+                    .err()
+            }
         };
-        let failure = pasted.map_err(Error::from).flatten().err();
         // What could not be typed must not be lost, whatever the setting.
         let remember = |source, text| {
             dictation.remember(Recent {
@@ -619,26 +666,48 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
     typed
 }
 
-async fn rewrite(app: &AppHandle, source: &str) -> Result<String> {
+/// Has the LLM write what the user wants, to go in place of the selection if there is one.
+async fn rewrite(app: &AppHandle, source: &str, selection: Option<&str>) -> Result<String> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let system = instructions(&settings.guide().glossary);
+    let system = instructions(&settings.guide().glossary, selection.is_some());
     let endpoint = state.endpoint(&settings).context(t(
         "未設定 LLM，請在設定的「翻譯」填寫",
         "No LLM is set up. Add one under Translation in Settings.",
     ))?;
-    let reply = state.llm.rewrite(&endpoint, &system, source, |_| {});
-    tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
+    let message = match selection {
+        Some(selection) => format!(
+            "<selected_text>\n{selection}\n</selected_text>\n\n<speech>\n{source}\n</speech>"
+        ),
+        None => source.to_owned(),
+    };
+    let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
+    let text = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
         anyhow!(t(
             "LLM 伺服器太久沒有回應",
             "The LLM server took too long to respond"
         ))
-    })?
+    })??;
+    Ok(match selection {
+        Some(selection) => framed(&text, selection),
+        None => text,
+    })
+}
+
+/// Puts back the spaces and line breaks around a selection, which the LLM's reply comes without.
+fn framed(text: &str, selection: &str) -> String {
+    let start = &selection[..selection.len() - selection.trim_start().len()];
+    let end = &selection[selection.trim_end().len()..];
+    format!("{start}{}{end}", text.trim())
 }
 
 /// The system prompt for AI mode.
-fn instructions(glossary: &[Term]) -> String {
+fn instructions(glossary: &[Term], selected: bool) -> String {
     let mut system = include_str!("dictation.md").trim_end().to_owned();
+    if selected {
+        system.push_str("\n\n");
+        system.push_str(include_str!("selection.md").trim_end());
+    }
     if !glossary.is_empty() {
         system.push_str(
             "\n\nThe user's dictionary, one `source → translation` per line. It shows how names and terms \
@@ -659,6 +728,7 @@ fn end(app: &AppHandle, right: impl FnOnce(&Active) -> bool) -> Option<Active> {
         let status = Status {
             phase: None,
             mode: ended.mode,
+            selected: false,
             text: String::new(),
         };
         let _ = app.emit("dictation", status);
@@ -739,12 +809,18 @@ mod tests {
 
     #[test]
     fn the_llm_gets_the_dictionary() {
-        assert!(!instructions(&[]).contains("dictionary, one"));
+        assert!(!instructions(&[], false).contains("dictionary, one"));
         let term = Term {
             source: "港鐵".into(),
             translation: "MTR".into(),
         };
-        assert!(instructions(&[term]).ends_with("\n\n港鐵 → MTR"));
+        assert!(instructions(&[term], true).ends_with("\n\n港鐵 → MTR"));
+    }
+
+    #[test]
+    fn a_changed_selection_keeps_the_space_around_it() {
+        assert_eq!(framed("Hello", "  你好\n\n"), "  Hello\n\n");
+        assert_eq!(framed("Hello\n", "你好"), "Hello");
     }
 
     #[test]

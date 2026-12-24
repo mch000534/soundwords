@@ -298,7 +298,7 @@ fn request_body(endpoint: &Endpoint, system: &str, history: &[Exchange], text: &
     messages.push(json!({"role": "user", "content": text}));
     if endpoint.provider == Provider::Anthropic {
         return json!({
-            "model": endpoint.model, "max_tokens": 4096, "stream": true, "system": system, "messages": messages,
+            "model": endpoint.model, "max_tokens": 8192, "stream": true, "system": system, "messages": messages,
         });
     }
     messages.insert(0, json!({"role": "system", "content": system}));
@@ -453,6 +453,18 @@ fn read_event(line: &str) -> Result<Option<String>> {
     };
     if let Some(message) = error_message(&event) {
         return Err(anyhow!(message).context(t("LLM 中途出錯", "The LLM failed midway")));
+    }
+    let stopped = event
+        .pointer("/choices/0/finish_reason")
+        .or_else(|| event.pointer("/delta/stop_reason"));
+    if matches!(
+        stopped.and_then(Value::as_str),
+        Some("length" | "max_tokens")
+    ) {
+        bail!(t(
+            "文字太長，LLM 未能完成回覆",
+            "The text is too long for the LLM to finish its reply"
+        ));
     }
     let text = event
         .pointer("/choices/0/delta/content")

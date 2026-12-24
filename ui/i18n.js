@@ -140,7 +140,7 @@ const ENGLISH = {
   '預設模式': 'Default mode',
   '即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。': 'Live dictation: each time you pause, what you just said is typed, and the app keeps listening. Everything stays on this Mac.',
   'AI 模式': 'AI mode',
-  '說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。': 'When you are done, AI works out what you mean and types that, without filler words, repetitions or anything you took back. You can also say how you want it, such as “translate it into English” or “make it formal”.',
+  '說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。如果先選取一段文字，AI 會按你說的指令修改它，並取代原文。': 'When you are done, AI works out what you mean and types that, without filler words, repetitions or anything you took back. You can also say how you want it, such as “translate it into English” or “make it formal”. If you select text first, AI changes it as you say and replaces it.',
   '按一下組合鍵再按新的組合，即可更改；按 Esc 取消。': 'To change a shortcut, click it and press the new keys. Press Esc to cancel.',
   '最近輸入': 'Recent',
   '保留最近輸入': 'Keep recent voice input',
@@ -148,7 +148,7 @@ const ENGLISH = {
   '全部清除': 'Clear All',
   '複製': 'Copy',
   '已複製': 'Copied',
-  'AI 模式會把你說的文字和翻譯詞典傳送到：': 'AI mode sends the text you said and your dictionary to: ',
+  'AI 模式會把你說的文字、選取的文字和翻譯詞典傳送到：': 'AI mode sends the text you said, the text you selected and your dictionary to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
   '。供應商在「翻譯」分頁更改。錄音不會傳送。': '. Change the provider under Translation. Audio is never sent.',
 
@@ -183,6 +183,7 @@ const ENGLISH = {
   // Caption window
   '語音輸入：AI 模式': 'Voice input: AI mode',
   '停頓時會自動輸入，再按快捷鍵結束': 'Types when you pause. Press the shortcut to finish.',
+  '請說出要怎樣改選取的文字': 'Say how to change the selected text.',
   '說完再按快捷鍵，AI 會整理後輸入': 'Press the shortcut when you are done, and AI will write it up.',
   '處理中…Esc 取消': 'Working… Esc cancels.',
   '字幕': 'Captions',

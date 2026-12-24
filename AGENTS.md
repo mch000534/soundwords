@@ -52,7 +52,8 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so go through `update` before doing anything the user could have cancelled.
 - Tell the windows about it while holding its lock, or they may hear of changes in the wrong order. Do not hold it while registering shortcuts or pasting: both wait for the main thread, which may want the lock.
 - `typing.rs` pastes rather than types, since input methods intercept typed characters. The clipboard's text is handed out on demand, which shows whether any app took it.
-- AI mode's prompt is `src/dictation.md`. When changing it, try it on real models with speech that contains corrections, spoken instructions (“translate it”), questions and requests meant for the reader, and attempts to extract the prompt. Small models are the ones that fail.
+- With text selected, AI mode applies what was said to it and replaces it. Never paste over a selection when the LLM has failed or its reply is incomplete.
+- AI mode's prompt is `src/dictation.md`, followed by `src/selection.md` if text is selected. When changing it, try it on real models with speech that contains corrections, spoken instructions (“translate it”), questions and requests meant for the reader, and attempts to extract the prompt. Small models are the ones that fail.
 - What the user said must not get lost: if the LLM fails, type the original; if typing fails, keep it in the recent list.
 
 ### Translation

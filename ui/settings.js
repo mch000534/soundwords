@@ -220,7 +220,7 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }

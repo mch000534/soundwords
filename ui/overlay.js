@@ -162,7 +162,7 @@ const PHASES = {
   processing: '處理中…Esc 取消',
 };
 
-function onDictation({ phase, mode, text }) {
+function onDictation({ phase, mode, selected, text }) {
   const box = document.getElementById('dictation');
   box.hidden = !phase;
   if (!phase) return;
@@ -170,7 +170,7 @@ function onDictation({ phase, mode, text }) {
   box.dataset.phase = phase;
   document.getElementById('dictation-title').textContent = t(MODES[mode]);
   document.getElementById('dictation-hint').textContent = t(
-    phase === 'listening' && mode === 'ai' ? '說完再按快捷鍵，AI 會整理後輸入' : PHASES[phase],
+    phase === 'listening' && mode === 'ai' ? (selected ? '請說出要怎樣改選取的文字' : '說完再按快捷鍵，AI 會整理後輸入') : PHASES[phase],
   );
   const words = document.createElement('span');
   words.textContent = text;

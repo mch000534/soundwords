@@ -1,6 +1,6 @@
 //! Puts text at the cursor of whichever app the user is in, through `swift/TextInput.swift`.
 
-use std::ffi::{CString, c_char};
+use std::ffi::{CStr, CString, c_char};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -13,9 +13,15 @@ unsafe extern "C" {
     fn text_input_secret() -> bool;
     fn text_input_app() -> i32;
     fn text_input_untouched() -> f64;
+    fn text_input_selection(app: i32, copy: bool) -> *mut c_char;
+    fn text_input_free(text: *mut c_char);
     fn text_input_copy(text: *const c_char);
     fn text_input_paste(text: *const c_char, app: i32) -> i32;
 }
+
+/// Held while the clipboard is borrowed. Otherwise, a second borrower would take the first one's text for
+/// the user's.
+static CLIPBOARD: Mutex<()> = Mutex::new(());
 
 /// Whether macOS lets the app type into others; can show the user where to turn that on.
 pub fn allowed(ask: bool) -> bool {
@@ -35,6 +41,21 @@ pub fn current_app() -> i32 {
 /// How long ago the user last pressed a key or clicked.
 pub fn untouched() -> Duration {
     Duration::try_from_secs_f64(unsafe { text_input_untouched() }).unwrap_or(Duration::MAX)
+}
+
+/// The text that is selected in the app the user is in. With `copy`, has the app copy it if that is the
+/// only way to get it, and restores the clipboard; the main thread has to be free meanwhile.
+pub fn selection(app: i32, copy: bool) -> Option<String> {
+    let _guard = CLIPBOARD.lock().unwrap();
+    let text = unsafe { text_input_selection(app, copy) };
+    if text.is_null() {
+        return None;
+    }
+    let selection = unsafe { CStr::from_ptr(text) }
+        .to_string_lossy()
+        .into_owned();
+    unsafe { text_input_free(text) };
+    Some(selection).filter(|text| !text.trim().is_empty())
 }
 
 fn c_string(text: &str) -> CString {
@@ -62,9 +83,7 @@ pub fn password_field() -> &'static str {
 /// Pastes the text and restores the clipboard. Takes up to a few seconds, during which the main
 /// thread has to be free.
 pub fn insert(text: &str, app: i32) -> Result<()> {
-    // A second one at the same time would take the first one's text for the user's clipboard.
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _guard = ONE_AT_A_TIME.lock().unwrap();
+    let _guard = CLIPBOARD.lock().unwrap();
     match unsafe { text_input_paste(c_string(text).as_ptr(), app) } {
         0 => Ok(()),
         1 => bail!(not_allowed()),

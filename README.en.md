@@ -11,7 +11,7 @@
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
-- **Voice input (optional)**: press a shortcut in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so.
+- **Voice input (optional)**: press a shortcut in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so. It can also change text you have selected.
 - **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
@@ -135,6 +135,14 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 | “嗯聽日個會改咗去三點啦，唔係，四點先啱，記得帶份 report 呀，記得帶” | 聽日個會改咗去四點，記得帶份 report。 |
 | “同阿 Ken 講聲我今日唔返公司，我唔舒服，翻譯做英文” | Hi Ken, I won't be coming into the office today. I'm not feeling well. |
 
+**Changing selected text**: select text in any app, then use AI mode to say what to do with it, such as “translate it into English”, “make it a table, cheapest first”, “change the second item to bread” or “reply that I'll be late”. The result replaces the selection. Press ⌘Z to undo it.
+
+- The result is plain text, without bold, colors and other formatting.
+- If the AI fails, or you press a key or click meanwhile, the selected text is left as it was.
+- Some apps, such as VS Code and Google Docs, do not share their selection, so it is copied through the clipboard, which is then put back. Clipboard managers may record it.
+
+Good to know:
+
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
 - How well it works depends on the model chosen under **Translation**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
 - Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
@@ -158,7 +166,7 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said and your dictionary to the LLM provider you chose. The default mode stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected and your dictionary to the LLM provider you chose. The default mode stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 
@@ -191,8 +199,8 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
 | `src/huggingface.rs` | Downloads, checks and installs a linked model |
-| `src/dictation.rs`, `src/dictation.md` | Voice input, and the instructions for its AI mode |
-| `src/typing.rs`, `swift/TextInput.swift` | Pastes text into other apps and restores the clipboard |
+| `src/dictation.rs`, `src/dictation.md`, `src/selection.md` | Voice input, and the instructions for its AI mode |
+| `src/typing.rs`, `swift/TextInput.swift` | Reads the selection, pastes text into other apps and restores the clipboard |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
 | `src/shortcuts.rs` | Global keyboard shortcuts |
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |

@@ -129,6 +129,8 @@ pub struct Position {
 #[serde(default)]
 pub struct Settings {
     pub language: Language,
+    /// Whether the app has made itself open at login, which it does once. macOS knows whether it still does.
+    pub login_item_set: bool,
     pub shortcuts: Shortcuts,
     pub engine: EngineKind,
     /// Link to the Hugging Face model for `EngineKind::Mlx`; empty means the default.
@@ -171,6 +173,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: Language::default(),
+            login_item_set: false,
             shortcuts: Shortcuts::default(),
             engine: EngineKind::default(),
             mlx_model: String::new(),

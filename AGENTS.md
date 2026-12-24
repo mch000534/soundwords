@@ -84,6 +84,7 @@ Redirects are refused on purpose, since following one could send the API key els
 - The settings are split into panels, one per tab in the sidebar. An error can be in a panel that is not showing, so give it a dot on its tab in `settings.css`.
 - A new Tauri command goes in `commands.rs` and must be registered in the `invoke_handler` in `app.rs`.
 - `Settings` uses `#[serde(default)]`, so new fields need a default but no migration. An unreadable file is renamed to `settings.corrupt.json`.
+- Whether the app opens at login is kept by macOS, not in the settings (`login.rs`). The app turns it on only once, so that it stays off when the user turns it off anywhere.
 - API keys live only in the macOS Keychain, never in the settings file.
 - Report failures with `app::notify_error`: the overlay shows only the top-level message, as others may see the screen, and the settings window shows the full error chain. Put server-supplied text in the cause, not the summary.
 

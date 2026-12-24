@@ -284,6 +284,10 @@ async function showTypingPermission() {
   $('typing-permission').hidden = !settings.dictation.enabled || (await invoke('typing_allowed'));
 }
 
+async function showLogin() {
+  $('login').checked = await invoke('opens_at_login');
+}
+
 async function showRecent() {
   const entries = await invoke('recent_dictations');
   $('recent').hidden = !entries.length;
@@ -830,7 +834,20 @@ $('keep-recent').addEventListener('change', (event) => {
 $('recent-clear').addEventListener('click', () => invoke('clear_dictations'));
 $('typing-open').addEventListener('click', () => invoke('open_typing_permission'));
 // The user comes back from System Settings.
-window.addEventListener('focus', () => settings && showTypingPermission());
+window.addEventListener('focus', () => {
+  if (!settings) return;
+  showTypingPermission();
+  showLogin();
+});
+$('login').addEventListener('change', async (event) => {
+  setText($('login-error'), '');
+  try {
+    await invoke('set_opens_at_login', { on: event.target.checked });
+  } catch (error) {
+    setText($('login-error'), error);
+  }
+  showLogin();
+});
 
 $('isolate-voice').addEventListener('change', (event) => {
   settings.isolate_voice = event.target.checked;
@@ -1056,6 +1073,7 @@ addEventListener('DOMContentLoaded', async () => {
   setLanguage(settings.language);
   listening = state.listening;
   unlocked = state.unlocked;
+  showLogin();
   $('version').textContent = state.version;
   $('website').textContent = state.website.replace('https://', '');
   showListening();

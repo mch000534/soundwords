@@ -50,6 +50,7 @@ fn main() {
             "swift/MediaFile.swift",
             "swift/FileSpeech.swift",
             "swift/Quit.swift",
+            "swift/LoginItem.swift",
         ])
         .status()
         .unwrap();
@@ -66,6 +67,7 @@ fn main() {
     println!("cargo:rerun-if-changed=swift/MediaFile.swift");
     println!("cargo:rerun-if-changed=swift/FileSpeech.swift");
     println!("cargo:rerun-if-changed=swift/Quit.swift");
+    println!("cargo:rerun-if-changed=swift/LoginItem.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=apple_speech");
@@ -75,6 +77,7 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=CoreAudio");
     println!("cargo:rustc-link-lib=framework=AppKit");
     println!("cargo:rustc-link-lib=framework=Carbon");
+    println!("cargo:rustc-link-lib=framework=ServiceManagement");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 
     tauri_build::build();

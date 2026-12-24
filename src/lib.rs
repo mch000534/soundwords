@@ -16,6 +16,7 @@ pub mod huggingface;
 mod jobs;
 pub mod language;
 pub mod llm;
+mod login;
 pub mod media;
 mod mlx;
 pub mod model;

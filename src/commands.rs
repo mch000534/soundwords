@@ -20,7 +20,7 @@ use crate::model::Downloaded;
 use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
-use crate::{captions, dictation, model, overlay, recorder, shortcuts, tray, typing};
+use crate::{captions, dictation, login, model, overlay, recorder, shortcuts, tray, typing};
 
 type Reply<T> = Result<T, String>;
 
@@ -258,6 +258,16 @@ pub fn pause_shortcuts(app: AppHandle, on: bool) -> Reply<()> {
 #[tauri::command]
 pub fn reset_position(app: AppHandle) -> Reply<()> {
     overlay::reset_position(&app).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn opens_at_login() -> bool {
+    login::enabled()
+}
+
+#[tauri::command(async)]
+pub fn set_opens_at_login(on: bool) -> Reply<()> {
+    login::set(on).map_err(explain)
 }
 
 #[tauri::command]

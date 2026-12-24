@@ -57,6 +57,8 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 ## Usage
 
 1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on. The version and a GitHub link are at the bottom left of the settings window.
+
+   By default the app opens when you log in to your Mac. It then only appears in the menu bar and does not start listening. To turn that off, use **General › Open when I log in to this Mac** in the settings.
 2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
 3. Speak, and captions appear at the top of the screen. You can [move them](#caption-position).
 

@@ -54,6 +54,9 @@ const ENGLISH = {
     'Shows words as you speak, with nothing to download. Audio never leaves this Mac.',
   '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。':
     'Open-source model. Audio never leaves this Mac. Runs on the CPU, so captions lag by a second or two and use more power.',
+  '登入 Mac 時自動打開': 'Open when I log in to this Mac',
+  '自動打開時只會出現在選單列，不會彈出這個視窗，也不會自動收音。':
+    'It then only appears in the menu bar. This window stays closed, and nothing is listened to until you start it.',
   '自選模型': 'Custom model',
   '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。':
     'Uses a Qwen3-ASR model of your choice. Audio never leaves this Mac. Runs on the GPU and updates captions as you speak; the default model needs about 3.5 GB of memory.',

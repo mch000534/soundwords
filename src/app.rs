@@ -24,7 +24,7 @@ use crate::sensitivity::Sensitivity;
 use crate::session::EngineKind;
 use crate::settings::{self, Settings};
 use crate::{
-    captions, commands, dictation, language, model, overlay, quit, shortcuts, tray, typing,
+    captions, commands, dictation, language, login, model, overlay, quit, shortcuts, tray, typing,
 };
 
 /// Translations in progress at the same time; later captions wait their turn.
@@ -289,6 +289,8 @@ pub fn run() {
             commands::reset_position,
             commands::open_recordings,
             commands::open_website,
+            commands::opens_at_login,
+            commands::set_opens_at_login,
             commands::typing_allowed,
             commands::open_typing_permission,
             commands::recent_dictations,
@@ -316,7 +318,11 @@ pub fn run() {
             app.manage(State::new(data)?);
             overlay::create(app.handle())?;
             tray::create(app.handle())?;
-            open_settings(app.handle())?;
+            login::turn_on_once(app.handle());
+            // Someone who has just logged in did not ask for it.
+            if !login::opened_app() {
+                open_settings(app.handle())?;
+            }
             quit::watch(app.handle());
             // The settings window applies them again once it can show an error.
             let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings());

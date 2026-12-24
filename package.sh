@@ -26,7 +26,9 @@ codesign --force --options runtime --entitlements entitlements.plist --sign - "$
 codesign --verify --strict "$app"
 
 [ "$(lipo -archs "$binary")" = arm64 ] || { echo "not an arm64 build" >&2; exit 1; }
-if [ "$(strings -a "$binary" | grep -cF "$HOME/" || true)" != 0 ]; then
+# The prebuilt speech libraries were made on GitHub's runners, where they share this home folder.
+prebuilt="/Users/runner/work/(onnxruntime-build|sherpa-onnx)/"
+if [ "$(strings -a "$binary" | sed -E "s#$prebuilt##g" | grep -cF "$HOME/" || true)" != 0 ]; then
   echo "the binary contains paths from $HOME" >&2
   exit 1
 fi

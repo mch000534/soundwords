@@ -5,6 +5,8 @@ pub enum Event {
     /// macOS is downloading its own speech model.
     Installing,
     Listening,
+    /// The Mac's own audio is being recorded, but has been silent so far.
+    Inaudible,
     /// The caption being spoken right now; replaces the previous partial.
     Partial(String),
     /// The finished caption.

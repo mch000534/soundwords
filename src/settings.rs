@@ -7,6 +7,7 @@ use anyhow::Result;
 use security_framework::passwords;
 use serde::{Deserialize, Serialize};
 
+use crate::audio::Source;
 use crate::files::create_private;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
@@ -94,6 +95,7 @@ pub struct Settings {
     pub engine: EngineKind,
     /// Link to the Hugging Face model for `EngineKind::Mlx`; empty means the default.
     pub mlx_model: String,
+    pub source: Source,
     pub microphone: Option<String>,
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
@@ -119,6 +121,7 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             engine: EngineKind::default(),
             mlx_model: String::new(),
+            source: Source::default(),
             microphone: None,
             display: Display::default(),
             target: "written".into(),

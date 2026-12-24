@@ -39,7 +39,7 @@ fn main() {
             "-o",
         ])
         .arg(out.join("libapple_speech.a"))
-        .arg("swift/AppleSpeech.swift")
+        .args(["swift/AppleSpeech.swift", "swift/SystemAudio.swift"])
         .status()
         .unwrap();
     assert!(status.success(), "swiftc failed");
@@ -47,12 +47,14 @@ fn main() {
     build_mlx(&out);
 
     println!("cargo:rerun-if-changed=swift/AppleSpeech.swift");
+    println!("cargo:rerun-if-changed=swift/SystemAudio.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=apple_speech");
     println!("cargo:rustc-link-lib=framework=Speech");
     println!("cargo:rustc-link-lib=framework=AVFoundation");
     println!("cargo:rustc-link-lib=framework=CoreMedia");
+    println!("cargo:rustc-link-lib=framework=CoreAudio");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 
     tauri_build::build();

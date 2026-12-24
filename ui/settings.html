@@ -55,7 +55,16 @@
 
       <h2>聲音</h2>
       <section>
-        <label class="row">
+        <div class="row">
+          <span>聲音來源</span>
+          <div class="segments" data-setting="source" role="radiogroup" aria-label="聲音來源">
+            <label><input type="radio" name="source" value="microphone" />咪高峰</label>
+            <label><input type="radio" name="source" value="system" />電腦聲音</label>
+            <label><input type="radio" name="source" value="both" />兩者</label>
+          </div>
+        </div>
+        <p class="note" id="source-note" hidden></p>
+        <label class="row" id="microphone-row">
           <span>咪高峰</span>
           <select id="microphone"></select>
         </label>

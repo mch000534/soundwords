@@ -27,6 +27,14 @@ const ENGLISH = {
 
   '聲音': 'Sound',
   '咪高峰': 'Microphone',
+  '聲音來源': 'Listen to',
+  '電腦聲音': 'Computer audio',
+  '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。':
+    'Captures what every app on this Mac plays, such as videos and video calls. The first time, macOS asks for permission to record system audio.',
+  '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。':
+    'Computer audio and the microphone are mixed into one set of captions. Wear headphones, or the microphone also picks up the speakers. The first time, macOS asks for permission to record system audio.',
+  '播放影片或聲音，字幕會即時出現。': 'Play a video or other audio and captions will appear live.',
+  '說話或播放聲音，字幕會即時出現。': 'Speak or play audio and captions will appear live.',
   '系統預設': 'System default',
   '語音辨識': 'Speech recognition',
   'Apple 內置': 'Apple built-in',

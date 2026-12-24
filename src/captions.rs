@@ -3,6 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use anyhow::anyhow;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -75,6 +76,7 @@ pub fn start(app: &AppHandle) {
 
     let config = session::Config {
         engine: settings.engine,
+        source: settings.source,
         microphone: settings.microphone,
         model,
         voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
@@ -150,6 +152,14 @@ fn show(app: &AppHandle, id: &mut u64, event: Event) {
                 app::notify(app, Notice::Info, t("正在聽…", "Listening…"));
             }
         }
+        Event::Inaudible => app::notify_error(
+            app,
+            &anyhow!(t(
+                "如果電腦正在播放聲音，請到「系統設定 › 私隱與保安 › 螢幕與系統錄音」允許即時字幕，然後重新開始收音",
+                "If your Mac is playing sound, allow this app in System Settings › Privacy & Security › Screen & System Audio Recording, then start listening again"
+            ))
+            .context(t("未收到電腦播放的聲音", "No audio from this computer yet")),
+        ),
         Event::Partial(text) => {
             let _ = app.emit(
                 "caption",

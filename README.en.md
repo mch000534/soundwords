@@ -2,7 +2,7 @@
 
 [繁體中文](README.md) | **English**
 
-> A macOS menu bar app that listens through the microphone, turns spoken Cantonese into captions floating over your screen, and can translate them as you go.
+> A macOS menu bar app that listens to the microphone or to what your Mac is playing, turns spoken Cantonese into captions floating over your screen, and can translate them as you go.
 
 ## Features
 
@@ -10,6 +10,7 @@
 - **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
+- **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
 - **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
@@ -19,7 +20,7 @@
 **To run**
 
 - macOS 26 or later
-- A microphone
+- A microphone, unless you only caption computer audio
 - For Qwen3-ASR: a download of about 880 MB, plus space to unpack it
 - For a custom model: Apple silicon; the default model needs about 2.7 GB of disk space and 3.5 GB of memory
 
@@ -52,7 +53,7 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 ## Usage
 
 1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on.
-2. Press **Start Listening** and allow access to the microphone.
+2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
 3. Speak, and captions appear at the top of the screen.
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
@@ -144,7 +145,7 @@ The tests need no microphone, API key or downloaded Qwen model.
 ### How it works
 
 ```text
-Microphone → 16 kHz mono → Silero finds pauses → Speech engine → Caption window
+Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Speech engine → Caption window
                └→ WAV (optional)                   ├→ TXT (optional)
                                                    └→ LLM translation → Caption window
 ```
@@ -155,7 +156,8 @@ Microphone → 16 kHz mono → Silero finds pauses → Speech engine → Caption
 |------|---------|
 | `src/app.rs`, `commands.rs`, `tray.rs`, `overlay.rs` | App state, interface commands, menu bar, caption window |
 | `src/session.rs`, `captions.rs` | Listening sessions; passes recognized text to the captions and translation |
-| `src/audio.rs`, `splitter.rs` | Microphone input, splitting speech into captions |
+| `src/audio.rs`, `splitter.rs` | Audio input and mixing, splitting speech into captions |
+| `src/system_audio.rs`, `swift/SystemAudio.swift` | Captures what the Mac is playing with Core Audio |
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
 | `src/huggingface.rs` | Downloads, checks and installs a linked model |
@@ -200,6 +202,12 @@ The script updates the version number, commits, tags and pushes. GitHub Actions 
 
 **Nothing happens, or it says “Microphone access is off”**
 Turn on access in System Settings › Privacy & Security › Microphone, then start listening again.
+
+**Computer audio gives no captions, or it says “No audio from this computer yet”**
+Allow the app to record system audio in System Settings › Privacy & Security › Screen & System Audio Recording, then start listening again. Without permission, macOS reports no error and only gives the app silence.
+
+**With “Both”, sentences appear twice or garbled**
+Wear headphones. With speakers, the microphone picks up the same sound again.
 
 **Only the original appears, with no translation**
 Check that **Show** is not set to **Original**, and that the provider has an API key and a model.

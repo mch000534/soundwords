@@ -12,6 +12,15 @@ const ENGINE_NOTES = {
   qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。',
   mlx: '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。',
 };
+const SOURCE_NOTES = {
+  system: '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。',
+  both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
+};
+const LISTENING_HINTS = {
+  microphone: '對着咪高峰說話，字幕會即時出現。',
+  system: '播放影片或聲音，字幕會即時出現。',
+  both: '說話或播放聲音，字幕會即時出現。',
+};
 const UNITS = {
   size: (v) => `${v} px`,
   weight: (v) => v,
@@ -338,6 +347,9 @@ function showAll() {
   }
   $('translation-settings').hidden = settings.display === 'source';
   $('microphone').value = settings.microphone ?? '';
+  $('microphone-row').hidden = settings.source === 'system';
+  $('source-note').hidden = settings.source === 'microphone';
+  setText($('source-note'), SOURCE_NOTES[settings.source] ?? '');
   showShortcuts();
   showTarget();
   showGlossary();
@@ -578,7 +590,7 @@ listen('model-progress', ({ payload }) => {
 listen('listening', ({ payload }) => {
   listening = payload;
   showListening();
-  showHint(listening ? '對着咪高峰說話，字幕會即時出現。' : '按「開始收音」，字幕會出現在螢幕頂部。');
+  showHint(listening ? LISTENING_HINTS[settings.source] : '按「開始收音」，字幕會出現在螢幕頂部。');
 });
 listen('notice', ({ payload }) => {
   if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');

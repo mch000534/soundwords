@@ -19,6 +19,7 @@ pub mod session;
 pub mod settings;
 mod shortcuts;
 pub mod splitter;
+mod system_audio;
 mod tray;
 
 pub use app::run;

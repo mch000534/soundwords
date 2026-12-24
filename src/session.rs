@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::apple::{self, Apple};
-use crate::audio::Capture;
+use crate::audio::{Capture, Source};
 use crate::engine::{Emit, Engine, Event};
 use crate::language::t;
 use crate::qwen::Qwen;
@@ -25,6 +25,7 @@ pub enum EngineKind {
 
 pub struct Config {
     pub engine: EngineKind,
+    pub source: Source,
     pub microphone: Option<String>,
     /// Folder of the Qwen model; unused by Apple's engine.
     pub model: PathBuf,
@@ -33,10 +34,13 @@ pub struct Config {
     pub recordings_dir: PathBuf,
 }
 
+/// How long the Mac may play nothing before the user is told what could be wrong.
+const PATIENCE: Duration = Duration::from_secs(10);
+
 /// Listens until `stop` is set. Blocks, so run it on its own thread.
 pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
     ensure!(
-        apple::request_microphone(),
+        config.source == Source::System || apple::request_microphone(),
         t(
             "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟",
             "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone."
@@ -47,11 +51,18 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
         EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
         EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
     };
-    let mut capture = Capture::open(config.microphone.as_deref())?;
+    let mut capture = Capture::open(config.source, config.microphone.as_deref())?;
     let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;
     let started = Instant::now();
+    let mut warned = false;
     while !stop.load(Ordering::Relaxed) {
         let samples = capture.read()?;
+        if !warned && started.elapsed() > PATIENCE {
+            warned = true;
+            if capture.inaudible() {
+                emit(Event::Inaudible);
+            }
+        }
         recorder.write_audio(&samples)?;
         engine.push(&samples);
         let mut failure = None;

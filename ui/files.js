@@ -19,6 +19,8 @@ let files = [];
 let opened;
 /** What the result showed when it was last drawn, to tell when there is more. */
 let drawn = '';
+/** Whether the list has changed since it was drawn. */
+let outdated = false;
 
 function button(text, action) {
   const element = document.createElement('button');
@@ -67,20 +69,10 @@ function fileRow(file) {
   if (lacks(file)) actions.append(button(file.problem ? '重試' : '加上翻譯／總結', start));
   if (file.stage === 'done' && file.id !== opened) actions.append(button('查看', () => openFile(file.id)));
   if (RESTING.includes(file.stage)) {
-    const remove = button('移除', () => {
-      // What has not been saved cannot be brought back.
-      if (file.stage === 'done' && !file.saved && !remove.classList.contains('asking')) {
-        remove.classList.add('asking');
-        remove.textContent = t('未儲存，確定移除？');
-        remove.focus();
-        return;
-      }
-      invoke('remove_file', { id: file.id });
-    });
-    remove.addEventListener('blur', () => {
-      remove.classList.remove('asking');
-      remove.textContent = t('移除');
-    });
+    const remove = document.createElement('button');
+    // What has not been saved cannot be brought back.
+    const unsaved = () => file.stage === 'done' && !file.saved;
+    confirmFirst(remove, ['移除', '未儲存，確定移除？'], () => invoke('remove_file', { id: file.id }), unsaved);
     actions.append(remove);
   } else {
     actions.append(button('取消', () => invoke('cancel_file', { id: file.id })));
@@ -98,7 +90,8 @@ function fileRow(file) {
 function showFiles() {
   $('file-empty').hidden = files.length > 0;
   // Redrawing would take back a question that the user is about to answer.
-  if (!$('file-list').querySelector('.asking')) $('file-list').replaceChildren(...files.map(fileRow));
+  outdated = $('file-list').querySelector('.asking') !== null;
+  if (!outdated) $('file-list').replaceChildren(...files.map(fileRow));
   $('file-start').disabled = !files.some((file) => file.stage === 'added');
   $('file-save').disabled = !files.some((file) => file.stage === 'done' && !file.saved);
   const file = files.find((file) => file.id === opened);
@@ -225,6 +218,10 @@ $('file-save').addEventListener('click', async () => {
   } catch (error) {
     showFileMessage(error, true);
   }
+});
+
+document.addEventListener('click', () => {
+  if (outdated) showFiles();
 });
 
 listen('files', ({ payload }) => updateFiles(payload));

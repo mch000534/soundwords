@@ -99,6 +99,33 @@ function account() {
   return (settings.accounts[settings.provider] ??= { url: '', model: '' });
 }
 
+/**
+ * Makes a button ask before it does something that cannot be undone: only a second click does it. Going
+ * elsewhere takes the question back. That cannot be left to the button's `blur`: WebKit does not focus a
+ * button that is clicked, and takes the focus from one that has it before the click arrives. Returns what takes
+ * the question back, which also shows the label in the current language.
+ */
+function confirmFirst(button, [label, question], action, needed = () => true) {
+  const elsewhere = (event) => {
+    if (!button.contains(event.target)) ask(false);
+  };
+  const ask = (asking) => {
+    button.classList.toggle('asking', asking);
+    button.textContent = t(asking ? question : label);
+    for (const event of ['pointerdown', 'focusin']) {
+      if (asking) document.addEventListener(event, elsewhere, true);
+      else document.removeEventListener(event, elsewhere, true);
+    }
+  };
+  ask(false);
+  button.addEventListener('click', () => {
+    if (needed() && !button.classList.contains('asking')) return ask(true);
+    ask(false);
+    action();
+  });
+  return () => ask(false);
+}
+
 /** Sends changes at most every 80 ms, so dragging a slider updates the captions smoothly. */
 function save() {
   saveTimer ??= setTimeout(saveNow, 80);
@@ -220,21 +247,13 @@ function downloadedRow({ engine, link, name, size, chosen }) {
   space.textContent = size < 1e9 ? `${Math.round(size / 1e6)} MB` : `${(size / 1e9).toFixed(1)} GB`;
   label.append(choice, title, space);
   const remove = document.createElement('button');
-  // Deleting takes a second click, as downloading it again takes long.
-  const ask = (asking) => {
-    remove.classList.toggle('asking', asking);
-    remove.textContent = t(asking ? '確定刪除？' : '刪除');
-  };
-  ask(false);
   remove.setAttribute('aria-description', name);
-  remove.addEventListener('blur', () => ask(false));
-  remove.addEventListener('click', async () => {
-    if (!remove.classList.contains('asking')) return ask(true);
+  // Downloading it again takes long.
+  confirmFirst(remove, ['刪除', '確定刪除？'], async () => {
     try {
       await invoke('remove_model', { engine, link });
       showEngine();
     } catch (error) {
-      ask(false);
       setText($('engine-error'), error);
     }
   });
@@ -485,13 +504,7 @@ function showScenes() {
   $('scene-remove').hidden = !scene;
   $('scene-restore').hidden = SCENES.every(({ id }) => list.some((other) => other.id === id));
   $('scene-actions').hidden = $('scene-remove').hidden && $('scene-restore').hidden;
-  askToRemoveScene(false);
-}
-
-/** Deleting takes a second click, as what the user wrote cannot be brought back. */
-function askToRemoveScene(asking) {
-  $('scene-remove').classList.toggle('asking', asking);
-  setText($('scene-remove'), asking ? '確定刪除？' : '刪除這個情景');
+  resetSceneRemove();
 }
 
 function changeScenes(list, id) {
@@ -859,12 +872,10 @@ $('scene-add').addEventListener('click', () => {
 });
 $('scene-name').addEventListener('input', (event) => editScene('name', event.target.value));
 $('scene-prompt').addEventListener('input', (event) => editScene('prompt', event.target.value));
-$('scene-remove').addEventListener('click', () => {
-  if (!$('scene-remove').classList.contains('asking')) return askToRemoveScene(true);
+const resetSceneRemove = confirmFirst($('scene-remove'), ['刪除這個情景', '確定刪除？'], () => {
   changeScenes(scenes().filter(({ id }) => id !== settings.scene), '');
   $('scene').focus();
 });
-$('scene-remove').addEventListener('blur', () => askToRemoveScene(false));
 $('scene-restore').addEventListener('click', () => {
   const list = scenes();
   const missing = SCENES.filter(({ id }) => !list.some((other) => other.id === id));

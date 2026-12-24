@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>有聲有字：廣東話語音轉文字</title>
-    <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部喺你部 Mac 度做。" />
+    <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部喺你部 Mac 度做，仲可以用你自己嘅 LLM 譯做任何語言。" />
     <meta property="og:title" content="有聲有字" />
     <meta property="og:description" content="你講，佢寫。專為廣東話而設嘅 macOS 語音轉文字 App。" />
     <link rel="icon" href="icon.png" />
@@ -262,6 +262,11 @@
         margin-top: 16px;
       }
 
+      .tones .model {
+        max-width: 34em;
+        margin-top: 40px;
+      }
+
       .tones ol {
         display: grid;
         grid-template-columns: repeat(6, 1fr);
@@ -375,9 +380,62 @@
         font-style: normal;
       }
 
+      /* One sentence in many languages */
+      .translate {
+        margin-top: calc(var(--gap) / 2);
+        padding: var(--gap) 0;
+        background: var(--tile);
+      }
+
+      .translate h2 + p {
+        max-width: 34em;
+        margin-top: 16px;
+      }
+
+      .translate dl {
+        margin: 36px 0 0;
+      }
+
+      .translate dl div {
+        display: grid;
+        grid-template-columns: 5.5em 1fr;
+        align-items: baseline;
+        padding: 14px 0;
+        border-top: 1px solid var(--grout);
+      }
+
+      .translate dt {
+        color: var(--soft);
+        font-size: 15px;
+      }
+
+      .translate dd {
+        margin: 0;
+        font-size: clamp(18px, 2.4vw, 26px);
+        line-height: 1.5;
+      }
+
+      .translate .said {
+        border-top: 3px solid var(--red);
+      }
+
+      .translate .said dd {
+        font-weight: 600;
+      }
+
+      .keys {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 36px clamp(28px, 6vw, 80px);
+        margin-top: clamp(40px, 6vw, 64px);
+      }
+
+      .keys p {
+        margin-top: 12px;
+      }
+
       /* Privacy */
       .private {
-        margin-top: var(--gap);
         padding: var(--gap) 0;
         background: var(--green);
         color: var(--white);
@@ -455,6 +513,7 @@
         .intro,
         .feature,
         .private .wrap,
+        .keys,
         .more dl {
           grid-template-columns: 1fr;
         }
@@ -474,7 +533,11 @@
         }
       }
 
-      @media (max-width: 420px) {
+      @media (max-width: 460px) {
+        .translate dl div {
+          grid-template-columns: 1fr;
+        }
+
         nav > a span {
           display: none;
         }
@@ -488,6 +551,7 @@
           <a href="#top"><img src="icon.png" alt="" /><span>有聲有字</span></a>
           <div>
             <a href="#features">做到乜</a>
+            <a href="#translate">翻譯</a>
             <a href="#private">私隱</a>
             <a href="#install">安裝</a>
             <a href="https://github.com/mch000534/subtitle">GitHub</a>
@@ -514,7 +578,7 @@
         </h1>
 
         <div class="intro">
-          <p><strong>你講，佢寫。</strong>專為廣東話而設嘅 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄，都喺你部 Mac 度聽。</p>
+          <p><strong>你講，佢寫。</strong>專為廣東話而設嘅 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄，都喺你部 Mac 度聽。仲可以接你自己嘅 LLM，想譯做咩語言都得。</p>
           <div class="get">
             <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">免費下載</a>
             <p class="fine">macOS 26 或以上，Apple silicon</p>
@@ -535,6 +599,7 @@
           <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b>市</b></li>
           <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b>事</b></li>
         </ol>
+        <p class="model">所以揀啱模型好緊要。作者自己日日用緊 <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo 嘅香港廣東話模型</a>，效果非常好。喺 App 度揀「自選模型」，連結留空就係佢，下載大約 2.5 GB。</p>
       </section>
 
       <div class="wrap" id="features">
@@ -581,6 +646,31 @@
 第一，字幕可以放喺左邊或者右邊</figure>
         </section>
       </div>
+
+      <section class="translate" id="translate">
+        <div class="wrap">
+          <h2>講廣東話，出咩文都得。</h2>
+          <p>想譯做咩語言，打個名就得，連古漢語都試過得。唔想譯，淨係睇原文都冇問題。</p>
+          <dl aria-label="翻譯示範">
+            <div class="said"><dt>你講</dt><dd>佢哋話聽日先至得閒，不如我哋而家去食嘢先啦</dd></div>
+            <div><dt>古漢語</dt><dd>彼云明日方暇，吾儕盍先往食乎？</dd></div>
+            <div><dt>書面語</dt><dd>他們說明天才有空，不如我們現在先去吃東西吧。</dd></div>
+            <div><dt>英文</dt><dd lang="en">They’re only free tomorrow, so let’s go eat first.</dd></div>
+            <div><dt>日文</dt><dd lang="ja">明日にならないと空かないそうだから、先に何か食べに行こう。</dd></div>
+            <div><dt>法文</dt><dd lang="fr">Ils ne sont libres que demain, alors allons manger d’abord.</dd></div>
+          </dl>
+          <div class="keys">
+            <div>
+              <h3>自己帶 API key</h3>
+              <p>OpenAI、Anthropic、Gemini、DeepSeek、OpenRouter，用邊間、用邊個 model 都係你話事，錢直接俾供應商。條 key 會鎖喺 macOS 鑰匙圈。想唔使錢，可以接部機自己行嘅 Ollama，或者你自己嘅伺服器。</p>
+            </div>
+            <div>
+              <h3>唔講廣東話都得</h3>
+              <p>轉錄檔案嗰陣，國語、普通話、英文、日文、韓文都聽得明；用 Qwen3-ASR 仲會自己認係咩語言。</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section class="private" id="private">
         <div class="wrap">

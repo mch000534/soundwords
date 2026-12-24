@@ -96,6 +96,12 @@ The interface is in Traditional Chinese and English, independent of the caption 
 - `tests/language.rs` fails when a Chinese string in the HTML, `settings.js` or `files.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
 - Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
 
+## Landing page
+
+`docs/` is a static page without a build step, in colloquial Cantonese (`index.html`), written Chinese (`written.html`) and English (`en.html`). Change all three together; they share `style.css` and `page.js`, which contains no text to translate. It must load nothing from other sites and make no sound before a click.
+
+`fonts/heading.woff2` has only the characters of the headings (`h1`–`h3`, `strong`, `b`). After changing one, make it again from [Chiron GoRound TC](https://github.com/google/fonts/tree/main/ofl/chirongoroundtc) with `pyftsubset <font>.ttf --text=<characters> --flavor=woff2 --layout-features='*'`, or new characters fall back to the system font.
+
 ## Constraints
 
 - The app is signed with the hardened runtime. Any capability it restricts needs an entry in `entitlements.plist`.

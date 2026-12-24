@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>有聲有字：廣東話語音轉文字</title>
+    <meta name="description" content="你說，它寫。專為廣東話而設的 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部在你的 Mac 上進行，還可以用你自己的 LLM 譯成任何語言。" />
+    <meta property="og:title" content="有聲有字" />
+    <meta property="og:description" content="你說，它寫。專為廣東話而設的 macOS 語音轉文字 App。" />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <nav aria-label="主選單">
+          <a href="#top"><img src="icon.png" alt="" /><span>有聲有字</span></a>
+          <div class="sections">
+            <a href="#features">功能</a>
+            <a href="#translate">翻譯</a>
+            <a href="#private">私隱</a>
+            <a href="#install">安裝</a>
+            <a href="https://github.com/mch000534/subtitle">GitHub</a>
+          </div>
+          <div class="languages">
+            <a href="index.html" lang="yue-Hant-HK" hreflang="yue-Hant-HK">口語</a>
+            <a href="written.html" lang="zh-Hant-HK" hreflang="zh-Hant-HK" aria-current="page">書面語</a>
+            <a href="en.html" lang="en" hreflang="en">English</a>
+          </div>
+        </nav>
+
+        <h1 class="name" id="top" aria-label="有聲有字">
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span>有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg>
+            <span>聲</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span>有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg>
+            <span>字</span>
+          </div>
+        </h1>
+
+        <div class="intro">
+          <p><strong>你說，它寫。</strong>專為廣東話而設的 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄，全部在你的 Mac 上辨識。還可以連接你自己的 LLM，譯成任何語言。</p>
+          <div class="get">
+            <button class="hear" id="hear" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>聽聽讀音
+            </button>
+            <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">免費下載</a>
+            <p class="fine">macOS 26 或以上，Apple silicon</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="tones wrap">
+        <h2>差一點，就是另一個字。</h2>
+        <p>廣東話有六個聲調，同一個音，高低不同，意思就不同。上面的紅線，就是「有聲有字」四個字讀出來的高低。<span id="hint" hidden>按一下字，聽聽它的讀音。</span></p>
+        <ol>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg><b>詩</b></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C48 42 60 28 78 6" /></svg><b>史</b></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 30H78" /></svg><b>試</b></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 44 58 50 78 54" /></svg><b>時</b></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b>市</b></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b>事</b></button></li>
+        </ol>
+        <p class="model">所以選對模型很重要。作者自己每天都在用 <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo 的香港廣東話模型</a>，效果非常好。在 App 選「自選模型」，連結留空就會使用它，下載約 2.5 GB。</p>
+      </section>
+
+      <div class="wrap" id="features">
+        <section class="feature">
+          <div>
+            <h3>一邊說，一邊出字幕</h3>
+            <p>開會、看影片、視像通話，字幕即時浮在畫面上。可以放在頂部、底部，或者左右兩邊，回看之前說過的話。</p>
+            <p class="fine">可收錄咪高峰、電腦播放的聲音，或兩者同時收錄。</p>
+          </div>
+          <figure class="demo screen" aria-label="字幕示範">
+            <p>佢哋話聽日先至得閒，<br />不如我哋而家去食嘢先啦</p>
+            <p>They’re only free tomorrow, so let’s go eat first.</p>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>按一下 Control，不用打字</h3>
+            <p>在任何 App 都可以用。你一停頓，文字就會輸入。開啟 AI 模式後，說話猶豫、說錯改口，都會替你整理好。</p>
+            <p class="fine">AI 模式要用你自己的 LLM；不開啟的話，你說甚麼就寫甚麼。</p>
+          </div>
+          <figure class="demo typed" aria-label="語音輸入示範">
+            <dl>
+              <dt>你說</dt>
+              <dd>嗯……聽日三點開會，唔係唔係，四點先啱</dd>
+              <dt>它寫</dt>
+              <dd>聽日四點開會。<span class="caret"></span></dd>
+            </dl>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>放入檔案，取得文字稿</h3>
+            <p>錄音和影片都可以。輸出逐字稿和 SRT 字幕，還可以由 LLM 翻譯和總結。</p>
+            <p class="fine">用 Apple 引擎，一小時的錄音約一兩分鐘完成。</p>
+          </div>
+          <figure class="demo srt" aria-label="SRT 字幕示範" tabindex="0">1
+<i>00:00:00,000 --&gt; 00:00:03,680</i>
+今日我哋開會講下新功能嘅進度
+
+2
+<i>00:00:05,130 --&gt; 00:00:08,810</i>
+第一，字幕可以放喺左邊或者右邊</figure>
+        </section>
+      </div>
+
+      <section class="translate" id="translate">
+        <div class="wrap">
+          <h2>說廣東話，譯成任何語言。</h2>
+          <p>想譯成甚麼語言，輸入名稱就可以，連古漢語也試過可行。不想翻譯，只看原文也沒有問題。</p>
+          <dl aria-label="翻譯示範">
+            <div class="said"><dt>你說</dt><dd>佢哋話聽日先至得閒，不如我哋而家去食嘢先啦</dd></div>
+            <div><dt>古漢語</dt><dd>彼云明日方暇，吾儕盍先往食乎？</dd></div>
+            <div><dt>書面語</dt><dd>他們說明天才有空，不如我們現在先去吃東西吧。</dd></div>
+            <div><dt>英文</dt><dd lang="en">They’re only free tomorrow, so let’s go eat first.</dd></div>
+            <div><dt>日文</dt><dd lang="ja">明日にならないと空かないそうだから、先に何か食べに行こう。</dd></div>
+            <div><dt>法文</dt><dd lang="fr">Ils ne sont libres que demain, alors allons manger d’abord.</dd></div>
+          </dl>
+          <div class="keys">
+            <div>
+              <h3>使用自己的 API key</h3>
+              <p>OpenAI、Anthropic、Gemini、DeepSeek、OpenRouter，用哪一家、哪個模型都由你決定，費用直接付給供應商。API key 只會存放在 macOS 鑰匙圈。想免費使用，可以連接本機運行的 Ollama，或你自己的伺服器。</p>
+            </div>
+            <div>
+              <h3>不說廣東話也可以</h3>
+              <p>轉錄檔案時，國語、普通話、英文、日文、韓文都能辨識；用 Qwen3-ASR 更會自動分辨語言。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="private" id="private">
+        <div class="wrap">
+          <h2>你的聲音，<br />留在你的 Mac。</h2>
+          <div>
+            <p>語音辨識全部在本機進行，聲音不會上載到任何地方。不用開設帳戶，也不會收集你的資料。</p>
+            <p>只有開啟翻譯、AI 模式或總結，才會把<strong>文字</strong>傳送到你選擇的 LLM。不想傳出去？可以用 Mac 上的 Ollama。</p>
+            <p><a href="https://github.com/mch000534/subtitle#資料與私隱">查看會傳送甚麼資料</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="more wrap">
+        <h2>還有這些</h2>
+        <dl>
+          <div>
+            <dt>三款語音引擎</dt>
+            <dd>Apple 內置、Qwen3-ASR，或在 Hugging Face 選擇你喜歡的 Qwen3-ASR 模型。</dd>
+          </div>
+          <div>
+            <dt>翻譯詞典</dt>
+            <dd>人名、地名、術語怎樣翻譯，由你決定。聽錯的中文名也可以更正。</dd>
+          </div>
+          <div>
+            <dt>咪高峰敏感度和語音隔離</dt>
+            <dd>連鄰桌的聲音也收錄了？調低敏感度，較小的人聲就會略過。</dd>
+          </div>
+          <div>
+            <dt>不同場合，不同語氣</dt>
+            <dd>開會、寫電郵、看電影，各有自己的提示詞，也可以自行增刪。</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="install" id="install">
+        <div class="wrap">
+          <h2>三步就可以使用</h2>
+          <ol>
+            <li>下載 zip，解壓後把「有聲有字」放進「應用程式」。</li>
+            <li>第一次打開時會被 macOS 阻擋，因為 App 未經 Apple 公證。請到「系統設定 › 私隱與保安」，按「強制打開」。</li>
+            <li>允許使用咪高峰，按「開始收音」，然後開始說話。</li>
+          </ol>
+          <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">免費下載</a>
+          <p class="fine">字幕、譯文和總結都是自動產生，可能出錯，醫療、法律等重要決定不應只依賴它們。記錄或翻譯別人的說話前，請先徵得對方同意。</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap fine">
+      <span>有聲有字，開源軟件，MIT 授權</span>
+      <a href="https://github.com/mch000534/subtitle">在 GitHub 查看原始碼</a>
+    </footer>
+
+    <script src="page.js"></script>
+  </body>
+</html>

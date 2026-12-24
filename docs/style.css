@@ -1,0 +1,628 @@
+/* Chiron GoRound TC (SIL Open Font License, see fonts/OFL.txt), with only the characters of the headings. */
+@font-face {
+  font-family: "Heading";
+  src: url("fonts/heading.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --tile: #dfece5;
+  --tile-light: #eff6f2;
+  --grout: #c3d8cd;
+  --ink: #11291f;
+  --soft: #446055;
+  --green: #0c6a4c;
+  --red: #d6312b;
+  --white: #fff;
+  --heading: "Heading", "PingFang HK", "Noto Sans HK", sans-serif;
+  --body: -apple-system, "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+  --gap: clamp(72px, 11vw, 136px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--tile-light);
+  color: var(--ink);
+  font: 17px/1.75 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 4px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.wrap {
+  width: min(1080px, 100% - 40px);
+  margin-inline: auto;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h2,
+h3 {
+  font-family: var(--heading);
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h2 {
+  font-size: clamp(34px, 5.4vw, 60px);
+}
+
+h3 {
+  font-size: clamp(25px, 3vw, 34px);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  font-size: 15px;
+}
+
+nav .sections {
+  margin-left: auto;
+  padding-right: clamp(14px, 3vw, 28px);
+  border-right: 1px solid var(--grout);
+}
+
+nav > a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+nav img {
+  width: 30px;
+  height: 30px;
+}
+
+nav div {
+  display: flex;
+  gap: clamp(14px, 3vw, 28px);
+}
+
+nav div a {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+nav .languages {
+  gap: 14px;
+}
+
+nav [aria-current] {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
+}
+
+nav div a:hover {
+  text-decoration: underline;
+}
+
+/* The name of the app, each character under the pitch it is spoken with. */
+.top {
+  background: var(--tile);
+}
+
+.name {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding-top: clamp(20px, 4vw, 44px);
+  font: 900 min(21.5vw, 244px) / 1.05 var(--heading);
+  text-align: center;
+}
+
+.name svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: clamp(4px, 1.5vw, 18px);
+  overflow: visible;
+}
+
+.name div {
+  cursor: pointer;
+}
+
+.name span {
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.levels {
+  fill: none;
+  stroke: var(--grout);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.pitch {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 32px;
+  padding: clamp(28px, 5vw, 56px) 0 clamp(48px, 7vw, 84px);
+}
+
+.intro strong {
+  display: block;
+  margin-bottom: 10px;
+  font: 800 clamp(30px, 4.4vw, 48px) / 1.2 var(--heading);
+}
+
+.intro p {
+  max-width: 30em;
+}
+
+.button {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 14px 30px;
+  border-radius: 999px;
+  background: var(--green);
+  color: var(--white);
+  font-size: 18px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: #084e38;
+}
+
+.hear {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  vertical-align: middle;
+  padding: 12px 22px;
+  border: 2px solid var(--green);
+  border-radius: 999px;
+  background: none;
+  color: var(--green);
+  font: 600 18px/1.75 var(--body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.hear[hidden] {
+  display: none;
+}
+
+.hear:hover {
+  background: var(--tile-light);
+}
+
+.hear svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fine {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.get {
+  text-align: center;
+}
+
+.get .fine {
+  margin-top: 10px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .name .pitch {
+    animation: speak 0.42s ease-out backwards;
+  }
+
+  .name span {
+    animation: write 0.35s ease-out backwards;
+    transition: font-weight 0.25s ease-out;
+  }
+
+  .name div:nth-child(2) :is(.pitch, span) {
+    --turn: 0.45s;
+  }
+
+  .name div:nth-child(3) :is(.pitch, span) {
+    --turn: 0.9s;
+  }
+
+  .name div:nth-child(4) :is(.pitch, span) {
+    --turn: 1.35s;
+  }
+
+  .name .pitch {
+    animation-delay: calc(0.25s + var(--turn, 0s));
+  }
+
+  .name span {
+    animation-delay: calc(0.5s + var(--turn, 0s));
+  }
+}
+
+@keyframes speak {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+
+@keyframes write {
+  from {
+    opacity: 0;
+    transform: translateY(-0.08em);
+  }
+}
+
+/* What the lines above mean. */
+.tones {
+  padding: var(--gap) 0;
+}
+
+.tones > p {
+  max-width: 34em;
+  margin-top: 16px;
+}
+
+.tones .model {
+  max-width: 34em;
+  margin-top: 40px;
+}
+
+.tones ol {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  margin: 40px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+}
+
+.tones button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tones button:hover b {
+  color: var(--red);
+}
+
+.tones b {
+  display: block;
+  margin-top: 8px;
+  font: 800 clamp(34px, 6vw, 64px) / 1.2 var(--heading);
+}
+
+.tones small {
+  color: var(--soft);
+  font: 15px/1.5 var(--body);
+}
+
+.tones svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* The three things it does. */
+.feature {
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  align-items: center;
+  gap: clamp(28px, 6vw, 80px);
+  padding: clamp(40px, 6vw, 68px) 0;
+  border-top: 1px solid var(--grout);
+}
+
+.feature p {
+  margin-top: 14px;
+}
+
+.feature .fine {
+  margin-top: 10px;
+}
+
+.demo {
+  margin: 0;
+  padding: clamp(20px, 3.5vw, 36px);
+  border-radius: 14px;
+  background: var(--tile);
+}
+
+.screen {
+  display: grid;
+  align-content: end;
+  min-height: 270px;
+  background: var(--ink);
+  color: var(--white);
+  text-align: center;
+}
+
+.screen p {
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 28px);
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.screen p + p {
+  color: #ffe08a;
+  font-size: clamp(16px, 2vw, 21px);
+}
+
+.typed dt {
+  color: var(--soft);
+  font-size: 14px;
+}
+
+.typed dl {
+  margin: 0;
+}
+
+.typed dd {
+  margin: 2px 0 0;
+  font-size: clamp(18px, 2.2vw, 22px);
+}
+
+.typed dd + dt {
+  margin-top: 22px;
+}
+
+.typed dd:last-child {
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--white);
+  font-weight: 600;
+}
+
+.caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 3px;
+  background: var(--red);
+  vertical-align: -0.18em;
+}
+
+.srt {
+  overflow-x: auto;
+  font: 15px/1.7 ui-monospace, "SF Mono", Menlo, "PingFang HK", monospace;
+  white-space: pre;
+}
+
+.srt i {
+  color: var(--green);
+  font-style: normal;
+}
+
+/* One sentence in many languages */
+.translate {
+  margin-top: calc(var(--gap) / 2);
+  padding: var(--gap) 0;
+  background: var(--tile);
+}
+
+.translate h2 + p {
+  max-width: 34em;
+  margin-top: 16px;
+}
+
+.translate dl {
+  margin: 36px 0 0;
+}
+
+.translate dl div {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  align-items: baseline;
+  padding: 14px 0;
+  border-top: 1px solid var(--grout);
+}
+
+.translate dt {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+.translate dd {
+  margin: 0;
+  font-size: clamp(18px, 2.4vw, 26px);
+  line-height: 1.5;
+}
+
+.translate .said {
+  border-top: 3px solid var(--red);
+}
+
+.translate .said dd {
+  font-weight: 600;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 36px clamp(28px, 6vw, 80px);
+  margin-top: clamp(40px, 6vw, 64px);
+}
+
+.keys p {
+  margin-top: 12px;
+}
+
+/* Privacy */
+.private {
+  padding: var(--gap) 0;
+  background: var(--green);
+  color: var(--white);
+}
+
+.private .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(28px, 6vw, 80px);
+}
+
+.private p + p {
+  margin-top: 16px;
+}
+
+.private :focus-visible {
+  outline-color: var(--white);
+}
+
+.more {
+  padding: var(--gap) 0;
+}
+
+.more dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 30px clamp(28px, 6vw, 80px);
+  margin: 40px 0 0;
+}
+
+.more dt {
+  font-weight: 600;
+  font-size: 19px;
+}
+
+.more dd {
+  margin: 4px 0 0;
+  color: var(--soft);
+}
+
+.install {
+  padding: var(--gap) 0;
+  background: var(--tile);
+}
+
+.install ol {
+  max-width: 38em;
+  margin: 28px 0 32px;
+  padding-left: 1.4em;
+}
+
+.install li + li {
+  margin-top: 12px;
+}
+
+.install li::marker {
+  color: var(--red);
+  font-weight: 700;
+}
+
+.install .fine {
+  max-width: 44em;
+  margin-top: 24px;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 28px 0 40px;
+}
+
+@media (max-width: 760px) {
+  .intro,
+  .feature,
+  .private .wrap,
+  .keys,
+  .more dl {
+    grid-template-columns: 1fr;
+  }
+
+  .get {
+    justify-self: start;
+    text-align: start;
+  }
+
+  .tones ol {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 28px;
+  }
+
+  .get .button,
+  .hear {
+    margin-bottom: 8px;
+  }
+
+  .screen {
+    min-height: 200px;
+  }
+}
+
+@media (max-width: 460px) {
+  .translate dl div {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 820px) {
+  nav .sections {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  nav > a span {
+    display: none;
+  }
+}

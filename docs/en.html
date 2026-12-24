@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SoundWords: speech to text for Cantonese</title>
+    <meta name="description" content="You speak, it writes. A macOS app made for Cantonese: live captions, voice input and file transcription, all recognized on your Mac, with translation into any language by your own LLM." />
+    <meta property="og:title" content="SoundWords (有聲有字)" />
+    <meta property="og:description" content="You speak, it writes. A speech-to-text app for macOS, made for Cantonese." />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <nav aria-label="Main menu">
+          <a href="#top"><img src="icon.png" alt="" /><span>SoundWords</span></a>
+          <div class="sections">
+            <a href="#features">Features</a>
+            <a href="#translate">Translation</a>
+            <a href="#private">Privacy</a>
+            <a href="#install">Install</a>
+            <a href="https://github.com/mch000534/subtitle">GitHub</a>
+          </div>
+          <div class="languages">
+            <a href="index.html" lang="yue-Hant-HK" hreflang="yue-Hant-HK">口語</a>
+            <a href="written.html" lang="zh-Hant-HK" hreflang="zh-Hant-HK">書面語</a>
+            <a href="en.html" lang="en" hreflang="en" aria-current="page">English</a>
+          </div>
+        </nav>
+
+        <h1 class="name" id="top" aria-label="SoundWords, 有聲有字">
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span lang="yue-Hant-HK">有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg>
+            <span lang="yue-Hant-HK">聲</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span lang="yue-Hant-HK">有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg>
+            <span lang="yue-Hant-HK">字</span>
+          </div>
+        </h1>
+
+        <div class="intro">
+          <p><strong>You speak, it writes.</strong>SoundWords (<span lang="yue-Hant-HK">有聲有字</span>, “with sound, with words”) is a speech-to-text app for macOS, made for Cantonese. It does live captions, voice input and file transcription on your Mac, and your own LLM can translate them into any language.</p>
+          <div class="get">
+            <button class="hear" id="hear" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>Hear the name
+            </button>
+            <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">Free download</a>
+            <p class="fine">macOS 26 or later, Apple silicon</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="tones wrap">
+        <h2>Change the pitch, change the word.</h2>
+        <p>Cantonese has six tones. Say “si” with each of them and you get six different words. The red lines at the top are the pitch of the app’s Chinese name, character by character.<span id="hint" hidden> Click a character to hear it.</span></p>
+        <ol>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg><b lang="yue-Hant-HK">詩</b><small>poem</small></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C48 42 60 28 78 6" /></svg><b lang="yue-Hant-HK">史</b><small>history</small></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 30H78" /></svg><b lang="yue-Hant-HK">試</b><small>try</small></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 44 58 50 78 54" /></svg><b lang="yue-Hant-HK">時</b><small>time</small></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b lang="yue-Hant-HK">市</b><small>market</small></button></li>
+          <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b lang="yue-Hant-HK">事</b><small>matter</small></button></li>
+        </ol>
+        <p class="model">So the right model matters. The author uses <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo’s Hong Kong Cantonese model</a> every day, with excellent results. Choose “Custom model” in the app and leave the link empty to get it, a download of about 2.5 GB.</p>
+      </section>
+
+      <div class="wrap" id="features">
+        <section class="feature">
+          <div>
+            <h3>Captions while people speak</h3>
+            <p>In meetings, videos and calls, captions float over your screen. Put them at the top or bottom, or at either side to look back at what was said.</p>
+            <p class="fine">Listens to the microphone, to what your Mac is playing, or to both.</p>
+          </div>
+          <figure class="demo screen" aria-label="Example of captions">
+            <p lang="yue-Hant-HK">佢哋話聽日先至得閒，<br />不如我哋而家去食嘢先啦</p>
+            <p>They’re only free tomorrow, so let’s go eat first.</p>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>Tap Control instead of typing</h3>
+            <p>It works in any app. Pause, and your words are typed. AI mode also tidies up hesitations and things you corrected along the way.</p>
+            <p class="fine">AI mode needs your own LLM. Without it, you get what you said, word for word.</p>
+          </div>
+          <figure class="demo typed" aria-label="Example of voice input">
+            <dl>
+              <dt>You say: “Um… the meeting’s at three tomorrow, no, no, four”</dt>
+              <dd lang="yue-Hant-HK">嗯……聽日三點開會，唔係唔係，四點先啱</dd>
+              <dt>It writes: “The meeting is at four tomorrow.”</dt>
+              <dd lang="yue-Hant-HK">聽日四點開會。<span class="caret"></span></dd>
+            </dl>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>Drop in a file, get a transcript</h3>
+            <p>Recordings and videos both work. You get a transcript and SRT subtitles, and your LLM can translate and summarize them.</p>
+            <p class="fine">With Apple’s engine, an hour of audio takes a minute or two.</p>
+          </div>
+          <figure class="demo srt" lang="yue-Hant-HK" aria-label="Example of SRT subtitles" tabindex="0">1
+<i>00:00:00,000 --&gt; 00:00:03,680</i>
+今日我哋開會講下新功能嘅進度
+
+2
+<i>00:00:05,130 --&gt; 00:00:08,810</i>
+第一，字幕可以放喺左邊或者右邊</figure>
+        </section>
+      </div>
+
+      <section class="translate" id="translate">
+        <div class="wrap">
+          <h2>Cantonese in, any language out.</h2>
+          <p>Type the name of the language you want. Even Classical Chinese has worked. Or skip translation and just read the original.</p>
+          <dl aria-label="Example of translations">
+            <div class="said"><dt>You say</dt><dd lang="yue-Hant-HK">佢哋話聽日先至得閒，不如我哋而家去食嘢先啦</dd></div>
+            <div><dt>Classical</dt><dd lang="lzh">彼云明日方暇，吾儕盍先往食乎？</dd></div>
+            <div><dt>Written</dt><dd lang="zh-Hant-HK">他們說明天才有空，不如我們現在先去吃東西吧。</dd></div>
+            <div><dt>English</dt><dd lang="en">They’re only free tomorrow, so let’s go eat first.</dd></div>
+            <div><dt>Japanese</dt><dd lang="ja">明日にならないと空かないそうだから、先に何か食べに行こう。</dd></div>
+            <div><dt>French</dt><dd lang="fr">Ils ne sont libres que demain, alors allons manger d’abord.</dd></div>
+          </dl>
+          <div class="keys">
+            <div>
+              <h3>Bring your own API key</h3>
+              <p>OpenAI, Anthropic, Gemini, DeepSeek or OpenRouter: you choose the provider and the model, and pay them directly. Your key is kept in the macOS Keychain. To pay nothing, connect Ollama running on your Mac, or a server of your own.</p>
+            </div>
+            <div>
+              <h3>Not only Cantonese</h3>
+              <p>Files can also be in Mandarin, English, Japanese or Korean. Qwen3-ASR even works out the language by itself.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="private" id="private">
+        <div class="wrap">
+          <h2>Your voice stays on your Mac.</h2>
+          <div>
+            <p>All speech is recognized on your Mac, and the sound is never uploaded anywhere. There is no account to create, and no data is collected.</p>
+            <p>Only when you turn on translation, AI mode or summaries is <strong>text</strong> sent to the LLM you chose. Rather keep that at home too? Use Ollama on your Mac.</p>
+            <p><a href="https://github.com/mch000534/subtitle/blob/main/README.en.md#data-and-privacy">See exactly what is sent</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="more wrap">
+        <h2>There’s more</h2>
+        <dl>
+          <div>
+            <dt>Three speech engines</dt>
+            <dd>Apple’s own, Qwen3-ASR, or any Qwen3-ASR model you like on Hugging Face.</dd>
+          </div>
+          <div>
+            <dt>Dictionary</dt>
+            <dd>Decide how names, places and terms are translated, and correct Chinese names that are misheard.</dd>
+          </div>
+          <div>
+            <dt>Microphone sensitivity and voice isolation</dt>
+            <dd>Picking up the next table? Lower the sensitivity to skip quieter voices.</dd>
+          </div>
+          <div>
+            <dt>A tone for every occasion</dt>
+            <dd>Meetings, emails and films each have their own prompt. Change them, or add your own.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="install" id="install">
+        <div class="wrap">
+          <h2>Ready in three steps</h2>
+          <ol>
+            <li>Download the zip, unpack it and move <span lang="yue-Hant-HK">有聲有字</span> to Applications.</li>
+            <li>macOS blocks it the first time, because the app is not notarized by Apple. Go to System Settings › Privacy &amp; Security and click Open Anyway.</li>
+            <li>Allow the microphone, click Start Listening, and speak.</li>
+          </ol>
+          <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">Free download</a>
+          <p class="fine">Captions, translations and summaries are generated automatically and can be wrong. Do not rely on them alone for medical, legal or other important decisions. Ask people before you record or translate what they say.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap fine">
+      <span>SoundWords, open source under the MIT license</span>
+      <a href="https://github.com/mch000534/subtitle">See the source on GitHub</a>
+    </footer>
+
+    <script src="page.js"></script>
+  </body>
+</html>

@@ -240,7 +240,7 @@ function showModels() {
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 
-/** Says where captions go when they are translated, and warns if they travel unencrypted. */
+/** Says where text goes in each panel that uses the LLM, and warns if it travels unencrypted. */
 function showSharing() {
   const { provider } = settings;
   const selfHosted = provider in SELF_HOSTED;
@@ -256,11 +256,17 @@ function showSharing() {
     $('sharing-note'),
     local
       ? '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。'
-      : `${t('翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。錄音不會傳送。')}`,
+      : `${t('翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
+  );
+  setText(
+    $('llm-note'),
+    local
+      ? '字幕翻譯和語音輸入的 AI 模式都使用這部 Mac 上的伺服器。如果它使用雲端 model，文字仍會離開這部 Mac。'
+      : `${t('字幕翻譯和語音輸入的 AI 模式都使用這個 LLM，文字會經網絡傳送到：')}${receiver}${t('。錄音不會傳送。')}`,
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }

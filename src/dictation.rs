@@ -838,8 +838,8 @@ async fn rewrite(app: &AppHandle, source: &str, material: &Material) -> Result<R
     let state = app.state::<State>();
     let settings = state.settings();
     let endpoint = state.endpoint(&settings).context(t(
-        "未設定 LLM，請在設定的「翻譯」填寫",
-        "No LLM is set up. Add one under Translation in Settings.",
+        "未設定 LLM，請在設定的「LLM」填寫",
+        "No LLM is set up. Add one under LLM in Settings.",
     ))?;
     let system = instructions(
         &settings.guide().glossary,

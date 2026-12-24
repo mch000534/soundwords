@@ -124,7 +124,7 @@ header p.error,
 
 /* Points to an error in a panel that may not be showing. */
 body:has(#engine-error:not(:empty)) #tab-sound::after,
-body:has(#model-note.error:not(:empty)) #tab-translation::after,
+body:has(#model-note.error:not(:empty)) #tab-llm::after,
 body:has(#shortcut-error:not(:empty)) #tab-general::after {
   width: 7px;
   height: 7px;

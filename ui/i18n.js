@@ -79,7 +79,7 @@ const ENGLISH = {
   '只有原文': 'Original',
   '只有譯文': 'Translation',
   '兩者': 'Both',
-  '翻譯服務': 'Translation Service',
+  '翻譯語言': 'Translation Language',
   '用詞和語氣': 'Wording and Tone',
   '翻譯成': 'Translate into',
   '書面語（繁體中文）': 'Written Chinese (Traditional)',
@@ -97,8 +97,13 @@ const ENGLISH = {
     'The text of each caption is translated by a server on this Mac. If it uses a cloud model, the text still leaves this Mac.',
   '翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：':
     'When translating, the text of each caption, up to three earlier ones, your dictionary and your system prompt are sent over the network to: ',
+  'LLM': 'LLM',
+  '字幕翻譯和語音輸入的 AI 模式都使用這部 Mac 上的伺服器。如果它使用雲端 model，文字仍會離開這部 Mac。':
+    'Caption translation and voice input’s AI mode both use a server on this Mac. If it uses a cloud model, the text still leaves this Mac.',
+  '字幕翻譯和語音輸入的 AI 模式都使用這個 LLM，文字會經網絡傳送到：':
+    'Caption translation and voice input’s AI mode both use this LLM. Text is sent over the network to: ',
   '。錄音不會傳送。': '. Audio is never sent.',
-  '這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。':
+  '這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和傳送的文字。請只在信任的網絡使用，或改用 https://。':
     'This address uses unencrypted http://. Others on the network may see your API key and captions. Use it only on a network you trust, or switch to https://.',
   '伺服器地址': 'Server address',
   '例如 http://192.168.1.20:8000/v1': 'e.g. http://192.168.1.20:8000/v1',
@@ -174,7 +179,7 @@ const ENGLISH = {
   '已複製': 'Copied',
   'AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, your dictionary and your system prompt to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
-  '。供應商在「翻譯」分頁更改。錄音不會傳送。': '. Change the provider under Translation. Audio is never sent.',
+  '。供應商在「LLM」分頁更改。錄音不會傳送。': '. Change the provider under LLM. Audio is never sent.',
 
   '字幕樣式': 'Caption Style',
   '文字': 'Text',

@@ -98,17 +98,14 @@ Only public Qwen3-ASR models work, in MLX or the original safetensors format, no
 
 Each model is kept separately. To free the space of one you no longer use, enter its link again and press **Delete Model**.
 
-### Setting up translation
+### Setting up the LLM
 
-1. In the settings, set **Translation › Show** to **Translation** or **Both**.
-2. Choose a language under **Translate into**, and an **LLM provider**.
-3. Enter your API key and press **Save**. Ollama and custom servers may not need one.
-4. Choose a model.
-5. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
-6. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
-   - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
-   - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
-7. Press **Test Translation** to check the result and how long it takes.
+Caption translation and voice input's AI mode share one LLM, which you set up under **LLM** in the settings:
+
+1. Choose an **LLM provider**.
+2. Enter your API key and press **Save**. Ollama and custom servers may not need one.
+3. Choose a model.
+4. Press **Test Translation** to check the result and how long it takes.
 
 | Provider | Address |
 |----------|---------|
@@ -117,6 +114,16 @@ Each model is kept separately. To free the space of one you no longer use, enter
 | Custom (OpenAI-compatible) | Your own, such as `http://192.168.1.20:8000/v1` |
 
 Until this is set up, the app only shows the original.
+
+### Setting up translation
+
+1. Set up the LLM first.
+2. In the settings, set **Translation › Show** to **Translation** or **Both**.
+3. Choose a language under **Translate into**.
+4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
+5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
+   - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
+   - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
 
 ### Voice input
 
@@ -154,7 +161,7 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 Good to know:
 
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
-- How well it works depends on the model chosen under **Translation**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
+- How well it works depends on the model chosen under **LLM**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
 - Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
 - It uses the same speech engine and microphone as the captions. The two can run at the same time. What you dictate then also appears in the captions, and in their recording or transcript if you save those. With Qwen3-ASR, the model is loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.

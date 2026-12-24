@@ -29,6 +29,10 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
             <span>語音輸入</span>
           </button>
+          <button role="tab" id="tab-llm" aria-controls="llm" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" /><path d="M8 2.5V5M12 2.5V5M8 15v2.500M12 15v2.500M2.500 8H5M2.500 12H5M15 8h2.500M15 12h2.500" /></svg>
+            <span>LLM</span>
+          </button>
           <button role="tab" id="tab-instructions" aria-controls="instructions" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 3l1.6 4.4L15 9l-4.400 1.6L9 15l-1.600-4.400L3 9l4.400-1.600zM15.500 13v4M13.500 15h4" /></svg>
             <span>系統提示詞</span>
@@ -111,7 +115,7 @@
           </div>
         </section>
         <div id="translation-settings">
-        <h2>翻譯服務</h2>
+        <h2>翻譯語言</h2>
         <section>
             <label class="row">
               <span>翻譯成</span>
@@ -128,47 +132,7 @@
               <span>語言名稱</span>
               <input id="target-other" type="text" placeholder="例如：法文、台灣國語、正式公文" />
             </label>
-            <label class="row">
-              <span>LLM 供應商</span>
-              <select id="provider">
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
-                <option value="gemini">Google Gemini</option>
-                <option value="deepseek">DeepSeek</option>
-                <option value="openrouter">OpenRouter</option>
-                <option value="ollama">Ollama</option>
-                <option value="custom">自訂（OpenAI 兼容）</option>
-              </select>
-            </label>
             <p class="note" id="sharing-note"></p>
-            <label class="row" id="url-row">
-              <span>伺服器地址</span>
-              <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
-            </label>
-            <p class="note error" id="url-warning" role="status" hidden>這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。</p>
-            <div class="row" id="key-row">
-              <label for="key">API key</label>
-              <div class="group">
-                <input id="key" type="password" autocomplete="off" />
-                <button id="key-save">儲存</button>
-              </div>
-            </div>
-            <div class="row">
-              <label for="model">Model</label>
-              <div class="group">
-                <select id="model"></select>
-                <button id="model-refresh" title="重新載入 model 清單">重新載入</button>
-              </div>
-            </div>
-            <label class="row" id="model-other-row" hidden>
-              <span>Model 名稱</span>
-              <input id="model-other" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
-            </label>
-            <p class="note" id="model-note"></p>
-            <div class="row">
-              <span id="trial" role="status">選一個反應快的 model，字幕會跟得更貼。</span>
-              <button id="try">測試翻譯</button>
-            </div>
         </section>
         <h2>用詞和語氣</h2>
         <section>
@@ -210,6 +174,52 @@
             </div>
           </section>
         </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="llm" aria-labelledby="tab-llm" hidden>
+        <section>
+          <label class="row">
+            <span>LLM 供應商</span>
+            <select id="provider">
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="ollama">Ollama</option>
+              <option value="custom">自訂（OpenAI 兼容）</option>
+            </select>
+          </label>
+          <p class="note" id="llm-note"></p>
+          <label class="row" id="url-row">
+            <span>伺服器地址</span>
+            <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+          </label>
+          <p class="note error" id="url-warning" role="status" hidden>這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和傳送的文字。請只在信任的網絡使用，或改用 https://。</p>
+          <div class="row" id="key-row">
+            <label for="key">API key</label>
+            <div class="group">
+              <input id="key" type="password" autocomplete="off" />
+              <button id="key-save">儲存</button>
+            </div>
+          </div>
+          <div class="row">
+            <label for="model">Model</label>
+            <div class="group">
+              <select id="model"></select>
+              <button id="model-refresh" title="重新載入 model 清單">重新載入</button>
+            </div>
+          </div>
+          <label class="row" id="model-other-row" hidden>
+            <span>Model 名稱</span>
+            <input id="model-other" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+          </label>
+          <p class="note" id="model-note"></p>
+          <div class="row">
+            <span id="trial" role="status">選一個反應快的 model，字幕會跟得更貼。</span>
+            <button id="try">測試翻譯</button>
+          </div>
+        </section>
       </div>
 
       <div class="panel" role="tabpanel" id="instructions" aria-labelledby="tab-instructions" hidden>

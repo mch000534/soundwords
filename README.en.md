@@ -15,7 +15,7 @@ Up to v0.7.0 it was called 即時字幕 (Cantonese Captions). When updating, qui
 - **Live captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
 - **Voice input (optional)**: tap the Control key in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so. It can also change text you have selected.
-- **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
+- **Global keyboard shortcuts**: start listening, switch what is shown, move the captions or open the settings from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
 
@@ -82,6 +82,7 @@ Under **Caption Style › Background and Position**, choose:
 | Start or stop listening | ⌃⌥⌘L |
 | Switch what is shown (original → translation → both) | ⌃⌥⌘D |
 | Move captions, or finish moving | ⌃⌥⌘M |
+| Open the settings | ⌃⌥⌘S |
 | Voice input (once turned on) | Tap or hold the Control key (⌃); cannot be changed |
 
 These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.

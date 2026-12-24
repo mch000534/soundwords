@@ -20,6 +20,7 @@ const ENGLISH = {
   '開始／停止收音': 'Start or stop listening',
   '切換顯示內容': 'Switch what is shown',
   '移動字幕／完成移動': 'Move captions, or finish moving',
+  '打開設定': 'Open the settings',
   '未設定': 'Not set',
   '請按組合鍵…': 'Press keys…',
   '在任何 App 都可使用。按一下組合鍵再按新的組合，即可更改；按 Esc 取消。':

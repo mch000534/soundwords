@@ -114,6 +114,8 @@ pub struct Settings {
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
     pub target: String,
+    /// How many earlier captions the LLM gets to see.
+    pub history: usize,
     /// The user's own additions to every system prompt, whatever the scene.
     pub prompt: String,
     /// `None` until the user first picks or changes one: the settings window has the ones to start with.
@@ -146,6 +148,7 @@ impl Default for Settings {
             isolate_voice: false,
             display: Display::default(),
             target: "written".into(),
+            history: 3,
             prompt: String::new(),
             scenes: None,
             scene: String::new(),

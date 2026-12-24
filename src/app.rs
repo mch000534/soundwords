@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -14,8 +14,9 @@ use tokio::sync::Semaphore;
 
 use crate::corrections::Corrections;
 use crate::dictation::Dictation;
+use crate::history::History;
 use crate::language::t;
-use crate::llm::{Client, Endpoint, Exchange, Provider};
+use crate::llm::{Client, Endpoint, Provider};
 use crate::recorder::RecordOptions;
 use crate::relay::Relay;
 use crate::sensitivity::Sensitivity;
@@ -31,7 +32,7 @@ pub struct State {
     pub llm: Client,
     /// Stop flag of the running session.
     pub session: Mutex<Option<Arc<AtomicBool>>>,
-    pub history: Mutex<VecDeque<Exchange>>,
+    pub history: History,
     /// Cancel flag of the running model download.
     pub download: Mutex<Option<Arc<AtomicBool>>>,
     /// What the running session saves to disk.
@@ -66,7 +67,7 @@ impl State {
             data,
             llm: Client::new()?,
             session: Mutex::default(),
-            history: Mutex::default(),
+            history: History::default(),
             record: Mutex::default(),
             translating: Semaphore::new(TRANSLATIONS),
             download: Mutex::default(),
@@ -121,6 +122,11 @@ impl State {
 
     pub fn next_caption(&self) -> u64 {
         self.next_caption.fetch_add(1, Ordering::Relaxed)
+    }
+
+    /// The caption that is being heard, or the next one if there is none.
+    pub fn current_caption(&self) -> u64 {
+        self.next_caption.load(Ordering::Relaxed).saturating_sub(1)
     }
 
     pub fn listening(&self) -> bool {
@@ -191,7 +197,7 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         .set(after.sensitivity, after.isolate_voice);
     // Earlier translations would keep steering the model towards the old instructions.
     if before.guide() != after.guide() {
-        state.history.lock().unwrap().clear();
+        state.history.clear();
         state.corrections.set(&after.guide().glossary);
     }
     let model_changed = after.engine == EngineKind::Mlx && before.mlx_model != after.mlx_model;

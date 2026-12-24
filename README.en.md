@@ -137,6 +137,7 @@ Until this is set up, the app only shows the original.
    - **Import…** adds the terms of a CSV file (UTF-8, two columns: original and translation) without clearing your dictionary. Blank and duplicate terms are skipped. When a term is already there with another translation, you are asked whether to keep yours or use the imported one.
 5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
    - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
+   - **Conversation History**: the AI reads the last 0 to 30 translated captions (3 by default) as one conversation, to tell who “he” is, correct misheard words and keep wording consistent. More captions may make replies slower and cost more. They are kept in memory only, and cleared when you start listening again or change the translation language, a prompt or the dictionary.
    - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
 
 ### Voice input
@@ -198,8 +199,8 @@ Good to know:
 - While a session is being saved, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
-- With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
+- With translation on, the **text** of each caption is sent to the LLM provider you chose, along with as many earlier captions and their translations as you chose under **Conversation History** (3 by default), your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
+- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 

@@ -9,6 +9,7 @@ pub mod engine;
 mod files;
 mod fonts;
 mod glossary;
+mod history;
 pub mod hongkong;
 pub mod huggingface;
 pub mod language;

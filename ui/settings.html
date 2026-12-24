@@ -286,6 +286,18 @@
           </div>
           <p class="note">選擇後立即使用，修改會自動儲存。每次只會用一個情景。</p>
         </section>
+        <h2>歷史對話</h2>
+        <section>
+          <div class="row">
+            <label for="history">參考之前的字幕</label>
+            <div class="group">
+              <input id="history" type="range" min="0" max="30" step="1" aria-describedby="history-note" />
+              <output id="history-value" for="history"></output>
+            </div>
+          </div>
+          <p class="note" id="history-note">AI 會把之前的字幕當作同一段對話來理解，例如「佢」是指誰、聽錯了哪個字，令人名、用詞和語氣前後一致。字幕翻譯和語音輸入的 AI 模式都適用。</p>
+          <p class="note">句數愈多，愈能理解前文，但反應可能較慢，用量也較多。只會參考已翻譯的字幕，重新開始收音、更改翻譯語言、提示詞或詞典後會清空。</p>
+        </section>
         <h2>通用指示</h2>
         <section>
           <div class="row tall">

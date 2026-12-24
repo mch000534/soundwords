@@ -103,8 +103,8 @@ const ENGLISH = {
   '你填寫的伺服器': 'the server you enter',
   '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。':
     'The text of each caption is translated by a server on this Mac. If it uses a cloud model, the text still leaves this Mac.',
-  '翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：':
-    'When translating, the text of each caption, up to three earlier ones, your dictionary and your system prompt are sent over the network to: ',
+  '翻譯時，每句字幕的文字、參考的歷史對話、翻譯詞典和系統提示詞會經網絡傳送到：':
+    'When translating, the text of each caption, the earlier ones it refers to, your dictionary and your system prompt are sent over the network to: ',
   'LLM': 'LLM',
   '字幕翻譯和語音輸入的 AI 模式都使用這部 Mac 上的伺服器。如果它使用雲端 model，文字仍會離開這部 Mac。':
     'Caption translation and voice input’s AI mode both use a server on this Mac. If it uses a cloud model, the text still leaves this Mac.',
@@ -152,6 +152,14 @@ const ENGLISH = {
   '指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。':
     'Set how names, places or terms are translated, e.g. “港鐵 → MTR”. A term is used once both sides are filled in, starting with the next caption. After changing the translation language, check that your terms still fit.',
   '系統提示詞': 'System Prompt',
+  '歷史對話': 'Conversation History',
+  '參考之前的字幕': 'Refer to earlier captions',
+  ' 句': '',
+  '不參考': 'None',
+  'AI 會把之前的字幕當作同一段對話來理解，例如「佢」是指誰、聽錯了哪個字，令人名、用詞和語氣前後一致。字幕翻譯和語音輸入的 AI 模式都適用。':
+    'The AI reads earlier captions as one conversation, to tell who “he” is or which word was misheard, and to keep names, wording and tone consistent. Applies to caption translation and voice input’s AI mode.',
+  '句數愈多，愈能理解前文，但反應可能較慢，用量也較多。只會參考已翻譯的字幕，重新開始收音、更改翻譯語言、提示詞或詞典後會清空。':
+    'More captions give more context, but replies may be slower and cost more. Only translated captions are used. They are cleared when you start listening again or change the translation language, a prompt or the dictionary.',
   '情景': 'Scenes',
   '目前情景': 'Current scene',
   '新增情景': 'New Scene',
@@ -205,7 +213,7 @@ const ENGLISH = {
   '全部清除': 'Clear All',
   '複製': 'Copy',
   '已複製': 'Copied',
-  'AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, your dictionary and your system prompt to: ',
+  'AI 模式會把你說的文字、選取或剛輸入的文字、參考的歷史對話、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, the earlier captions it refers to, your dictionary and your system prompt to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
   '。供應商在「LLM」分頁更改。錄音不會傳送。': '. Change the provider under LLM. Audio is never sent.',
 

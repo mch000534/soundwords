@@ -259,7 +259,7 @@ function showSharing() {
     $('sharing-note'),
     local
       ? '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。'
-      : `${t('翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
+      : `${t('翻譯時，每句字幕的文字、參考的歷史對話、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
   );
   setText(
     $('llm-note'),
@@ -269,7 +269,7 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、參考的歷史對話、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
@@ -546,6 +546,11 @@ function showSensitivity() {
   setText($('sensitivity-value'), sensitivity ? `${sensitivity > 0 ? '+' : '−'}${Math.abs(sensitivity)}` : '標準');
 }
 
+function showHistory() {
+  const { history } = settings;
+  setText($('history-value'), history ? `${history}${t(' 句')}` : '不參考');
+}
+
 /** Keeps the level meter up to date while it is showing. */
 async function showLevel() {
   if (!document.hidden && $('level').offsetParent) {
@@ -578,6 +583,8 @@ function showAll() {
   showDictation();
   showGlossary();
   $('prompt').value = settings.prompt;
+  $('history').value = settings.history;
+  showHistory();
   showScenes();
   showRecording();
   showStyle();
@@ -802,6 +809,11 @@ $('scene-restore').addEventListener('click', () => {
   changeScenes([...list, ...missing.map(({ id, name, prompt }) => ({ id, name: t(name), prompt: t(prompt) }))], settings.scene);
 });
 
+$('history').addEventListener('input', (event) => {
+  settings.history = Number(event.target.value);
+  showHistory();
+  save();
+});
 $('prompt').addEventListener('input', (event) => {
   settings.prompt = event.target.value;
   save();

@@ -17,9 +17,6 @@ use crate::session::{self, Config, EngineKind};
 use crate::settings::{Display, Settings};
 use crate::{dictation, model};
 
-/// Earlier captions sent along with each translation.
-const HISTORY: usize = 3;
-
 #[derive(Clone, Serialize)]
 struct Caption<'a> {
     id: u64,
@@ -78,6 +75,8 @@ pub fn start(app: &AppHandle) {
         }
         *session = Some(stop.clone());
     }
+    // The last conversation may have been about something else.
+    state.history.clear();
     *state.record.lock().unwrap() = config.record;
     *state.relay.lock().unwrap() = config.relay.clone();
     app::listening_changed(app);
@@ -212,7 +211,7 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
     let state = app.state::<State>();
     // Fast speech and a slow model must not pile up requests, each of which costs money.
     let _turn = state.translating.acquire().await;
-    let history: Vec<Exchange> = state.history.lock().unwrap().iter().cloned().collect();
+    let history = state.history.before(id, state.settings().history);
     let result = state
         .llm
         .translate(&endpoint, &guide, &history, &source, |text| {
@@ -236,14 +235,11 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
                     finished: true,
                 },
             );
-            let mut history = state.history.lock().unwrap();
-            history.push_back(Exchange {
+            let exchange = Exchange {
                 source,
                 translation,
-            });
-            if history.len() > HISTORY {
-                history.pop_front();
-            }
+            };
+            state.history.add(id, exchange);
         }
         Err(error) => {
             let _ = app.emit(

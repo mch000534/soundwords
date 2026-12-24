@@ -128,6 +128,8 @@ async fn openai_format_streams_text_split_inside_a_character() {
             .collect::<Vec<_>>(),
         ["system", "user", "assistant", "user"]
     );
+    let system = messages[0]["content"].as_str().unwrap();
+    assert!(system.contains("together as one conversation"));
     assert!(messages[0]["content"].as_str().unwrap().contains("書面語"));
     assert_eq!(messages[3]["content"], "我哋聽日去");
 }

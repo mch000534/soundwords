@@ -50,6 +50,7 @@ fn main() {
             "swift/MediaFile.swift",
             "swift/FileSpeech.swift",
             "swift/Quit.swift",
+            "swift/Activate.swift",
             "swift/LoginItem.swift",
         ])
         .status()
@@ -67,6 +68,7 @@ fn main() {
     println!("cargo:rerun-if-changed=swift/MediaFile.swift");
     println!("cargo:rerun-if-changed=swift/FileSpeech.swift");
     println!("cargo:rerun-if-changed=swift/Quit.swift");
+    println!("cargo:rerun-if-changed=swift/Activate.swift");
     println!("cargo:rerun-if-changed=swift/LoginItem.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");

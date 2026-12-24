@@ -9,6 +9,10 @@ use crate::recorder::RecordOptions;
 use crate::settings::Display;
 use crate::{captions, dictation, overlay, quit};
 
+unsafe extern "C" {
+    fn come_forward();
+}
+
 struct Tray {
     icon: TrayIcon,
     listen: MenuItem<Wry>,
@@ -111,7 +115,10 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
         }
         "unlock" => overlay::set_unlocked(app, !state.unlocked())?,
         "reset" => overlay::reset_position(app)?,
-        "settings" => app::open_settings(app)?,
+        "settings" => {
+            app::open_settings(app)?;
+            unsafe { come_forward() }
+        }
         "quit" => quit::quit(app),
         _ => {}
     }

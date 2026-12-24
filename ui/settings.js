@@ -10,6 +10,7 @@ const SELF_HOSTED = {
 const ENGINE_NOTES = {
   apple: '逐字即時顯示，不用下載，聲音不會離開這部 Mac。',
   qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。',
+  mlx: '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。',
 };
 const UNITS = {
   size: (v) => `${v} px`,
@@ -95,7 +96,21 @@ function showStyle() {
 
 async function showEngine() {
   setText($('engine-note'), ENGINE_NOTES[settings.engine]);
-  $('qwen-download').hidden = settings.engine !== 'qwen' || (await invoke('qwen_installed'));
+  const custom = settings.engine === 'mlx';
+  $('mlx-settings').hidden = !custom;
+  $('mlx-model').value = settings.mlx_model;
+  setText($('engine-error'), '');
+  if (!installing) setText($('model-install'), custom ? '下載模型' : '下載模型（約 880 MB）');
+  try {
+    const installed = await invoke('model_installed');
+    $('model-download').hidden = installed && !installing;
+    $('mlx-remove-row').hidden = !custom || !installed || installing;
+  } catch (error) {
+    // The link is not a model.
+    $('model-download').hidden = !installing;
+    $('mlx-remove-row').hidden = true;
+    setText($('engine-error'), error);
+  }
 }
 
 function showTarget() {
@@ -350,11 +365,12 @@ $('listen').addEventListener('click', async () => {
 });
 
 for (const group of document.querySelectorAll('.segments')) {
-  group.addEventListener('change', (event) => {
+  group.addEventListener('change', async (event) => {
     settings[group.dataset.setting] = event.target.value;
     if (group.dataset.setting === 'language') showLanguage();
+    // The app has to know the engine before it can tell whether its model is there.
+    await saveNow();
     showAll();
-    save();
   });
 }
 
@@ -405,6 +421,20 @@ $('open-recordings').addEventListener('click', async () => {
 $('microphone').addEventListener('change', (event) => {
   settings.microphone = event.target.value || null;
   save();
+});
+
+$('mlx-model').addEventListener('change', async (event) => {
+  settings.mlx_model = event.target.value.trim();
+  await saveNow();
+  showEngine();
+});
+$('mlx-remove').addEventListener('click', async () => {
+  try {
+    await invoke('remove_model');
+    showEngine();
+  } catch (error) {
+    setText($('engine-error'), error);
+  }
 });
 
 $('target').addEventListener('change', (event) => {
@@ -514,33 +544,36 @@ for (const input of document.querySelectorAll('[data-style]')) {
 $('reset').addEventListener('click', () => invoke('reset_position'));
 $('move').addEventListener('click', () => invoke('set_unlocked', { on: !unlocked }));
 
-$('qwen-install').addEventListener('click', async () => {
+$('model-install').addEventListener('click', async () => {
   if (installing) {
     invoke('cancel_install');
     return;
   }
+  await saveNow();
   installing = true;
-  setText($('qwen-install'), '暫停下載');
+  $('mlx-model').disabled = true;
+  setText($('model-install'), '暫停下載');
   try {
-    await invoke('install_qwen');
+    await invoke('install_model');
     showHint('Qwen3-ASR 已經可以使用。');
   } catch (error) {
     showHint(error, true);
   }
   installing = false;
-  setText($('qwen-install'), '繼續下載');
-  $('qwen-install').disabled = false;
+  $('mlx-model').disabled = false;
+  $('model-install').disabled = false;
+  $('model-progress').value = 0;
   showEngine();
 });
 
 listen('model-progress', ({ payload }) => {
   if (payload.phase === 'downloading') {
-    $('qwen-progress').value = payload.received / payload.total;
+    $('model-progress').value = payload.received / payload.total;
     return;
   }
-  $('qwen-progress').removeAttribute('value');
-  $('qwen-install').disabled = true;
-  setText($('qwen-install'), payload.phase === 'verifying' ? '檢查檔案…' : '解壓中…');
+  $('model-progress').removeAttribute('value');
+  $('model-install').disabled = true;
+  setText($('model-install'), payload.phase === 'verifying' ? '檢查檔案…' : '解壓中…');
 });
 listen('listening', ({ payload }) => {
   listening = payload;

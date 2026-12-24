@@ -36,13 +36,17 @@ struct Translation<'a> {
 pub fn start(app: &AppHandle) {
     let state = app.state::<State>();
     let settings = state.settings();
-    if settings.engine == EngineKind::Qwen && !model::qwen_installed(&state.data) {
+    let model = match model::folder(&settings, &state.data) {
+        Ok(folder) => folder,
+        Err(error) => return app::notify_error(app, &error),
+    };
+    if !model::installed(settings.engine, &model) {
         app::notify(
             app,
             Notice::Error,
             t(
-                "請先在設定下載 Qwen3-ASR 模型",
-                "Download the Qwen3-ASR model in Settings first",
+                "請先在設定下載語音模型",
+                "Download the speech model in Settings first",
             ),
         );
         return;
@@ -61,7 +65,7 @@ pub fn start(app: &AppHandle) {
     };
     *state.record.lock().unwrap() = record;
     app::listening_changed(app);
-    if settings.engine == EngineKind::Qwen {
+    if settings.engine != EngineKind::Apple {
         app::notify(
             app,
             Notice::Busy,
@@ -72,7 +76,7 @@ pub fn start(app: &AppHandle) {
     let config = session::Config {
         engine: settings.engine,
         microphone: settings.microphone,
-        qwen_model: model::qwen_dir(&state.data),
+        model,
         voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
         record,
         recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),

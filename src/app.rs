@@ -15,6 +15,7 @@ use tokio::sync::Semaphore;
 use crate::language::t;
 use crate::llm::{Client, Exchange, Provider};
 use crate::recorder::RecordOptions;
+use crate::session::EngineKind;
 use crate::settings::{self, Settings};
 use crate::{captions, commands, language, model, overlay, shortcuts, tray};
 
@@ -163,7 +164,9 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     if before.guide() != after.guide() {
         state.history.lock().unwrap().clear();
     }
-    if state.listening() && (before.engine != after.engine || before.microphone != after.microphone)
+    let model_changed = after.engine == EngineKind::Mlx && before.mlx_model != after.mlx_model;
+    if state.listening()
+        && (before.engine != after.engine || before.microphone != after.microphone || model_changed)
     {
         captions::stop(app);
         captions::start(app);
@@ -216,8 +219,9 @@ pub fn run() {
             commands::save_key,
             commands::list_models,
             commands::try_translation,
-            commands::qwen_installed,
-            commands::install_qwen,
+            commands::model_installed,
+            commands::install_model,
+            commands::remove_model,
             commands::cancel_install,
             commands::set_unlocked,
             commands::pause_shortcuts,

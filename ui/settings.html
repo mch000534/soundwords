@@ -64,12 +64,25 @@
           <div class="segments" data-setting="engine" role="radiogroup" aria-label="語音辨識">
             <label><input type="radio" name="engine" value="apple" />Apple 內置</label>
             <label><input type="radio" name="engine" value="qwen" />Qwen3-ASR</label>
+            <label><input type="radio" name="engine" value="mlx" />自選模型</label>
           </div>
         </div>
         <p class="note" id="engine-note"></p>
-        <div class="row" id="qwen-download" hidden>
-          <progress id="qwen-progress" value="0" max="1"></progress>
-          <button id="qwen-install">下載模型（約 880 MB）</button>
+        <div id="mlx-settings" hidden>
+          <label class="row">
+            <span>模型連結</span>
+            <input id="mlx-model" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit" />
+          </label>
+          <p class="note">貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。</p>
+          <div class="row" id="mlx-remove-row" hidden>
+            <span>模型已下載</span>
+            <button id="mlx-remove">刪除模型</button>
+          </div>
+        </div>
+        <p class="note error" id="engine-error" role="status"></p>
+        <div class="row" id="model-download" hidden>
+          <progress id="model-progress" value="0" max="1" aria-label="下載進度"></progress>
+          <button id="model-install">下載模型</button>
         </div>
       </section>
 

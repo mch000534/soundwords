@@ -11,8 +11,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::{self, State};
 use crate::audio::{self, Microphone};
 use crate::fonts::{self, Font};
+use crate::huggingface::{self, Repo};
 use crate::language::t;
 use crate::llm::Provider;
+use crate::session::EngineKind;
 use crate::settings::Settings;
 use crate::{captions, model, overlay, recorder, shortcuts, tray};
 
@@ -121,34 +123,68 @@ pub async fn try_translation(app: AppHandle) -> Reply<Trial> {
 }
 
 #[tauri::command]
-pub fn qwen_installed(app: AppHandle) -> bool {
-    model::qwen_installed(&app.state::<State>().data)
+pub fn model_installed(app: AppHandle) -> Reply<bool> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let folder = model::folder(&settings, &state.data).map_err(explain)?;
+    Ok(model::installed(settings.engine, &folder))
 }
 
 #[tauri::command]
-pub async fn install_qwen(app: AppHandle) -> Reply<()> {
+pub async fn install_model(app: AppHandle) -> Reply<()> {
     let state = app.state::<State>();
+    let settings = state.settings();
     let cancel = Arc::new(AtomicBool::new(false));
-    if state
-        .download
-        .lock()
-        .unwrap()
-        .replace(cancel.clone())
-        .is_some()
     {
-        return Err(t("已經在下載", "Already downloading").into());
+        let mut download = state.download.lock().unwrap();
+        if download.is_some() {
+            return Err(t("已經在下載", "Already downloading").into());
+        }
+        *download = Some(cancel.clone());
     }
-    let result = model::install(
-        &model::QWEN,
-        &model::qwen_dir(&state.data),
-        &cancel,
-        |progress| {
-            let _ = app.emit("model-progress", progress);
+    let progress = |progress| {
+        let _ = app.emit("model-progress", progress);
+    };
+    let result = match settings.engine {
+        EngineKind::Mlx => match Repo::parse(&settings.mlx_model) {
+            Ok(repo) => {
+                huggingface::install(
+                    huggingface::SITE,
+                    &huggingface::METAL,
+                    &repo,
+                    &state.data,
+                    &cancel,
+                    progress,
+                )
+                .await
+            }
+            Err(error) => Err(error),
         },
-    )
-    .await;
+        _ => {
+            model::install(
+                &model::QWEN,
+                &model::qwen_dir(&state.data),
+                &cancel,
+                progress,
+            )
+            .await
+        }
+    };
     *state.download.lock().unwrap() = None;
     result.map_err(explain)
+}
+
+/// Deletes the model the user picked on Hugging Face, as each takes gigabytes.
+#[tauri::command]
+pub fn remove_model(app: AppHandle) -> Reply<()> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    if state.listening() && settings.engine == EngineKind::Mlx {
+        return Err(t("請先停止收音", "Stop listening first").into());
+    }
+    Repo::parse(&settings.mlx_model)
+        .and_then(|repo| huggingface::remove(&repo, &state.data))
+        .map_err(explain)
 }
 
 #[tauri::command]

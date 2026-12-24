@@ -17,11 +17,27 @@ impl HongKong {
 /// Simplified 系 stands for 係 ("is"), 系 ("system") and 繫 ("tie"). Dictionaries built for
 /// written Chinese never pick 係, but in spoken Cantonese it is nearly always the one meant.
 fn restore_copula(text: &str) -> String {
-    const BEFORE: [&str; 16] = [
+    // The Traditional forms are for models that already write them.
+    const BEFORE: [&str; 25] = [
         "关", "联", "维", "体", "派", "语", "谱", "院", "科", "学", "星", "色", "母", "父", "银河",
-        "太阳",
+        "太阳", "關", "聯", "維", "體", "語", "譜", "學", "銀河", "太陽",
     ];
-    const AFTER: [&str; 8] = ["统", "列", "数", "别", "主任", "鞋带", "安全带", "好安全带"];
+    const AFTER: [&str; 14] = [
+        "统",
+        "列",
+        "数",
+        "别",
+        "主任",
+        "鞋带",
+        "安全带",
+        "好安全带",
+        "統",
+        "數",
+        "別",
+        "鞋帶",
+        "安全帶",
+        "好安全帶",
+    ];
     let mut result = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = rest.find('系') {
@@ -62,6 +78,7 @@ mod tests {
             ),
         ] {
             assert_eq!(hk.convert(simplified), expected);
+            assert_eq!(hk.convert(expected), expected);
         }
     }
 }

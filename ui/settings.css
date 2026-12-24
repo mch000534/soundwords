@@ -95,6 +95,7 @@ section {
 
 .row:not(:first-child),
 .note,
+#mlx-settings,
 #translation-settings {
   border-top: 1px solid var(--line);
 }

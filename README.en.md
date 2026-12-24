@@ -6,7 +6,7 @@
 
 ## Features
 
-- **On-device speech recognition**: choose Apple's built-in recognition or Qwen3-ASR. Audio never leaves your Mac.
+- **On-device speech recognition**: choose Apple's built-in recognition, Qwen3-ASR, or any Qwen3-ASR model you link to on Hugging Face. Audio never leaves your Mac.
 - **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
@@ -21,6 +21,7 @@
 - macOS 26 or later
 - A microphone
 - For Qwen3-ASR: a download of about 880 MB, plus space to unpack it
+- For a custom model: Apple silicon; the default model needs about 2.7 GB of disk space and 3.5 GB of memory
 
 **To build**
 
@@ -42,7 +43,7 @@ The interface starts in Traditional Chinese. To change it, choose **English** at
 open dist/即時字幕.app
 ```
 
-`build.sh` compiles a release build, assembles `dist/即時字幕.app` and signs it. The first build needs a network connection to download dependencies.
+`build.sh` compiles a release build, assembles `dist/即時字幕.app` and signs it. The first build needs a network connection to download dependencies, and a few minutes to compile MLX.
 
 The app is signed with the hardened runtime, which keeps other programs from loading code into it. Its microphone entitlement is in `entitlements.plist`.
 
@@ -80,8 +81,19 @@ The app's name and the macOS permission prompts stay in Chinese.
 |--------|-------|
 | Apple built-in (default) | Shows words as you speak; no model to download in the app |
 | Qwen3-ASR 0.6B | Runs on the CPU, so captions lag by a second or two and use more power; download the model in the settings first |
+| Custom model | Runs on the GPU and updates captions as you speak; the default is a 1.7B model tuned for Hong Kong Cantonese mixed with English |
 
 If the download is interrupted, press the button again to resume. The file's SHA-256 is checked before it is installed.
+
+### Using another speech model
+
+1. Under **Speech recognition**, choose **Custom model**.
+2. In **Model link**, paste the link to a model page on Hugging Face, such as `https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit`. Leave it empty for the default, [Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit](https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit).
+3. Press **Download model**. The first time, this also downloads about 80 MB for MLX itself.
+
+Only public Qwen3-ASR models work, in MLX or the original safetensors format, not GGUF, ONNX or other models such as Whisper. The app checks this before it downloads the weights. Larger models are more accurate but need more memory.
+
+Each model is kept separately. To free the space of one you no longer use, enter its link again and press **Delete Model**.
 
 ### Setting up translation
 
@@ -107,10 +119,11 @@ Until this is set up, the app only shows the original.
 |------|----------|
 | Settings | `~/Library/Application Support/local.st.captions/settings.json` |
 | Qwen3-ASR model | `qwen3-asr/` in the same folder |
+| Custom models | `mlx/` in the same folder |
 | Recordings and transcripts | `recordings/` in the same folder by default; can be changed in the settings |
 | API keys | macOS Keychain, under the service name `local.st.captions` |
 
-- Speech is recognized on your Mac. Recordings are never uploaded.
+- Speech is recognized on your Mac. Recordings are never uploaded. The app only contacts GitHub, Hugging Face or PyPI to download models.
 - Recordings, transcripts and settings can only be read by your macOS account (file mode `0600`). Some external disks do not support permissions.
 - While a session is being saved, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
@@ -144,6 +157,8 @@ Microphone → 16 kHz mono → Silero finds pauses → Speech engine → Caption
 | `src/session.rs`, `captions.rs` | Listening sessions; passes recognized text to the captions and translation |
 | `src/audio.rs`, `splitter.rs` | Microphone input, splitting speech into captions |
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
+| `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
+| `src/huggingface.rs` | Downloads, checks and installs a linked model |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
 | `src/shortcuts.rs` | Global keyboard shortcuts |
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
@@ -206,4 +221,4 @@ Captions and translations are generated automatically and can be wrong. Do not r
 
 This project is under the [MIT License](LICENSE).
 
-The bundled Silero voice detection model (`assets/silero_vad.onnx`) is also under the MIT License. Dependencies and the separately downloaded Qwen3-ASR model are under their own licenses.
+The bundled Silero voice detection model (`assets/silero_vad.onnx`) is also under the MIT License. Dependencies, MLX (MIT) and the separately downloaded models are under their own licenses.

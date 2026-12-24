@@ -9,7 +9,10 @@ use reqwest::{StatusCode, header::RANGE};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::huggingface::{self, Repo};
 use crate::language::t;
+use crate::session::EngineKind;
+use crate::settings::Settings;
 
 /// Silero voice activity detector (MIT licence), small enough to ship inside the app.
 const VOICE_DETECTOR: &[u8] = include_bytes!("../assets/silero_vad.onnx");
@@ -50,9 +53,21 @@ pub fn qwen_dir(data: &Path) -> PathBuf {
     data.join("qwen3-asr")
 }
 
-/// The folder only appears once a verified download has been fully extracted.
-pub fn qwen_installed(data: &Path) -> bool {
-    qwen_dir(data).is_dir()
+/// Where the model of the chosen engine is, or would be.
+pub fn folder(settings: &Settings, data: &Path) -> Result<PathBuf> {
+    match settings.engine {
+        EngineKind::Mlx => Ok(Repo::parse(&settings.mlx_model)?.folder(data)),
+        _ => Ok(qwen_dir(data)),
+    }
+}
+
+/// Model folders only appear once a verified download is complete.
+pub fn installed(engine: EngineKind, folder: &Path) -> bool {
+    match engine {
+        EngineKind::Apple => true,
+        EngineKind::Qwen => folder.is_dir(),
+        EngineKind::Mlx => huggingface::installed(folder),
+    }
 }
 
 /// Downloads and unpacks the archive to `target`, continuing an interrupted download.
@@ -63,7 +78,11 @@ pub async fn install(
     mut progress: impl FnMut(Progress),
 ) -> Result<()> {
     let download = target.with_extension("download");
-    fetch(archive, &download, cancel, &mut progress).await?;
+    let total = archive.size;
+    fetch(archive, &download, cancel, &mut |received| {
+        progress(Progress::Downloading { received, total })
+    })
+    .await?;
 
     progress(Progress::Verifying);
     if sha256(&download)? != archive.sha256 {
@@ -76,18 +95,29 @@ pub async fn install(
 
     progress(Progress::Extracting);
     let unpacked = target.with_extension("unpacked");
-    if unpacked.exists() {
-        fs::remove_dir_all(&unpacked)?;
+    unpack(
+        &download,
+        &unpacked,
+        &["--strip-components", "1", "--exclude", "*/test_wavs"],
+    )
+    .await?;
+    fs::rename(&unpacked, target)?;
+    fs::remove_file(&download)?;
+    Ok(())
+}
+
+/// Unpacks an archive into a new folder; `options` go to `tar`.
+pub(crate) async fn unpack(archive: &Path, folder: &Path, options: &[&str]) -> Result<()> {
+    if folder.exists() {
+        fs::remove_dir_all(folder)?;
     }
-    fs::create_dir_all(&unpacked)?;
+    fs::create_dir_all(folder)?;
     let tar = tokio::process::Command::new("/usr/bin/tar")
-        .args([
-            "-xjf".as_ref(),
-            download.as_os_str(),
-            "-C".as_ref(),
-            unpacked.as_os_str(),
-        ])
-        .args(["--strip-components", "1", "--exclude", "*/test_wavs"])
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(folder)
+        .args(options)
         .output()
         .await?;
     ensure!(
@@ -96,16 +126,15 @@ pub async fn install(
         t("無法解壓模型：", "Could not unpack the model: "),
         String::from_utf8_lossy(&tar.stderr).trim()
     );
-    fs::rename(&unpacked, target)?;
-    fs::remove_file(&download)?;
     Ok(())
 }
 
-async fn fetch(
+/// Downloads a file, continuing where an earlier attempt stopped.
+pub(crate) async fn fetch(
     archive: &Archive<'_>,
     path: &Path,
     cancel: &AtomicBool,
-    progress: &mut impl FnMut(Progress),
+    progress: &mut impl FnMut(u64),
 ) -> Result<()> {
     let total = archive.size;
     let mut received = fs::metadata(path).map_or(0, |file| file.len());
@@ -157,13 +186,13 @@ async fn fetch(
         received += chunk.len() as u64;
         if received - reported > total / 500 || received == total {
             reported = received;
-            progress(Progress::Downloading { received, total });
+            progress(received);
         }
     }
     Ok(())
 }
 
-fn sha256(path: &Path) -> Result<String> {
+pub(crate) fn sha256(path: &Path) -> Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0; 1 << 20];

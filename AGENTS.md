@@ -1,6 +1,6 @@
 # AGENTS.md
 
-即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with a small Swift bridge to Apple's Speech framework and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
+即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with a small Swift bridge to Apple's Speech framework, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
 
 ## Commands
 
@@ -33,7 +33,15 @@ For Qwen, replace `apple` in the examples with the path to the model folder.
 Both engines use `Splitter` (Silero voice detection) to decide where a caption ends, but in different ways:
 
 - **Apple** (`apple.rs`, `swift/AppleSpeech.swift`) streams partial results. To end a caption it asks the recognizer to finalize and feeds it silence, holding back new audio until the answer arrives, because the recognizer drops a word it is halfway through. Swift calls back through a C function pointer; the `closed` event must be the last one, as Rust frees the callback context on it.
-- **Qwen** (`qwen.rs`) is an offline model on the CPU. It decodes a caption at its boundary and only previews during short silences; decoding more often makes it fall behind the microphone. `hongkong.rs` converts its output to Hong Kong Traditional characters.
+- **Qwen** (`qwen.rs`) is an offline model that decodes a whole caption at a time, in one of two ways. `EngineKind::Qwen` runs sherpa-onnx on the CPU and only previews during short silences; decoding more often makes it fall behind the microphone. `EngineKind::Mlx` runs any Qwen3-ASR model the user links to on the GPU, fast enough to preview while someone speaks. `hongkong.rs` converts its output to Hong Kong Traditional characters.
+
+### Custom models (MLX)
+
+`swift/mlx` is a Swift package that implements Qwen3-ASR on `mlx-swift`; `build.rs` builds it into `target/mlx` and `src/mlx.rs` calls it. The model's size and quantization come from its `config.json`.
+
+- `build.rs` uses SwiftPM's `native` build system, because the default one compiles MLX's Metal code, which needs a toolchain that is not part of Xcode.
+- `src/huggingface.rs` therefore downloads the compiled Metal code (225 MB unpacked) with the first model. It must be the MLX version inside the pinned `mlx-swift` (`Source/Cmlx/mlx/mlx/version.h`), so when changing that version, update `METAL` and `METAL_FILE` as well.
+- Load and use a model on the same thread.
 
 ### Translation
 

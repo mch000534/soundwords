@@ -19,12 +19,15 @@ pub enum EngineKind {
     #[default]
     Apple,
     Qwen,
+    /// A Qwen3-ASR model of the user's choice, on the GPU.
+    Mlx,
 }
 
 pub struct Config {
     pub engine: EngineKind,
     pub microphone: Option<String>,
-    pub qwen_model: PathBuf,
+    /// Folder of the Qwen model; unused by Apple's engine.
+    pub model: PathBuf,
     pub voice_model: PathBuf,
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
@@ -42,7 +45,7 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
     let splitter = Splitter::new(&config.voice_model)?;
     let mut engine: Box<dyn Engine> = match config.engine {
         EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
-        EngineKind::Qwen => Box::new(Qwen::load(&config.qwen_model, splitter)?),
+        EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
     };
     let mut capture = Capture::open(config.microphone.as_deref())?;
     let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;

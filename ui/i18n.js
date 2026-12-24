@@ -34,9 +34,18 @@ const ENGLISH = {
     'Shows words as you speak, with nothing to download. Audio never leaves this Mac.',
   '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。':
     'Open-source model. Audio never leaves this Mac. Runs on the CPU, so captions lag by a second or two and use more power.',
+  '自選模型': 'Custom model',
+  '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。':
+    'Uses a Qwen3-ASR model of your choice. Audio never leaves this Mac. Runs on the GPU and updates captions as you speak; the default model needs about 3.5 GB of memory.',
+  '模型連結': 'Model link',
+  '貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。':
+    'Paste the link to a model page on Hugging Face, or leave empty for the default Hong Kong Cantonese model (about 2.5 GB). Only Qwen3-ASR models in MLX or the original safetensors format work. The first download adds about 80 MB for MLX itself.',
+  '模型已下載': 'Model downloaded',
+  '刪除模型': 'Delete Model',
+  '下載進度': 'Download progress',
+  '下載模型': 'Download model',
   '下載模型（約 880 MB）': 'Download model (about 880 MB)',
   '暫停下載': 'Pause download',
-  '繼續下載': 'Resume download',
   '檢查檔案…': 'Verifying…',
   '解壓中…': 'Unpacking…',
   'Qwen3-ASR 已經可以使用。': 'Qwen3-ASR is ready to use.',

@@ -6,7 +6,7 @@
 
 ## 功能
 
-- **本機語音辨識**：可選 Apple 內建辨識或 Qwen3-ASR，聲音不會離開這部 Mac。
+- **本機語音辨識**：可選 Apple 內建辨識、Qwen3-ASR，或貼上 Hugging Face 連結使用自選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。
 - **即時翻譯（可選）**：用你自己的 LLM 帳戶或自架伺服器，譯成書面語、普通話、英文、日文、韓文或自行輸入的語言。
 - **翻譯詞典（可選）**：指定人名、地名和術語的譯法，令譯文前後一致。
 - **浮動字幕**：可只顯示原文、只顯示譯文或兩者；原文和譯文的字型、大小、顏色、描邊可分別調整。
@@ -21,6 +21,7 @@
 - macOS 26 或以上
 - 麥克風
 - 使用 Qwen3-ASR 時：約 880 MB 的下載量，另需解壓空間
+- 使用自選模型時：Apple silicon；預設模型約需 2.7 GB 磁碟空間和 3.5 GB 記憶體
 
 **編譯**
 
@@ -40,7 +41,7 @@
 open dist/即時字幕.app
 ```
 
-`build.sh` 會編譯 release 版、組成 `dist/即時字幕.app` 並簽署。首次編譯需要網絡來下載相依套件。
+`build.sh` 會編譯 release 版、組成 `dist/即時字幕.app` 並簽署。首次編譯需要網絡來下載相依套件，並要幾分鐘編譯 MLX。
 
 簽署時會開啟 Hardened Runtime，防止其他程式把程式碼載入 App；咪高峰權限寫在 `entitlements.plist`。
 
@@ -78,8 +79,19 @@ App 名稱和 macOS 的權限提示不會隨這個設定改變。
 |------|------|
 | Apple 內置（預設） | 逐字即時顯示，不用另外在 App 下載模型 |
 | Qwen3-ASR 0.6B | 用處理器運算，字幕會遲一兩秒，也較耗電；要先在設定下載模型 |
+| 自選模型 | 用圖像處理器運算，說話時字幕會不斷更新；預設是針對香港廣東話和中英夾雜微調的 1.7B 模型 |
 
 下載中斷後再按一次，會由中斷處繼續；安裝前會核對 SHA-256。
+
+### 更換語音模型
+
+1. 在「語音辨識」選「自選模型」。
+2. 在「模型連結」貼上 Hugging Face 模型頁的連結，例如 `https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit`。留空就用預設的 [Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit](https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit)。
+3. 按「下載模型」。首次使用會另外下載約 80 MB 的 MLX 元件。
+
+只支援公開的 Qwen3-ASR 模型，格式要是 MLX 或原版 safetensors，不支援 GGUF、ONNX 或 Whisper 等其他模型；App 會在下載權重前先檢查。模型愈大愈準，但需要更多記憶體。
+
+每個模型會分開保存。不再使用的，可選回該模型再按「刪除模型」，釋放磁碟空間。
 
 ### 設定翻譯
 
@@ -105,10 +117,11 @@ App 名稱和 macOS 的權限提示不會隨這個設定改變。
 |------|------|
 | 設定 | `~/Library/Application Support/local.st.captions/settings.json` |
 | Qwen3-ASR 模型 | 同一資料夾的 `qwen3-asr/` |
+| 自選模型 | 同一資料夾的 `mlx/` |
 | 錄音和文字檔 | 預設為同一資料夾的 `recordings/`，可在設定更改 |
 | API key | macOS 鑰匙圈，服務名稱 `local.st.captions` |
 
-- 語音辨識在本機進行，錄音不會上傳。
+- 語音辨識在本機進行，錄音不會上傳。只有下載模型時才會連接 GitHub、Hugging Face 或 PyPI。
 - 錄音、TXT 和設定檔只有你的 macOS 帳戶可以讀取（檔案權限 `0600`）；部分外置磁碟不支援權限。
 - 保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。記錄其他人說話前，請先取得對方同意。
 - App 不會跟隨 LLM 伺服器的重新導向，以免把 API key 和字幕送到其他地址。
@@ -142,6 +155,8 @@ cargo test
 | `src/session.rs`、`captions.rs` | 收音流程；把辨識結果送往字幕和翻譯 |
 | `src/audio.rs`、`splitter.rs` | 麥克風輸入、斷句 |
 | `src/engine.rs`、`apple.rs`、`qwen.rs` | 引擎介面和兩個實作 |
+| `src/mlx.rs`、`swift/mlx/` | 用 Apple 的 MLX 在圖像處理器執行 Qwen3-ASR |
+| `src/huggingface.rs` | 由連結下載、檢查和安裝自選模型 |
 | `src/hongkong.rs` | 把 Qwen 的輸出轉成香港繁體，並還原「係」 |
 | `src/shortcuts.rs` | 全域快捷鍵 |
 | `src/language.rs`、`ui/i18n.js` | 介面語言和英文對照 |
@@ -204,4 +219,4 @@ cargo run --release --example score -- apple 測試資料夾
 
 本專案採用 [MIT 授權](LICENSE)。
 
-內附的 Silero 語音偵測模型（`assets/silero_vad.onnx`）同樣採用 MIT 授權。相依套件和另外下載的 Qwen3-ASR 模型，各自依照其原有授權。
+內附的 Silero 語音偵測模型（`assets/silero_vad.onnx`）同樣採用 MIT 授權。相依套件、MLX（MIT）和另外下載的模型，各自依照其原有授權。

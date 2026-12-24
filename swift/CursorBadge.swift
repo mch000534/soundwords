@@ -15,6 +15,7 @@ private final class CursorBadge {
     /// Between the icon and the edge.
     private static let margin = 5.0
     private static let widest = 440.0
+    private static let dark = NSColor(srgbRed: 0.08, green: 0.086, blue: 0.11, alpha: 0.94)
 
     private let icon = NSImageView()
     private let face = NSView()
@@ -29,8 +30,6 @@ private final class CursorBadge {
 
     private init() {
         let frame = NSRect(x: 0, y: 0, width: Self.size, height: Self.size)
-        // Voice input is on in someone else's app, whose appearance need not match.
-        let dark = NSColor(srgbRed: 0.08, green: 0.086, blue: 0.11, alpha: 0.94)
         panel = NSPanel(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -54,7 +53,6 @@ private final class CursorBadge {
         status.lineBreakMode = .byTruncatingTail
         for label in [status, speech] { label.usesSingleLineMode = true }
         pill.wantsLayer = true
-        pill.layer?.backgroundColor = dark.cgColor
         pill.layer?.cornerRadius = Self.size / 2 + Self.margin
         for view in [face, status, speech] { pill.addSubview(view) }
         panel.contentView = pill
@@ -99,6 +97,7 @@ private final class CursorBadge {
                 attributes: [
                     .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.white.withAlphaComponent(0.65),
                 ]))
+        pill.layer?.backgroundColor = title.isEmpty ? .clear : Self.dark.cgColor
         guard line != status.attributedStringValue || text != speech.stringValue else { return }
         status.attributedStringValue = line
         speech.stringValue = text
@@ -119,7 +118,7 @@ private final class CursorBadge {
         // Grows downwards, away from the line being typed.
         let top = panel.frame.maxY
         panel.setFrame(
-            NSRect(x: panel.frame.minX, y: top - height, width: left + width + 10, height: height), display: true)
+            NSRect(x: panel.frame.minX, y: top - height, width: title.isEmpty ? size + margin * 2 : left + width + 10, height: height), display: true)
         panel.invalidateShadow()
     }
 

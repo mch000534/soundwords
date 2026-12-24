@@ -130,7 +130,7 @@ pub enum Badge {
     Thinking,
 }
 
-/// Shows the icon followed by the status, and `text` below that.
+/// Shows the icon followed by the status, and `text` below that. Without a title, shows just the icon.
 pub fn show_badge(badge: Badge, title: &str, hint: &str, text: &str) {
     let [title, hint, text] = [title, hint, text].map(c_string);
     unsafe { cursor_badge_show(badge as i32, title.as_ptr(), hint.as_ptr(), text.as_ptr()) }

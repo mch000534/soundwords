@@ -56,6 +56,8 @@ pub struct Options {
     pub enabled: bool,
     /// Whether to use `Mode::Ai`, once an LLM is set up.
     pub ai: bool,
+    /// Whether the icon at the cursor is followed by the status and what is heard.
+    pub show_status: bool,
     pub keep_recent: bool,
 }
 
@@ -64,6 +66,7 @@ impl Default for Options {
         Self {
             enabled: false,
             ai: true,
+            show_status: true,
             keep_recent: true,
         }
     }
@@ -83,6 +86,7 @@ struct Active {
     stop: Arc<AtomicBool>,
     /// Goes on for as long as the user holds down the Control key.
     held: bool,
+    show_status: bool,
     /// When something was last heard.
     heard: Instant,
     /// The LLM is at work.
@@ -205,7 +209,11 @@ fn show(active: &Active) {
     } else {
         Badge::Listening
     };
-    typing::show_badge(badge, title, hint, &active.text());
+    if active.show_status {
+        typing::show_badge(badge, title, hint, &active.text());
+    } else {
+        typing::show_badge(badge, "", "", "");
+    }
 }
 
 pub fn clear_recent(app: &AppHandle) {
@@ -290,6 +298,7 @@ fn drop_active(app: &AppHandle) -> bool {
 fn start(app: &AppHandle, held: bool) -> Result<()> {
     let state = app.state::<State>();
     let settings = state.settings();
+    let show_status = settings.dictation.show_status;
     ensure!(
         settings.dictation.enabled,
         t(
@@ -318,6 +327,7 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
         id,
         mode,
         phase: Phase::Listening,
+        show_status,
         stop: stop.clone(),
         held,
         heard: Instant::now(),

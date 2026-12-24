@@ -278,6 +278,7 @@ mod tests {
         assert_eq!(settings.language, Language::Chinese);
         assert_eq!(settings.shortcuts, Shortcuts::default());
         assert!(!settings.dictation.enabled);
+        assert!(settings.dictation.show_status);
     }
 
     #[test]

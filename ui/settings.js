@@ -199,6 +199,7 @@ async function showDictation() {
   $('dictation-ai').checked = dictation.ai;
   setText($('dictation-ai-note'), AI_NOTES[dictation.ai]);
   $('dictation-sharing').hidden = !dictation.ai;
+  $('show-status').checked = dictation.show_status;
   $('keep-recent').checked = dictation.keep_recent;
   showTypingPermission();
 }
@@ -712,6 +713,10 @@ $('dictation-enabled').addEventListener('change', async (event) => {
 $('dictation-ai').addEventListener('change', (event) => {
   settings.dictation.ai = event.target.checked;
   showDictation();
+  save();
+});
+$('show-status').addEventListener('change', (event) => {
+  settings.dictation.show_status = event.target.checked;
   save();
 });
 $('keep-recent').addEventListener('change', (event) => {

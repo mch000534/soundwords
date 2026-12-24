@@ -10,18 +10,10 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: cargo test --locked
-
+  # One job for both, as macOS runners can be hard to get.
   build:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +21,7 @@ jobs:
       - name: Check that the tag matches the version
         if: github.ref_type == 'tag'
         run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - run: cargo test --locked
       - run: ./package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -39,7 +32,7 @@ jobs:
 
   publish:
     if: github.ref_type == 'tag'
-    needs: [test, build]
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

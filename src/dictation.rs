@@ -920,7 +920,8 @@ fn instructions(glossary: &[Term], prompt: &str, material: &Material) -> String 
         system.push_str(
             "\n\nThe user's dictionary, one `source → translation` per line. It shows how names and terms \
              that may have been misheard are spelled. Use the translation only where the text is in its \
-             language. Never mention terms that were not said.\n",
+             language. When both sides are in the same language, the right one is the correct spelling: always \
+             write that, also when the speech has another misspelling that sounds like it. Never mention terms that were not said.\n",
         );
         system.push_str(&llm::dictionary(glossary));
     }

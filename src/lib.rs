@@ -3,6 +3,7 @@ pub mod apple;
 pub mod audio;
 mod captions;
 mod commands;
+pub mod corrections;
 pub mod dictation;
 pub mod engine;
 mod files;

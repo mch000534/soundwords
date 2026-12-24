@@ -121,6 +121,7 @@ Until this is set up, the app only shows the original.
 2. In the settings, set **Translation › Show** to **Translation** or **Both**.
 3. Choose a language under **Translate into**.
 4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
+   - You can also correct Chinese names that are misheard, such as “陳志明 → 陳智明”. If both sides are Chinese, equally long and share at least one character, the original captions, saved text and voice input are corrected too, without an LLM. Other terms are used only for translations and AI mode.
    - **Export…** saves the dictionary as a CSV file, to back it up, move it to another Mac or share it. The file contains only completed terms, not your API key or other settings.
    - **Import…** adds the terms of a CSV file (UTF-8, two columns: original and translation) without clearing your dictionary. Blank and duplicate terms are skipped. When a term is already there with another translation, you are asked whether to keep yours or use the imported one.
 5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:

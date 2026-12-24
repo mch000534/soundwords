@@ -122,6 +122,8 @@ const ENGLISH = {
   '這個供應商沒有可用的 model。': 'This provider has no usable models.',
   '翻譯詞典': 'Dictionary',
   '加入詞語': 'Add Term',
+  '也可以更正聽錯的中文名，例如「陳志明 → 陳智明」。兩邊字數相同，而且有相同的字，原文字幕和語音輸入也會一併更正。':
+    'You can also correct Chinese names that are misheard, e.g. “陳志明 → 陳智明”. If both sides have the same number of characters and share at least one, the original captions and voice input are corrected too.',
   '匯入…': 'Import…',
   '匯出…': 'Export…',
   '保留現有的': 'Keep Mine',

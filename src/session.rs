@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::apple::{self, Apple};
 use crate::audio::{Capture, Source};
+use crate::corrections::{Corrected, Corrections};
 use crate::engine::{Emit, Engine, Event};
 use crate::language::t;
 use crate::qwen::Qwen;
@@ -32,6 +33,7 @@ pub struct Config {
     pub voice_model: PathBuf,
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
+    pub corrections: Corrections,
 }
 
 /// How long the Mac may play nothing before the user is told what could be wrong.
@@ -46,10 +48,14 @@ pub fn no_microphone() -> &'static str {
 
 pub fn engine(config: &Config) -> Result<Box<dyn Engine>> {
     let splitter = Splitter::new(&config.voice_model)?;
-    Ok(match config.engine {
+    let engine: Box<dyn Engine> = match config.engine {
         EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
         EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
-    })
+    };
+    Ok(Box::new(Corrected {
+        engine,
+        corrections: config.corrections.clone(),
+    }))
 }
 
 /// Listens until `stop` is set. Blocks, so run it on its own thread.

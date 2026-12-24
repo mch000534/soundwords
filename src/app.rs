@@ -12,6 +12,7 @@ use tauri::{
 };
 use tokio::sync::Semaphore;
 
+use crate::corrections::Corrections;
 use crate::dictation::Dictation;
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Exchange, Provider};
@@ -36,6 +37,7 @@ pub struct State {
     /// Limits how many captions are translated at once.
     pub translating: Semaphore,
     pub dictation: Dictation,
+    pub corrections: Corrections,
     settings: Mutex<Settings>,
     keys: Mutex<HashMap<Provider, Option<String>>>,
     next_caption: AtomicU64,
@@ -47,7 +49,10 @@ impl State {
     fn new(data: PathBuf) -> Result<Self> {
         let settings = Settings::load(&data.join("settings.json"));
         language::set(settings.language);
+        let corrections = Corrections::default();
+        corrections.set(&settings.guide().glossary);
         Ok(Self {
+            corrections,
             settings: Mutex::new(settings),
             data,
             llm: Client::new()?,
@@ -175,6 +180,7 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     // Earlier translations would keep steering the model towards the old instructions.
     if before.guide() != after.guide() {
         state.history.lock().unwrap().clear();
+        state.corrections.set(&after.guide().glossary);
     }
     let model_changed = after.engine == EngineKind::Mlx && before.mlx_model != after.mlx_model;
     if state.listening()

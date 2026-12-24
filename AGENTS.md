@@ -35,6 +35,8 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - **Apple** (`apple.rs`, `swift/AppleSpeech.swift`) streams partial results. To end a caption it asks the recognizer to finalize and feeds it silence, holding back new audio until the answer arrives, because the recognizer drops a word it is halfway through. Swift calls back through a C function pointer; the `closed` event must be the last one, as Rust frees the callback context on it.
 - **Qwen** (`qwen.rs`) is an offline model that decodes a whole caption at a time, in one of two ways. `EngineKind::Qwen` runs sherpa-onnx on the CPU and only previews during short silences; decoding more often makes it fall behind the microphone. `EngineKind::Mlx` runs any Qwen3-ASR model the user links to on the GPU, fast enough to preview while someone speaks. `hongkong.rs` converts its output to Hong Kong Traditional characters.
 
+`session::engine` wraps either engine in `Corrected`, which applies the dictionary entries that fix misheard names (`corrections.rs`) to its text, so that captions, transcripts, translations and voice input all get the same.
+
 `Capture` reads the microphone through `cpal`, the Mac's own audio through a Core Audio process tap (`system_audio.rs`, `swift/SystemAudio.swift`), or mixes both. Without permission a tap reports no error and delivers only zeros, hence `Event::Inaudible`. It may also deliver nothing while nothing plays, so `Capture` fills in the silence that captions need to end.
 
 ### Custom models (MLX)

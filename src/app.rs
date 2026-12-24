@@ -12,12 +12,13 @@ use tauri::{
 };
 use tokio::sync::Semaphore;
 
+use crate::dictation::Dictation;
 use crate::language::t;
-use crate::llm::{Client, Exchange, Provider};
+use crate::llm::{Client, Endpoint, Exchange, Provider};
 use crate::recorder::RecordOptions;
 use crate::session::EngineKind;
 use crate::settings::{self, Settings};
-use crate::{captions, commands, language, model, overlay, shortcuts, tray};
+use crate::{captions, commands, dictation, language, model, overlay, shortcuts, tray, typing};
 
 /// Translations in progress at the same time; later captions wait their turn.
 const TRANSLATIONS: usize = 3;
@@ -34,6 +35,7 @@ pub struct State {
     pub record: Mutex<RecordOptions>,
     /// Limits how many captions are translated at once.
     pub translating: Semaphore,
+    pub dictation: Dictation,
     settings: Mutex<Settings>,
     keys: Mutex<HashMap<Provider, Option<String>>>,
     next_caption: AtomicU64,
@@ -54,6 +56,7 @@ impl State {
             record: Mutex::default(),
             translating: Semaphore::new(TRANSLATIONS),
             download: Mutex::default(),
+            dictation: Dictation::default(),
             keys: Mutex::default(),
             next_caption: AtomicU64::new(1),
             preview: AtomicBool::new(false),
@@ -82,6 +85,15 @@ impl State {
             .entry(provider)
             .or_insert_with(|| settings::load_key(provider))
             .clone()
+    }
+
+    /// The LLM to use, or `None` if the user has not finished setting one up.
+    pub fn endpoint(&self, settings: &Settings) -> Option<Endpoint> {
+        let endpoint = settings.endpoint(self.key(settings.provider));
+        let ready = !endpoint.model.is_empty()
+            && !endpoint.url.is_empty()
+            && (endpoint.key.is_some() || settings.provider.self_hosted());
+        ready.then_some(endpoint)
     }
 
     pub fn set_key(&self, provider: Provider, key: Option<String>) -> Result<()> {
@@ -174,8 +186,19 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         captions::stop(app);
         captions::start(app);
     }
-    if before.shortcuts != after.shortcuts {
-        shortcuts::apply(app, &after.shortcuts)?;
+    if !after.dictation.keep_recent && before.dictation.keep_recent {
+        dictation::clear_recent(app);
+    }
+    let dictation_changed = before.dictation.enabled != after.dictation.enabled;
+    if dictation_changed {
+        if after.dictation.enabled {
+            typing::allowed(true);
+        } else {
+            dictation::cancel(app);
+        }
+    }
+    if before.shortcuts != after.shortcuts || dictation_changed {
+        shortcuts::apply(app, &after)?;
     }
     Ok(())
 }
@@ -231,6 +254,11 @@ pub fn run() {
             commands::reset_position,
             commands::open_recordings,
             commands::open_website,
+            commands::typing_allowed,
+            commands::open_typing_permission,
+            commands::recent_dictations,
+            commands::copy_dictation,
+            commands::clear_dictations,
             commands::begin_overlay_drag,
             commands::set_preview,
             commands::choose_recordings_directory,
@@ -245,7 +273,7 @@ pub fn run() {
             tray::create(app.handle())?;
             open_settings(app.handle())?;
             // The settings window applies them again once it can show an error.
-            let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings().shortcuts);
+            let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -265,6 +293,7 @@ pub fn run() {
             }
             // Covers the menu bar Quit item, Cmd-Q and system-initiated quits.
             RunEvent::ExitRequested { .. } => {
+                dictation::cancel(app);
                 captions::stop_and_wait(app, std::time::Duration::from_secs(4));
             }
             _ => {}

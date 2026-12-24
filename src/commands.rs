@@ -16,7 +16,7 @@ use crate::language::t;
 use crate::llm::Provider;
 use crate::session::EngineKind;
 use crate::settings::Settings;
-use crate::{captions, model, overlay, recorder, shortcuts, tray};
+use crate::{captions, dictation, model, overlay, recorder, shortcuts, tray, typing};
 
 type Reply<T> = Result<T, String>;
 
@@ -185,7 +185,7 @@ pub async fn install_model(app: AppHandle) -> Reply<()> {
 pub fn remove_model(app: AppHandle) -> Reply<()> {
     let state = app.state::<State>();
     let settings = state.settings();
-    if state.listening() && settings.engine == EngineKind::Mlx {
+    if (state.listening() || state.dictation.busy()) && settings.engine == EngineKind::Mlx {
         return Err(t("請先停止收音", "Stop listening first").into());
     }
     Repo::parse(&settings.mlx_model)
@@ -212,7 +212,7 @@ pub fn pause_shortcuts(app: AppHandle, on: bool) -> Reply<()> {
     if on {
         shortcuts::pause(&app)
     } else {
-        shortcuts::apply(&app, &app.state::<State>().settings().shortcuts)
+        shortcuts::apply(&app, &app.state::<State>().settings())
     }
     .map_err(explain)
 }
@@ -220,6 +220,37 @@ pub fn pause_shortcuts(app: AppHandle, on: bool) -> Reply<()> {
 #[tauri::command]
 pub fn reset_position(app: AppHandle) -> Reply<()> {
     overlay::reset_position(&app).map_err(explain)
+}
+
+#[tauri::command]
+pub fn typing_allowed() -> bool {
+    typing::allowed(false)
+}
+
+#[tauri::command(async)]
+pub fn open_typing_permission() {
+    // Adds the app to the list there, if it is not in it yet.
+    typing::allowed(true);
+    let _ = std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+        .status();
+}
+
+#[tauri::command]
+pub fn recent_dictations(app: AppHandle) -> Vec<dictation::Recent> {
+    app.state::<State>().dictation.recent()
+}
+
+#[tauri::command]
+pub fn copy_dictation(app: AppHandle, id: u64) {
+    if let Some(entry) = app.state::<State>().dictation.find(id) {
+        typing::copy(&entry.text);
+    }
+}
+
+#[tauri::command]
+pub fn clear_dictations(app: AppHandle) {
+    dictation::clear_recent(&app);
 }
 
 /// Takes no address, so that the page cannot make the app open anything else.

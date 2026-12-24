@@ -194,10 +194,33 @@ impl Client {
         guide: &Guide,
         history: &[Exchange],
         text: &str,
+        on_text: impl FnMut(&str),
+    ) -> Result<String> {
+        self.reply(endpoint, &instructions(guide), history, text, on_text)
+            .await
+    }
+
+    /// Changes a text as the system prompt says.
+    pub async fn rewrite(
+        &self,
+        endpoint: &Endpoint,
+        system: &str,
+        text: &str,
+        on_text: impl FnMut(&str),
+    ) -> Result<String> {
+        self.reply(endpoint, system, &[], text, on_text).await
+    }
+
+    async fn reply(
+        &self,
+        endpoint: &Endpoint,
+        system: &str,
+        history: &[Exchange],
+        text: &str,
         mut on_text: impl FnMut(&str),
     ) -> Result<String> {
         let mut response = self
-            .open_stream(endpoint, request_body(endpoint, guide, history, text))
+            .open_stream(endpoint, request_body(endpoint, system, history, text))
             .await?;
         let mut lines = Lines::default();
         let mut written = String::new();
@@ -266,8 +289,7 @@ impl Client {
     }
 }
 
-fn request_body(endpoint: &Endpoint, guide: &Guide, history: &[Exchange], text: &str) -> Value {
-    let system = instructions(guide);
+fn request_body(endpoint: &Endpoint, system: &str, history: &[Exchange], text: &str) -> Value {
     let mut messages = Vec::new();
     for exchange in history {
         messages.push(json!({"role": "user", "content": exchange.source}));
@@ -283,8 +305,9 @@ fn request_body(endpoint: &Endpoint, guide: &Guide, history: &[Exchange], text: 
     json!({"model": endpoint.model, "stream": true, "messages": messages})
 }
 
-fn instructions(guide: &Guide) -> String {
-    let target = match guide.target.as_str() {
+/// Describes one of the preset languages to the model; any other is as the user typed it.
+pub fn language_name(target: &str) -> &str {
+    match target {
         "written" => {
             "standard written Chinese (書面語) in Traditional characters as used in Hong Kong. Replace every \
              colloquial Cantonese word and structure with its written form, for example 佢哋→他們, 嘅→的, 咗→了, \
@@ -296,7 +319,19 @@ fn instructions(guide: &Guide) -> String {
         "ja" => "natural Japanese",
         "ko" => "natural Korean",
         other => other,
-    };
+    }
+}
+
+/// The user's terms, one per line.
+pub fn dictionary(glossary: &[Term]) -> String {
+    glossary
+        .iter()
+        .map(|term| format!("\n{} → {}", term.source, term.translation))
+        .collect()
+}
+
+fn instructions(guide: &Guide) -> String {
+    let target = language_name(&guide.target);
     let mut system = format!(
         "You translate live captions. Each user message is one caption of spoken Cantonese from automatic speech \
          recognition. It may contain misheard homophones, missing punctuation and mixed-in English.\n\n\
@@ -313,9 +348,7 @@ fn instructions(guide: &Guide) -> String {
              term, or an obvious mishearing of one, use exactly the given translation. Never mention terms that \
              were not said.\n",
         );
-        for term in &guide.glossary {
-            system.push_str(&format!("\n{} → {}", term.source, term.translation));
-        }
+        system.push_str(&dictionary(&guide.glossary));
     }
     let prompt = guide.prompt.trim();
     if !prompt.is_empty() {

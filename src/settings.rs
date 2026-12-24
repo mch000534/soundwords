@@ -8,6 +8,7 @@ use security_framework::passwords;
 use serde::{Deserialize, Serialize};
 
 use crate::audio::Source;
+use crate::dictation;
 use crate::files::create_private;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
@@ -110,6 +111,7 @@ pub struct Settings {
     /// User-selected recording folder; `None` uses the app data folder.
     pub recordings_dir: Option<String>,
     pub accounts: HashMap<Provider, Account>,
+    pub dictation: dictation::Options,
     pub style: Style,
     pub position: Option<Position>,
 }
@@ -132,6 +134,7 @@ impl Default for Settings {
             save_text: false,
             recordings_dir: None,
             accounts: HashMap::new(),
+            dictation: dictation::Options::default(),
             style: Style::default(),
             position: None,
         }
@@ -246,6 +249,7 @@ mod tests {
         assert!(settings.glossary.is_empty());
         assert_eq!(settings.language, Language::Chinese);
         assert_eq!(settings.shortcuts, Shortcuts::default());
+        assert!(!settings.dictation.enabled);
     }
 
     #[test]

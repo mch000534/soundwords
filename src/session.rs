@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -32,31 +33,44 @@ pub struct Config {
     pub voice_model: PathBuf,
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
+    /// While set, silence is recorded instead.
+    pub muted: Arc<AtomicBool>,
 }
 
 /// How long the Mac may play nothing before the user is told what could be wrong.
 const PATIENCE: Duration = Duration::from_secs(10);
 
+pub fn no_microphone() -> &'static str {
+    t(
+        "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟",
+        "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone.",
+    )
+}
+
+pub fn engine(config: &Config) -> Result<Box<dyn Engine>> {
+    let splitter = Splitter::new(&config.voice_model)?;
+    Ok(match config.engine {
+        EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
+        EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
+    })
+}
+
 /// Listens until `stop` is set. Blocks, so run it on its own thread.
 pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
     ensure!(
         config.source == Source::System || apple::request_microphone(),
-        t(
-            "未獲准使用咪高峰，請到「系統設定 › 私隱與保安 › 咪高峰」開啟",
-            "Microphone access is off. Turn it on in System Settings › Privacy & Security › Microphone."
-        )
+        no_microphone()
     );
-    let splitter = Splitter::new(&config.voice_model)?;
-    let mut engine: Box<dyn Engine> = match config.engine {
-        EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
-        EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
-    };
+    let mut engine = engine(config)?;
     let mut capture = Capture::open(config.source, config.microphone.as_deref())?;
     let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;
     let started = Instant::now();
     let mut warned = false;
     while !stop.load(Ordering::Relaxed) {
-        let samples = capture.read()?;
+        let mut samples = capture.read()?;
+        if config.muted.load(Ordering::Relaxed) {
+            samples.fill(0.0);
+        }
         if !warned && started.elapsed() > PATIENCE {
             warned = true;
             if capture.inaudible() {

@@ -125,6 +125,7 @@ header p.error,
 /* Points to an error in a panel that may not be showing. */
 body:has(#engine-error:not(:empty)) #tab-sound::after,
 body:has(#model-note.error:not(:empty)) #tab-translation::after,
+body:has(#dictation .shortcut-error:not(:empty)) #tab-dictation::after,
 body:has(#shortcut-error:not(:empty)) #tab-general::after {
   width: 7px;
   height: 7px;
@@ -342,6 +343,37 @@ textarea {
   padding: 8px 14px;
   overflow-y: auto;
   border-top: 1px solid var(--line);
+}
+
+#recent {
+  max-height: 280px;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+}
+
+.entry {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px;
+}
+
+.entry + .entry {
+  border-top: 1px solid var(--line);
+}
+
+.entry p {
+  min-width: 0;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.entry button {
+  flex-shrink: 0;
 }
 
 .term {

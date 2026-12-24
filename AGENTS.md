@@ -1,6 +1,6 @@
 # AGENTS.md
 
-即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework and Core Audio, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
+即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework, Core Audio and the clipboard, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
 
 ## Commands
 
@@ -44,6 +44,15 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - `build.rs` uses SwiftPM's `native` build system, because the default one compiles MLX's Metal code, which needs a toolchain that is not part of Xcode.
 - `src/huggingface.rs` therefore downloads the compiled Metal code (225 MB unpacked) with the first model. It must be the MLX version inside the pinned `mlx-swift` (`Source/Cmlx/mlx/mlx/version.h`), so when changing that version, update `METAL` and `METAL_FILE` as well.
 - Load and use a model on the same thread.
+
+### Voice input
+
+`dictation.rs` records, optionally rewrites with the LLM, and types into the app the user is in. It has its own session (`listen`) next to the captions', which hear silence meanwhile (`Dictation::muted`).
+
+- `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so check with `advance` before doing anything the user could have cancelled.
+- Do not hold its lock while registering shortcuts or pasting: both wait for the main thread, which may want the lock.
+- `typing.rs` pastes rather than types, since input methods intercept typed characters. The clipboard's text is handed out on demand, which shows whether any app took it.
+- What the user said must not get lost: if the LLM fails, type the original; if typing fails, keep it in the recent list.
 
 ### Translation
 

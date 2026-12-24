@@ -21,7 +21,7 @@ sherpa-onnx = "2.0.4"
 tauri = { version = "2.13.1", features = ["custom-protocol", "macos-private-api", "tray-icon", "image-png"] }
 tauri-plugin-global-shortcut = "2"
 time = { version = "0.3.55", features = ["formatting", "local-offset"] }
-tokio = { version = "1.55.0", features = ["process", "sync"] }
+tokio = { version = "1.55.0", features = ["process", "sync", "time"] }
 
 [dev-dependencies]
 tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "rt", "time"] }

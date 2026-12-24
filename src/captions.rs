@@ -3,18 +3,19 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use anyhow::anyhow;
+use anyhow::{Result, anyhow, ensure};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
+use crate::audio::Source;
 use crate::engine::Event;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
-use crate::model;
 use crate::recorder::{self, RecordOptions};
-use crate::session::{self, EngineKind};
-use crate::settings::Display;
+use crate::session::{self, Config, EngineKind};
+use crate::settings::{Display, Settings};
+use crate::{dictation, model};
 
 /// Earlier captions sent along with each translation.
 const HISTORY: usize = 3;
@@ -34,24 +35,43 @@ struct Translation<'a> {
     finished: bool,
 }
 
+/// How to listen, according to the settings. Fails if the speech model has not been downloaded.
+pub fn config(state: &State, settings: Settings) -> Result<Config> {
+    let model = model::folder(&settings, &state.data)?;
+    ensure!(
+        model::installed(settings.engine, &model),
+        t(
+            "請先在設定下載語音模型",
+            "Download the speech model in Settings first"
+        )
+    );
+    Ok(Config {
+        engine: settings.engine,
+        source: settings.source,
+        microphone: settings.microphone,
+        model,
+        voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
+        record: RecordOptions {
+            audio: settings.save_audio,
+            text: settings.save_text,
+        },
+        recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
+        // Voice input is not in what the Mac plays, so that can go on.
+        muted: match settings.source {
+            Source::System => Arc::default(),
+            _ => state.dictation.muted.clone(),
+        },
+    })
+}
+
 pub fn start(app: &AppHandle) {
     let state = app.state::<State>();
     let settings = state.settings();
-    let model = match model::folder(&settings, &state.data) {
-        Ok(folder) => folder,
+    let engine = settings.engine;
+    let config = match config(&state, settings) {
+        Ok(config) => config,
         Err(error) => return app::notify_error(app, &error),
     };
-    if !model::installed(settings.engine, &model) {
-        app::notify(
-            app,
-            Notice::Error,
-            t(
-                "請先在設定下載語音模型",
-                "Download the speech model in Settings first",
-            ),
-        );
-        return;
-    }
     let stop = Arc::new(AtomicBool::new(false));
     {
         let mut session = state.session.lock().unwrap();
@@ -60,13 +80,9 @@ pub fn start(app: &AppHandle) {
         }
         *session = Some(stop.clone());
     }
-    let record = RecordOptions {
-        audio: settings.save_audio,
-        text: settings.save_text,
-    };
-    *state.record.lock().unwrap() = record;
+    *state.record.lock().unwrap() = config.record;
     app::listening_changed(app);
-    if settings.engine != EngineKind::Apple {
+    if engine != EngineKind::Apple {
         app::notify(
             app,
             Notice::Busy,
@@ -74,15 +90,6 @@ pub fn start(app: &AppHandle) {
         );
     }
 
-    let config = session::Config {
-        engine: settings.engine,
-        source: settings.source,
-        microphone: settings.microphone,
-        model,
-        voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
-        record,
-        recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
-    };
     let app = app.clone();
     thread::spawn(move || {
         let state = app.state::<State>();
@@ -115,6 +122,7 @@ pub fn stop_and_wait(app: &AppHandle, timeout: Duration) {
 
 /// Exits only after the session has finished, so recordings and transcripts are complete.
 pub fn quit(app: &AppHandle) {
+    dictation::cancel(app);
     stop_and_wait(app, Duration::from_secs(4));
     app.exit(0);
 }
@@ -198,11 +206,7 @@ fn translator(state: &State) -> Option<(Endpoint, Guide)> {
     if settings.display == Display::Source {
         return None;
     }
-    let endpoint = settings.endpoint(state.key(settings.provider));
-    let ready = !endpoint.model.is_empty()
-        && !endpoint.url.is_empty()
-        && (endpoint.key.is_some() || settings.provider.self_hosted());
-    ready.then(|| (endpoint, settings.guide()))
+    Some((state.endpoint(&settings)?, settings.guide()))
 }
 
 async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, source: String) {

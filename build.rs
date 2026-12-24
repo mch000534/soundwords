@@ -40,7 +40,11 @@ fn main() {
             "-o",
         ])
         .arg(out.join("libapple_speech.a"))
-        .args(["swift/AppleSpeech.swift", "swift/SystemAudio.swift"])
+        .args([
+            "swift/AppleSpeech.swift",
+            "swift/SystemAudio.swift",
+            "swift/TextInput.swift",
+        ])
         .status()
         .unwrap();
     assert!(status.success(), "swiftc failed");
@@ -49,6 +53,7 @@ fn main() {
 
     println!("cargo:rerun-if-changed=swift/AppleSpeech.swift");
     println!("cargo:rerun-if-changed=swift/SystemAudio.swift");
+    println!("cargo:rerun-if-changed=swift/TextInput.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=apple_speech");
@@ -56,6 +61,8 @@ fn main() {
     println!("cargo:rustc-link-lib=framework=AVFoundation");
     println!("cargo:rustc-link-lib=framework=CoreMedia");
     println!("cargo:rustc-link-lib=framework=CoreAudio");
+    println!("cargo:rustc-link-lib=framework=AppKit");
+    println!("cargo:rustc-link-lib=framework=Carbon");
     println!("cargo:rustc-link-arg=-Wl,-rpath,/usr/lib/swift");
 
     tauri_build::build();

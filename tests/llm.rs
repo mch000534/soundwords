@@ -368,3 +368,30 @@ async fn an_endless_reply_is_cut_off() {
         .unwrap_err();
     assert_eq!(error.to_string(), "LLM 的回覆太長");
 }
+
+#[tokio::test]
+async fn dictated_text_is_sent_alone_with_its_own_instructions() {
+    let stream =
+        "data: {\"choices\":[{\"delta\":{\"content\":\"聽日三點開會。\"}}]}\n\ndata: [DONE]\n\n";
+    let (url, requests) = serve(vec![(200, vec![stream.into()])]).await;
+    let mut updates = Vec::new();
+    let result = Client::new()
+        .unwrap()
+        .rewrite(
+            &endpoint(Provider::Custom, &url),
+            "Clean it up.",
+            "聽日呢三點開會",
+            |text| updates.push(text.to_owned()),
+        )
+        .await
+        .unwrap();
+    assert_eq!((result.as_str(), updates.len()), ("聽日三點開會。", 1));
+    let messages = requests.lock().unwrap()[0].body["messages"].clone();
+    assert_eq!(
+        messages,
+        serde_json::json!([
+            {"role": "system", "content": "Clean it up."},
+            {"role": "user", "content": "聽日呢三點開會"},
+        ])
+    );
+}

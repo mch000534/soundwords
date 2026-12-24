@@ -153,6 +153,32 @@ function onNotice({ kind, text }) {
   }
 }
 
+const MODES = {
+  original: '語音輸入',
+  correct: '語音輸入：AI 修正',
+  written: '語音輸入：書面語',
+  translate: '語音輸入：翻譯',
+  custom: '語音輸入：自訂',
+};
+const PHASES = {
+  listening: '請說話，再按快捷鍵完成，Esc 取消',
+  processing: '處理中…Esc 取消',
+  typing: '輸入中…',
+};
+
+function onDictation({ phase, mode, text }) {
+  const box = document.getElementById('dictation');
+  box.hidden = !phase;
+  if (!phase) return;
+  notice.hidden = true;
+  box.dataset.phase = phase;
+  document.getElementById('dictation-title').textContent = t(MODES[mode]);
+  document.getElementById('dictation-hint').textContent = t(PHASES[phase]);
+  const words = document.createElement('span');
+  words.textContent = text;
+  document.getElementById('dictation-text').replaceChildren(...(text ? [words] : []));
+}
+
 function setUnlocked(on) {
   unlocked = on;
   document.body.classList.toggle('moving', on);
@@ -174,6 +200,7 @@ listen('settings', ({ payload }) => {
 });
 listen('caption', ({ payload }) => onCaption(payload));
 listen('translation', ({ payload }) => onTranslation(payload));
+listen('dictation', ({ payload }) => onDictation(payload));
 listen('notice', ({ payload }) => onNotice(payload));
 listen('listening', ({ payload }) => {
   if (payload) clearCaptions();

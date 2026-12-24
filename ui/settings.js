@@ -16,6 +16,13 @@ const SOURCE_NOTES = {
   system: '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。',
   both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
 };
+const MODE_NOTES = {
+  original: '直接輸入辨識到的文字，完全在這部 Mac 處理。',
+  correct: '改正聽錯的字、加標點、刪去口頭語和重複，不改變意思。',
+  written: '把廣東話口語改成書面中文。',
+  translate: '輸入譯文。',
+  custom: '按你在下面寫的指示改寫。未寫指示時輸入原文。',
+};
 const LISTENING_HINTS = {
   microphone: '對着咪高峰說話，字幕會即時出現。',
   system: '播放影片或聲音，字幕會即時出現。',
@@ -146,11 +153,56 @@ async function showEngine() {
   }
 }
 
+/** Fills in a language list, or the text field next to it for any other language. */
+function showLanguageChoice(id, value) {
+  const preset = [...$(id).options].some((option) => option.value === value);
+  $(id).value = preset ? value : OTHER;
+  $(`${id}-other-row`).hidden = preset;
+  if (!preset) $(`${id}-other`).value = value;
+}
+
 function showTarget() {
-  const preset = [...$('target').options].some((option) => option.value === settings.target);
-  $('target').value = preset ? settings.target : OTHER;
-  $('target-other-row').hidden = preset;
-  if (!preset) $('target-other').value = settings.target;
+  showLanguageChoice('target', settings.target);
+}
+
+async function showDictation() {
+  const { dictation } = settings;
+  $('dictation-enabled').checked = dictation.enabled;
+  $('dictation-settings').hidden = !dictation.enabled;
+  $('dictation-mode').value = dictation.mode;
+  setText($('dictation-mode-note'), MODE_NOTES[dictation.mode]);
+  showLanguageChoice('dictation-target', dictation.target);
+  $('dictation-prompt').value = dictation.prompt;
+  $('keep-recent').checked = dictation.keep_recent;
+  showTypingPermission();
+}
+
+async function showTypingPermission() {
+  $('typing-permission').hidden = !settings.dictation.enabled || (await invoke('typing_allowed'));
+}
+
+async function showRecent() {
+  const entries = await invoke('recent_dictations');
+  $('recent').hidden = !entries.length;
+  $('recent-clear-row').hidden = !entries.length;
+  $('recent').replaceChildren(
+    ...entries.map(({ id, source, text }) => {
+      const row = document.createElement('div');
+      row.className = 'entry';
+      const words = document.createElement('p');
+      words.textContent = text;
+      if (source !== text) words.title = source;
+      const copy = document.createElement('button');
+      copy.textContent = t('複製');
+      copy.addEventListener('click', async () => {
+        await invoke('copy_dictation', { id });
+        copy.textContent = t('已複製');
+        setTimeout(() => (copy.textContent = t('複製')), 1500);
+      });
+      row.append(words, copy);
+      return row;
+    }),
+  );
 }
 
 function showModels() {
@@ -181,6 +233,10 @@ function showSharing() {
     local
       ? '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。'
       : `${t('翻譯時，每句字幕的文字、之前最多三句、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。錄音不會傳送。')}`,
+  );
+  setText(
+    $('dictation-sharing'),
+    `${t('除了「原文」，其他模式會把你說的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
@@ -315,18 +371,24 @@ function showShortcuts() {
   }
 }
 
+/** Shows the error next to the shortcut it is about. */
+function showShortcutError(text, name = 'listen') {
+  for (const note of document.querySelectorAll('.shortcut-error')) setText(note, '');
+  setText(document.querySelector(`[data-shortcut="${name}"]`).closest('section').querySelector('.shortcut-error'), text);
+}
+
 /** The app's own shortcuts are off while recording, or their keys would never arrive here. */
 async function pauseShortcuts(on) {
   try {
     await invoke('pause_shortcuts', { on });
   } catch (error) {
-    setText($('shortcut-error'), error);
+    showShortcutError(error);
   }
 }
 
 function startRecording(name) {
   recording = name;
-  setText($('shortcut-error'), '');
+  showShortcutError('');
   showShortcuts();
   pauseShortcuts(true);
 }
@@ -351,16 +413,16 @@ function recordKeys(event) {
   const held = MODIFIERS.filter(([property]) => event[property]).map(([, name]) => name);
   const alone = /^F([1-9]|1\d|20)$/.test(event.code);
   if (!alone && (held.length < 2 || !/^(Key[A-Z]|Digit\d|Arrow\w+)$/.test(event.code))) {
-    setText($('shortcut-error'), '請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。');
+    showShortcutError('請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。', recording);
     return;
   }
   const keys = [...held, event.code].join('+');
   if (Object.entries(settings.shortcuts).some(([name, other]) => name !== recording && other === keys)) {
-    setText($('shortcut-error'), '這個組合已用於另一個快捷鍵。');
+    showShortcutError('這個組合已用於另一個快捷鍵。', recording);
     return;
   }
   settings.shortcuts[recording] = keys;
-  setText($('shortcut-error'), '');
+  showShortcutError('');
   stopRecording();
 }
 
@@ -376,6 +438,7 @@ function showAll() {
   setText($('source-note'), SOURCE_NOTES[settings.source] ?? '');
   showShortcuts();
   showTarget();
+  showDictation();
   showGlossary();
   $('prompt').value = settings.prompt;
   showRecording();
@@ -387,6 +450,7 @@ function showAll() {
 function showLanguage() {
   setLanguage(settings.language);
   showProvider();
+  showRecent();
   loadMicrophones();
   loadFonts();
 }
@@ -455,7 +519,7 @@ for (const button of document.querySelectorAll('[data-shortcut]')) {
 for (const button of document.querySelectorAll('[data-remove]')) {
   button.addEventListener('click', () => {
     settings.shortcuts[button.dataset.remove] = null;
-    setText($('shortcut-error'), '');
+    showShortcutError('');
     showShortcuts();
     save();
   });
@@ -506,22 +570,50 @@ $('mlx-remove').addEventListener('click', async () => {
   }
 });
 
-$('target').addEventListener('change', (event) => {
-  if (event.target.value === OTHER) {
-    $('target-other-row').hidden = false;
-    $('target-other').focus();
-    return;
-  }
-  settings.target = event.target.value;
-  showTarget();
+for (const [id, choose] of [
+  ['target', (language) => (settings.target = language)],
+  ['dictation-target', (language) => (settings.dictation.target = language)],
+]) {
+  $(id).addEventListener('change', (event) => {
+    if (event.target.value === OTHER) {
+      $(`${id}-other-row`).hidden = false;
+      $(`${id}-other`).focus();
+      return;
+    }
+    choose(event.target.value);
+    showLanguageChoice(id, event.target.value);
+    save();
+  });
+  $(`${id}-other`).addEventListener('change', (event) => {
+    const language = event.target.value.trim();
+    if (!language) return;
+    choose(language);
+    save();
+  });
+}
+
+$('dictation-enabled').addEventListener('change', async (event) => {
+  settings.dictation.enabled = event.target.checked;
+  await saveNow();
+  showDictation();
+});
+$('dictation-mode').addEventListener('change', (event) => {
+  settings.dictation.mode = event.target.value;
+  setText($('dictation-mode-note'), MODE_NOTES[event.target.value]);
   save();
 });
-$('target-other').addEventListener('change', (event) => {
-  const language = event.target.value.trim();
-  if (!language) return;
-  settings.target = language;
+$('dictation-prompt').addEventListener('input', (event) => {
+  settings.dictation.prompt = event.target.value;
   save();
 });
+$('keep-recent').addEventListener('change', (event) => {
+  settings.dictation.keep_recent = event.target.checked;
+  save();
+});
+$('recent-clear').addEventListener('click', () => invoke('clear_dictations'));
+$('typing-open').addEventListener('click', () => invoke('open_typing_permission'));
+// The user comes back from System Settings.
+window.addEventListener('focus', () => settings && showTypingPermission());
 
 $('term-add').addEventListener('click', addTerm);
 
@@ -658,6 +750,7 @@ listen('settings', ({ payload }) => {
   settings.display = payload.display;
   showAll();
 });
+listen('recent', showRecent);
 listen('unlocked', ({ payload }) => {
   unlocked = payload;
   showUnlocked();
@@ -697,5 +790,5 @@ invoke('snapshot').then(async (state) => {
   showUnlocked();
   showAll();
   pauseShortcuts(false);
-  await Promise.all([loadMicrophones(), loadFonts(), loadProvider()]);
+  await Promise.all([showRecent(), loadMicrophones(), loadFonts(), loadProvider()]);
 });

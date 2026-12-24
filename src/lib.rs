@@ -3,6 +3,7 @@ pub mod apple;
 pub mod audio;
 mod captions;
 mod commands;
+pub mod dictation;
 pub mod engine;
 mod files;
 mod fonts;
@@ -21,5 +22,6 @@ mod shortcuts;
 pub mod splitter;
 mod system_audio;
 mod tray;
+pub mod typing;
 
 pub use app::run;

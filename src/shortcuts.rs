@@ -1,0 +1,98 @@
+use anyhow::{Error, Result};
+use serde::{Deserialize, Serialize};
+use tauri::AppHandle;
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+
+use crate::language::t;
+use crate::{app, tray};
+
+/// Key combinations that work in every app, such as `Control+Alt+Super+KeyL`; `None` turns one
+/// off. Keys are named by their position, as in the web's `KeyboardEvent.code`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Shortcuts {
+    pub listen: Option<String>,
+    pub display: Option<String>,
+    pub unlock: Option<String>,
+}
+
+impl Default for Shortcuts {
+    fn default() -> Self {
+        // Three modifiers, as a global shortcut takes the keys away from every other app.
+        let keys = |key: &str| Some(format!("Control+Alt+Super+{key}"));
+        Self {
+            listen: keys("KeyL"),
+            display: keys("KeyD"),
+            unlock: keys("KeyM"),
+        }
+    }
+}
+
+impl Shortcuts {
+    /// Pairs each combination with the menu bar action it triggers.
+    fn actions(&self) -> impl Iterator<Item = (&'static str, &str)> {
+        [
+            ("listen", &self.listen),
+            ("next-display", &self.display),
+            ("unlock", &self.unlock),
+        ]
+        .into_iter()
+        .filter_map(|(action, keys)| Some((action, keys.as_deref()?)))
+    }
+}
+
+/// Replaces the active shortcuts. One that cannot be used does not hold back the others.
+pub fn apply(app: &AppHandle, shortcuts: &Shortcuts) -> Result<()> {
+    pause(app)?;
+    let mut result = Ok(());
+    for (action, keys) in shortcuts.actions() {
+        let registered = app
+            .global_shortcut()
+            .on_shortcut(keys, move |app, _, event| {
+                if event.state == ShortcutState::Pressed
+                    && let Err(error) = tray::choose(app, action)
+                {
+                    app::notify_error(app, &error);
+                }
+            });
+        if let Err(error) = registered {
+            result = result.and(Err(Error::new(error).context(t(
+                "無法使用這個快捷鍵，請換另一個組合",
+                "This shortcut cannot be used; choose another combination",
+            ))));
+        }
+    }
+    result
+}
+
+/// Turns the shortcuts off, so that their keys reach the settings window while it records one.
+pub fn pause(app: &AppHandle) -> Result<()> {
+    Ok(app.global_shortcut().unregister_all()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use tauri_plugin_global_shortcut::Shortcut;
+
+    use super::*;
+
+    #[test]
+    fn defaults_are_valid_and_distinct() {
+        let shortcuts = Shortcuts::default();
+        let mut ids: Vec<u32> = shortcuts
+            .actions()
+            .map(|(_, keys)| keys.parse::<Shortcut>().unwrap().id())
+            .collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), 3);
+    }
+
+    #[test]
+    fn a_removed_shortcut_stays_removed() {
+        let shortcuts: Shortcuts = serde_json::from_str(r#"{"listen":null}"#).unwrap();
+        assert_eq!(shortcuts.listen, None);
+        assert_eq!(shortcuts.display, Shortcuts::default().display);
+        assert_eq!(shortcuts.actions().count(), 2);
+    }
+}

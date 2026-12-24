@@ -16,7 +16,7 @@ use crate::language::t;
 use crate::llm::{Client, Exchange, Provider};
 use crate::recorder::RecordOptions;
 use crate::settings::{self, Settings};
-use crate::{captions, commands, language, model, overlay, tray};
+use crate::{captions, commands, language, model, overlay, shortcuts, tray};
 
 /// Translations in progress at the same time; later captions wait their turn.
 const TRANSLATIONS: usize = 3;
@@ -168,6 +168,9 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         captions::stop(app);
         captions::start(app);
     }
+    if before.shortcuts != after.shortcuts {
+        shortcuts::apply(app, &after.shortcuts)?;
+    }
     Ok(())
 }
 
@@ -202,6 +205,7 @@ pub fn open_settings(app: &AppHandle) -> Result<()> {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::fonts,
@@ -216,6 +220,7 @@ pub fn run() {
             commands::install_qwen,
             commands::cancel_install,
             commands::set_unlocked,
+            commands::pause_shortcuts,
             commands::reset_position,
             commands::open_recordings,
             commands::begin_overlay_drag,
@@ -231,6 +236,8 @@ pub fn run() {
             overlay::create(app.handle())?;
             tray::create(app.handle())?;
             open_settings(app.handle())?;
+            // The settings window applies them again once it can show an error.
+            let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings().shortcuts);
             Ok(())
         })
         .on_window_event(|window, event| {

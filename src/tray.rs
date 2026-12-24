@@ -3,7 +3,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry, include_image};
 
-use crate::app::{self, State};
+use crate::app::{self, Notice, State};
 use crate::language::t;
 use crate::recorder::RecordOptions;
 use crate::settings::Display;
@@ -76,7 +76,16 @@ pub fn create(app: &AppHandle) -> Result<()> {
     Ok(())
 }
 
-fn choose(app: &AppHandle, id: &str) -> Result<()> {
+fn label(display: Display) -> &'static str {
+    match display {
+        Display::Source => t("只顯示原文", "Original Only"),
+        Display::Translation => t("只顯示譯文", "Translation Only"),
+        Display::Both => t("原文和譯文", "Original and Translation"),
+    }
+}
+
+/// Carries out a menu item, or the action of a keyboard shortcut.
+pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
     let state = app.state::<State>();
     let show = |display| app::change_settings(app, |settings| settings.display = display);
     match id {
@@ -85,6 +94,16 @@ fn choose(app: &AppHandle, id: &str) -> Result<()> {
         "source" => show(Display::Source)?,
         "translation" => show(Display::Translation)?,
         "both" => show(Display::Both)?,
+        "next-display" => {
+            let next = match state.settings().display {
+                Display::Source => Display::Translation,
+                Display::Translation => Display::Both,
+                Display::Both => Display::Source,
+            };
+            show(next)?;
+            // Without a caption on screen, nothing else would show that it changed.
+            app::notify(app, Notice::Info, label(next));
+        }
         "unlock" => overlay::set_unlocked(app, !state.unlocked())?,
         "reset" => overlay::reset_position(app)?,
         "settings" => app::open_settings(app)?,
@@ -131,11 +150,7 @@ pub fn sync(app: &AppHandle) {
     let _ = tray.unlock.set_checked(state.unlocked());
     let display = state.settings().display;
     for (kind, item) in &tray.displays {
-        let _ = item.set_text(match kind {
-            Display::Source => t("只顯示原文", "Original Only"),
-            Display::Translation => t("只顯示譯文", "Translation Only"),
-            Display::Both => t("原文和譯文", "Original and Translation"),
-        });
+        let _ = item.set_text(label(*kind));
         let _ = item.set_checked(*kind == display);
     }
 }

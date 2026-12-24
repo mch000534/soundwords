@@ -10,6 +10,7 @@
 - **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
+- **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
 
@@ -56,6 +57,16 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
 
 From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset them to the top of the screen, open the settings and quit.
+
+### Keyboard shortcuts
+
+| Action | Default |
+|--------|---------|
+| Start or stop listening | ⌃⌥⌘L |
+| Switch what is shown (original → translation → both) | ⌃⌥⌘D |
+| Move captions, or finish moving | ⌃⌥⌘M |
+
+These work in any app and need no Accessibility permission. To change one, click it under **Keyboard Shortcuts** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
 
 ### Interface language
 
@@ -134,6 +145,7 @@ Microphone → 16 kHz mono → Silero finds pauses → Speech engine → Caption
 | `src/audio.rs`, `splitter.rs` | Microphone input, splitting speech into captions |
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
+| `src/shortcuts.rs` | Global keyboard shortcuts |
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |

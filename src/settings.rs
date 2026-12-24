@@ -11,6 +11,7 @@ use crate::files::create_private;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
 use crate::session::EngineKind;
+use crate::shortcuts::Shortcuts;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -89,6 +90,7 @@ pub struct Position {
 #[serde(default)]
 pub struct Settings {
     pub language: Language,
+    pub shortcuts: Shortcuts,
     pub engine: EngineKind,
     pub microphone: Option<String>,
     pub display: Display,
@@ -112,6 +114,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             language: Language::default(),
+            shortcuts: Shortcuts::default(),
             engine: EngineKind::default(),
             microphone: None,
             display: Display::default(),
@@ -236,6 +239,7 @@ mod tests {
         assert_eq!(settings.prompt, "");
         assert!(settings.glossary.is_empty());
         assert_eq!(settings.language, Language::Chinese);
+        assert_eq!(settings.shortcuts, Shortcuts::default());
     }
 
     #[test]

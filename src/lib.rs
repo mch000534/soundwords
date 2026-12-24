@@ -15,6 +15,7 @@ pub mod qwen;
 pub mod recorder;
 pub mod session;
 pub mod settings;
+mod shortcuts;
 pub mod splitter;
 mod tray;
 

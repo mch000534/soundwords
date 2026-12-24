@@ -14,7 +14,7 @@ use crate::fonts::{self, Font};
 use crate::language::t;
 use crate::llm::Provider;
 use crate::settings::Settings;
-use crate::{captions, model, overlay, recorder, tray};
+use crate::{captions, model, overlay, recorder, shortcuts, tray};
 
 type Reply<T> = Result<T, String>;
 
@@ -163,6 +163,16 @@ pub fn set_unlocked(app: AppHandle, on: bool) -> Reply<()> {
     overlay::set_unlocked(&app, on).map_err(explain)?;
     tray::sync(&app);
     Ok(())
+}
+
+#[tauri::command]
+pub fn pause_shortcuts(app: AppHandle, on: bool) -> Reply<()> {
+    if on {
+        shortcuts::pause(&app)
+    } else {
+        shortcuts::apply(&app, &app.state::<State>().settings().shortcuts)
+    }
+    .map_err(explain)
 }
 
 #[tauri::command]

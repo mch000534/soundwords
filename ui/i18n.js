@@ -13,6 +13,18 @@ const ENGLISH = {
   '介面語言（Language）': 'Language',
   '繁體中文': '繁體中文',
 
+  '快捷鍵': 'Keyboard Shortcuts',
+  '開始／停止收音': 'Start or stop listening',
+  '切換顯示內容': 'Switch what is shown',
+  '移動字幕／完成移動': 'Move captions, or finish moving',
+  '未設定': 'Not set',
+  '請按組合鍵…': 'Press keys…',
+  '在任何 App 都可使用。按一下組合鍵再按新的組合，即可更改；按 Esc 取消。':
+    'These work in any app. To change one, click it and press the new keys. Press Esc to cancel.',
+  '請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。':
+    'Use at least two modifier keys (⌃ ⌥ ⇧ ⌘) with a letter, number or arrow key, or F1 to F20 on its own.',
+  '這個組合已用於另一個快捷鍵。': 'Another shortcut already uses these keys.',
+
   '聲音': 'Sound',
   '咪高峰': 'Microphone',
   '系統預設': 'System default',

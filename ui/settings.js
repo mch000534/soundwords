@@ -33,6 +33,8 @@ let hasKey = false;
 let models = [];
 let saveTimer;
 let previewTimer;
+/** The shortcut waiting for its new keys. */
+let recording;
 
 /** Shows the sample caption only briefly while the user is adjusting its style. */
 function pulsePreview() {
@@ -235,6 +237,85 @@ function addTerm() {
   $('glossary').lastElementChild.querySelector('input').focus();
 }
 
+const MODIFIERS = [
+  ['ctrlKey', 'Control', '⌃'],
+  ['altKey', 'Alt', '⌥'],
+  ['shiftKey', 'Shift', '⇧'],
+  ['metaKey', 'Super', '⌘'],
+];
+const ARROWS = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+
+/** Turns `Control+Alt+KeyL` into `⌃⌥L`. */
+function keysText(keys) {
+  return keys
+    .split('+')
+    .map((key) => MODIFIERS.find(([, name]) => name === key)?.[2] ?? ARROWS[key] ?? key.replace(/^(Key|Digit)/, ''))
+    .join('');
+}
+
+function showShortcuts() {
+  for (const button of document.querySelectorAll('[data-shortcut]')) {
+    const name = button.dataset.shortcut;
+    const keys = settings.shortcuts[name];
+    const label = button.closest('.row').firstElementChild.textContent;
+    const text = recording === name ? t('請按組合鍵…') : keys ? keysText(keys) : t('未設定');
+    button.textContent = text;
+    button.setAttribute('aria-label', `${label} ${text}`);
+    const remove = button.nextElementSibling;
+    remove.disabled = !keys;
+    remove.setAttribute('aria-label', `${t('移除')} ${label}`);
+  }
+}
+
+/** The app's own shortcuts are off while recording, or their keys would never arrive here. */
+async function pauseShortcuts(on) {
+  try {
+    await invoke('pause_shortcuts', { on });
+  } catch (error) {
+    setText($('shortcut-error'), error);
+  }
+}
+
+function startRecording(name) {
+  recording = name;
+  setText($('shortcut-error'), '');
+  showShortcuts();
+  pauseShortcuts(true);
+}
+
+async function stopRecording() {
+  if (!recording) return;
+  recording = undefined;
+  showShortcuts();
+  await saveNow();
+  // Clicking another shortcut has already started recording that one.
+  if (!recording) pauseShortcuts(false);
+}
+
+function recordKeys(event) {
+  if (!recording || event.key === 'Tab') return;
+  event.preventDefault();
+  if (event.key === 'Escape') {
+    stopRecording();
+    return;
+  }
+  if (event.repeat || ['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) return;
+  const held = MODIFIERS.filter(([property]) => event[property]).map(([, name]) => name);
+  const alone = /^F([1-9]|1\d|20)$/.test(event.code);
+  if (!alone && (held.length < 2 || !/^(Key[A-Z]|Digit\d|Arrow\w+)$/.test(event.code))) {
+    setText($('shortcut-error'), '請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。');
+    return;
+  }
+  const keys = [...held, event.code].join('+');
+  if (Object.entries(settings.shortcuts).some(([name, other]) => name !== recording && other === keys)) {
+    setText($('shortcut-error'), '這個組合已用於另一個快捷鍵。');
+    return;
+  }
+  settings.shortcuts[recording] = keys;
+  setText($('shortcut-error'), '');
+  stopRecording();
+}
+
 function showAll() {
   for (const group of document.querySelectorAll('.segments')) {
     const value = settings[group.dataset.setting];
@@ -242,6 +323,7 @@ function showAll() {
   }
   $('translation-settings').hidden = settings.display === 'source';
   $('microphone').value = settings.microphone ?? '';
+  showShortcuts();
   showTarget();
   showGlossary();
   $('prompt').value = settings.prompt;
@@ -272,6 +354,24 @@ for (const group of document.querySelectorAll('.segments')) {
     settings[group.dataset.setting] = event.target.value;
     if (group.dataset.setting === 'language') showLanguage();
     showAll();
+    save();
+  });
+}
+
+for (const button of document.querySelectorAll('[data-shortcut]')) {
+  button.addEventListener('click', () => {
+    // WebKit does not focus a button that is clicked.
+    button.focus();
+    startRecording(button.dataset.shortcut);
+  });
+  button.addEventListener('keydown', recordKeys);
+  button.addEventListener('blur', stopRecording);
+}
+for (const button of document.querySelectorAll('[data-remove]')) {
+  button.addEventListener('click', () => {
+    settings.shortcuts[button.dataset.remove] = null;
+    setText($('shortcut-error'), '');
+    showShortcuts();
     save();
   });
 }
@@ -492,5 +592,6 @@ invoke('snapshot').then(async (state) => {
   showListening();
   showUnlocked();
   showAll();
+  pauseShortcuts(false);
   await Promise.all([loadMicrophones(), loadFonts(), loadProvider()]);
 });

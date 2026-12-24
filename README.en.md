@@ -137,7 +137,7 @@ Until this is set up, the app only shows the original.
    - **Import…** adds the terms of a CSV file (UTF-8, two columns: original and translation) without clearing your dictionary. Blank and duplicate terms are skipped. When a term is already there with another translation, you are asked whether to keep yours or use the imported one.
 5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
    - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
-   - **Conversation History**: the AI reads the last 0 to 30 translated captions (3 by default) as one conversation, to tell who “he” is, correct misheard words and keep wording consistent. More captions may make replies slower and cost more. They are kept in memory only, and cleared when you start listening again or change the translation language, a prompt or the dictionary.
+   - **Conversation History**: the AI reads the last 0 to 30 translated captions (3 by default) as one conversation, to tell who “he” is, correct misheard words and keep wording consistent. More captions may make replies slower and cost more. They are kept in memory only, and cleared when you start listening again or change the translation language, a prompt or the dictionary. Each caption is only sent again to the server and model that translated it, so switching does not pass old ones on.
    - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
 
 ### Voice input
@@ -180,7 +180,7 @@ Good to know:
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
 - How well it works depends on the model chosen under **LLM**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
 - Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
-- It uses the same speech engine and microphone as the captions. The two can run at the same time. What you dictate then also appears in the captions, and in their recording or transcript if you save those. With Qwen3-ASR, the model is loaded twice and needs twice the memory.
+- It uses the same speech engine and microphone as the captions. The two can run at the same time. What you dictate then also appears in the captions, and in their recording or transcript if you save those, so take care when sharing your screen. If the source includes computer audio and you use Qwen3-ASR, the model is loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.
 - It does not work in password fields. If you switch to another app before a phrase has been typed, or the cursor is not in a text field, voice input ends and you can copy the rest from **Recent**.
 
@@ -200,7 +200,8 @@ Good to know:
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with as many earlier captions and their translations as you chose under **Conversation History** (3 by default), your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac: even with caption translation on, captions show only the original while you dictate and are not sent. What others say in that time is not translated either.
+- Get people's consent before translating what they say, as it is sent to the LLM provider.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 

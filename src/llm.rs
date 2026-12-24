@@ -82,6 +82,11 @@ pub struct Endpoint {
 }
 
 impl Endpoint {
+    /// Who gets to see what is sent: another model can belong to another company.
+    pub fn receiver(&self) -> String {
+        format!("{} {}", self.url.trim_end_matches('/'), self.model)
+    }
+
     /// Keys are marked sensitive so they never show up in debug output.
     fn authorize(&self, request: RequestBuilder) -> RequestBuilder {
         match (&self.key, self.provider) {

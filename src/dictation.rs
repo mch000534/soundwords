@@ -37,6 +37,8 @@ const SILENCE: Duration = Duration::from_secs(30);
 const LOADING: Duration = Duration::from_secs(5 * 60);
 /// How long to wait for the speech model once the user has finished.
 const PREPARATION: Duration = Duration::from_secs(20);
+/// How far captions can be behind the microphone.
+const LAG: Duration = Duration::from_secs(2);
 /// How long the LLM may take.
 const PATIENCE: Duration = Duration::from_secs(120);
 const RECENT: usize = 20;
@@ -142,16 +144,40 @@ pub struct Recent {
     pub text: String,
 }
 
+/// When the user dictated without AI mode, next to captions that may have heard it as well.
+#[derive(Default)]
+struct Confidence {
+    recordings: usize,
+    ended: Option<Instant>,
+}
+
 #[derive(Default)]
 pub struct Dictation {
     active: Mutex<Option<Active>>,
     recent: Mutex<VecDeque<Recent>>,
+    confidence: Mutex<Confidence>,
     next: AtomicU64,
 }
 
 impl Dictation {
     pub fn busy(&self) -> bool {
         self.active.lock().unwrap().is_some()
+    }
+
+    fn confide(&self, on: bool) {
+        let mut confidence = self.confidence.lock().unwrap();
+        if on {
+            confidence.recordings += 1;
+        } else {
+            confidence.recordings -= 1;
+            confidence.ended = Some(Instant::now());
+        }
+    }
+
+    /// Whether a caption that is finished now, and began then, can have something said in confidence.
+    pub fn overheard(&self, since: Instant) -> bool {
+        let confidence = self.confidence.lock().unwrap();
+        confidence.recordings > 0 || confidence.ended.is_some_and(|ended| ended + LAG > since)
     }
 
     pub fn recent(&self) -> Vec<Recent> {
@@ -353,13 +379,14 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
     shortcuts::set_escape(app, true);
     tray::sync(app);
     let app = app.clone();
-    thread::spawn(move || record(&app, id, &config, &stop, phrases, typist));
+    thread::spawn(move || record(&app, id, mode, &config, &stop, phrases, typist));
     Ok(())
 }
 
 fn record(
     app: &AppHandle,
     id: u64,
+    mode: Mode,
     config: &Config,
     stop: &AtomicBool,
     phrases: UnboundedSender<Phrase>,
@@ -385,8 +412,16 @@ fn record(
         });
     };
     let relay = state.relay.lock().unwrap().clone();
-    let shared = listen_along(&relay, stop, &mut on_speech).transpose();
-    let listened = shared.unwrap_or_else(|| listen(config, stop, &mut on_speech));
+    let shared = listen_along(&relay, mode, stop, &mut on_speech).transpose();
+    let listened = shared.unwrap_or_else(|| {
+        if mode == Mode::Ai {
+            return listen(config, stop, &mut on_speech);
+        }
+        state.dictation.confide(true);
+        let listened = listen(config, stop, &mut on_speech);
+        state.dictation.confide(false);
+        listened
+    });
     drop(phrases);
     state.dictation.update(id, |active| {
         active.phase = Phase::Processing;
@@ -450,11 +485,12 @@ pub enum End {
 /// before the user does.
 fn listen_along(
     relay: &Relay,
+    mode: Mode,
     stop: &AtomicBool,
     on_speech: &mut dyn FnMut(Speech),
 ) -> Result<Option<End>> {
     let leave = Arc::new(AtomicBool::new(false));
-    let Some(events) = relay.join(leave.clone()) else {
+    let Some(events) = relay.join(leave.clone(), mode == Mode::Original) else {
         return Ok(None);
     };
     let mut end = End::Asked;
@@ -911,7 +947,9 @@ async fn rewrite(
         "未設定 LLM，請在設定的「LLM」填寫",
         "No LLM is set up. Add one under LLM in Settings.",
     ))?;
-    let conversation = state.history.before(caption, settings.history);
+    let conversation = state
+        .history
+        .before(caption, settings.history, &endpoint.receiver());
     let system = instructions(
         &settings.guide().glossary,
         &settings.instructions(),
@@ -955,7 +993,16 @@ const NOTHING: &str = "∅";
 /// Starts a reply that is a new version of what was typed.
 const REPLACE: &str = "<replace>";
 
+/// Leaves out control characters, which could work as commands when pasted into a terminal.
+fn printable(reply: &str) -> String {
+    reply
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace(|c: char| c.is_control() && c != '\n' && c != '\t', "")
+}
+
 fn read_reply(reply: &str, material: &Material) -> Reply {
+    let reply = printable(reply);
     let reply = reply.trim();
     if reply == NOTHING {
         return Reply::Nothing;
@@ -1172,6 +1219,26 @@ mod tests {
         ] {
             assert_eq!(read_reply(reply, &material), expected, "{reply}");
         }
+    }
+
+    #[test]
+    fn replies_cannot_control_a_terminal() {
+        assert_eq!(
+            printable("一\u{1b}[201~\r\n二\t三\u{7}\u{9b}\r四"),
+            "一[201~\n二\t三\n四"
+        );
+    }
+
+    #[test]
+    fn captions_next_to_a_confidential_recording_are_known() {
+        let dictation = Dictation::default();
+        let before = Instant::now();
+        assert!(!dictation.overheard(before));
+        dictation.confide(true);
+        assert!(dictation.overheard(Instant::now()));
+        dictation.confide(false);
+        assert!(dictation.overheard(before));
+        assert!(!dictation.overheard(Instant::now() + LAG));
     }
 
     #[test]

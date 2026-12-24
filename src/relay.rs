@@ -16,7 +16,11 @@ pub const TAIL: Duration = Duration::from_millis(300);
 
 /// Where guests ask to join one session of the captions.
 #[derive(Clone, Default)]
-pub struct Relay(Arc<Mutex<Door>>);
+pub struct Relay {
+    door: Arc<Mutex<Door>>,
+    /// See `confidential`.
+    confidential: Arc<AtomicBool>,
+}
 
 #[derive(Default)]
 struct Door {
@@ -27,6 +31,8 @@ struct Door {
 struct Guest {
     events: Sender<Event>,
     leave: Arc<AtomicBool>,
+    /// What the guest hears must stay on this Mac.
+    confidential: bool,
     stage: Stage,
 }
 
@@ -44,8 +50,8 @@ enum Stage {
 impl Relay {
     /// Passes on what is said from now until `leave` is set, and then closes the channel. If it closes
     /// before that, the captions have stopped. Returns `None` if they cannot be shared right now.
-    pub fn join(&self, leave: Arc<AtomicBool>) -> Option<Receiver<Event>> {
-        let mut door = self.0.lock().unwrap();
+    pub fn join(&self, leave: Arc<AtomicBool>, confidential: bool) -> Option<Receiver<Event>> {
+        let mut door = self.door.lock().unwrap();
         if !door.open {
             return None;
         }
@@ -53,9 +59,16 @@ impl Relay {
         door.waiting = Some(Guest {
             events,
             leave,
+            confidential,
             stage: Stage::Joining,
         });
         Some(receiver)
+    }
+
+    /// Whether the caption that the session emits right now has what a guest said in confidence. Ask on
+    /// the session's thread.
+    pub fn confidential(&self) -> bool {
+        self.confidential.load(Ordering::Relaxed)
     }
 }
 
@@ -72,12 +85,12 @@ impl Host {
 
     /// Lets guests in, once the engine is listening.
     pub fn open(&self) {
-        self.relay.0.lock().unwrap().open = true;
+        self.relay.door.lock().unwrap().open = true;
     }
 
     /// Call this before each poll of the engine.
     pub fn prepare(&mut self, engine: &mut dyn Engine) {
-        if let Some(guest) = self.relay.0.lock().unwrap().waiting.take() {
+        if let Some(guest) = self.relay.door.lock().unwrap().waiting.take() {
             engine.cut(EARLY);
             self.guest = Some(guest);
         }
@@ -95,10 +108,17 @@ impl Host {
         }
     }
 
+    /// Call this with each event before anyone else gets it.
     pub fn pass_on(&self, event: &Event) {
-        if let Some(guest) = &self.guest
-            && guest.stage != Stage::Joining
-        {
+        let guest = self
+            .guest
+            .as_ref()
+            .filter(|guest| guest.stage != Stage::Joining);
+        let confidential = guest.is_some_and(|guest| guest.confidential);
+        self.relay
+            .confidential
+            .store(confidential, Ordering::Relaxed);
+        if let Some(guest) = guest {
             let _ = guest.events.send(event.clone());
         }
     }
@@ -121,7 +141,8 @@ impl Host {
 
 impl Drop for Host {
     fn drop(&mut self) {
-        *self.relay.0.lock().unwrap() = Door::default();
+        *self.relay.door.lock().unwrap() = Door::default();
+        self.relay.confidential.store(false, Ordering::Relaxed);
     }
 }
 
@@ -170,7 +191,10 @@ mod tests {
     fn a_guest_hears_only_what_is_said_during_the_visit() {
         let relay = Relay::default();
         let leave = Arc::new(AtomicBool::new(false));
-        assert!(relay.join(leave.clone()).is_none(), "not listening yet");
+        assert!(
+            relay.join(leave.clone(), true).is_none(),
+            "not listening yet"
+        );
 
         let mut host = Host::new(relay.clone());
         host.open();
@@ -179,10 +203,11 @@ mod tests {
             ..Fake::default()
         };
         step(&mut host, &mut engine);
-        let events = relay.join(leave.clone()).unwrap();
+        let events = relay.join(leave.clone(), true).unwrap();
         step(&mut host, &mut engine);
         step(&mut host, &mut engine);
         assert!(events.try_recv().is_err(), "the caption from before");
+        assert!(!relay.confidential());
 
         engine.text = "我說".into();
         step(&mut host, &mut engine);
@@ -193,8 +218,10 @@ mod tests {
         engine.text = "我說完".into();
         step(&mut host, &mut engine);
         step(&mut host, &mut engine);
+        assert!(relay.confidential(), "the last caption of the guest");
         engine.text = "之後".into();
         step(&mut host, &mut engine);
+        assert!(!relay.confidential());
         assert_eq!(engine.cuts, [EARLY, 0]);
         let heard: Vec<Event> = events.iter().collect();
         assert_eq!(heard.first(), Some(&Event::Partial("我說".into())));
@@ -206,9 +233,9 @@ mod tests {
         let relay = Relay::default();
         let host = Host::new(relay.clone());
         host.open();
-        let events = relay.join(Arc::default()).unwrap();
+        let events = relay.join(Arc::default(), false).unwrap();
         drop(host);
         assert!(events.recv().is_err());
-        assert!(relay.join(Arc::default()).is_none());
+        assert!(relay.join(Arc::default(), false).is_none());
     }
 }

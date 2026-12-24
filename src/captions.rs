@@ -8,6 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
+use crate::audio::Source;
 use crate::engine::Event;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
@@ -91,8 +92,13 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         let state = app.state::<State>();
-        let mut id = state.next_caption();
-        let result = session::run(&config, &stop, &mut |event| show(&app, &mut id, event));
+        let mut heard = Heard {
+            id: state.next_caption(),
+            since: Instant::now(),
+            relay: config.relay.clone(),
+            microphone: config.source != Source::System,
+        };
+        let result = session::run(&config, &stop, &mut |event| show(&app, &mut heard, event));
         if let Err(error) = result {
             app::notify_error(&app, &error);
         }
@@ -133,8 +139,25 @@ pub fn stop(app: &AppHandle) {
     }
 }
 
-fn show(app: &AppHandle, id: &mut u64, event: Event) {
+/// The caption that is being heard.
+struct Heard {
+    id: u64,
+    /// When the one before it ended.
+    since: Instant,
+    relay: Relay,
+    microphone: bool,
+}
+
+impl Heard {
+    /// Whether it can have something that was dictated without AI mode, which must stay on this Mac.
+    fn confidential(&self, state: &State) -> bool {
+        self.relay.confidential() || self.microphone && state.dictation.overheard(self.since)
+    }
+}
+
+fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
     let state = app.state::<State>();
+    let id = heard.id;
     match event {
         Event::Installing => app::notify(
             app,
@@ -170,7 +193,7 @@ fn show(app: &AppHandle, id: &mut u64, event: Event) {
             let _ = app.emit(
                 "caption",
                 Caption {
-                    id: *id,
+                    id,
                     text: &text,
                     finished: false,
                     translating: false,
@@ -178,21 +201,22 @@ fn show(app: &AppHandle, id: &mut u64, event: Event) {
             );
         }
         Event::Final(text) => {
-            let translator = translator(&state);
+            let translator = translator(&state).filter(|_| !heard.confidential(&state));
             let translating = translator.is_some();
             let _ = app.emit(
                 "caption",
                 Caption {
-                    id: *id,
+                    id,
                     text: &text,
                     finished: true,
                     translating,
                 },
             );
             if let Some((endpoint, guide)) = translator {
-                tauri::async_runtime::spawn(translate(app.clone(), *id, endpoint, guide, text));
+                tauri::async_runtime::spawn(translate(app.clone(), id, endpoint, guide, text));
             }
-            *id = state.next_caption();
+            heard.id = state.next_caption();
+            heard.since = Instant::now();
         }
         Event::Failed(reason) => app::notify(app, Notice::Error, &reason),
     }
@@ -211,7 +235,10 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
     let state = app.state::<State>();
     // Fast speech and a slow model must not pile up requests, each of which costs money.
     let _turn = state.translating.acquire().await;
-    let history = state.history.before(id, state.settings().history);
+    let receiver = endpoint.receiver();
+    let history = state
+        .history
+        .before(id, state.settings().history, &receiver);
     let result = state
         .llm
         .translate(&endpoint, &guide, &history, &source, |text| {
@@ -239,7 +266,7 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
                 source,
                 translation,
             };
-            state.history.add(id, exchange);
+            state.history.add(id, receiver, exchange);
         }
         Err(error) => {
             let _ = app.emit(

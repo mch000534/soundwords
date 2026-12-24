@@ -151,6 +151,10 @@ const ENGLISH = {
   '譯法': 'Translation',
   '指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。':
     'Set how names, places or terms are translated, e.g. “港鐵 → MTR”. A term is used once both sides are filled in, starting with the next caption. After changing the translation language, check that your terms still fit.',
+  '翻譯其他人的說話前，請先告訴對方並取得同意，因為內容會傳送給 LLM 供應商。':
+    'Before translating what other people say, tell them and get their consent, as it is sent to the LLM provider.',
+  '開着字幕時，你口述的內容也會顯示在字幕，分享螢幕時請留意；開啟了保存錄音或文字的話，也會一併保存。關閉 AI 模式後，口述期間的字幕只顯示原文，不會傳送去翻譯。':
+    'While captions are on, what you dictate also appears in them, so take care when sharing your screen. If you save recordings or text, it is saved too. With AI mode off, captions show only the original while you dictate, and are not sent for translation.',
   '系統提示詞': 'System Prompt',
   '歷史對話': 'Conversation History',
   '參考之前的字幕': 'Refer to earlier captions',

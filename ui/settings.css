@@ -11,6 +11,9 @@
   --fill: #2f5fd0;
   --fill-active: #c02626;
   --danger: #c02626;
+  --switch-on: #1d1d1f;
+  --switch-off: #c4c4ca;
+  --knob-on: #fff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +26,9 @@
     --control: rgb(255 255 255 / 0.1);
     --accent: #5b8cff;
     --danger: #ff6b6b;
+    --switch-on: #ececf1;
+    --switch-off: #47474d;
+    --knob-on: #1b1b1e;
   }
 }
 
@@ -405,6 +411,47 @@ input[type="range"] {
   flex: 1;
   width: 230px;
   accent-color: var(--accent);
+}
+
+input[type="checkbox"] {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  margin: 0;
+  padding: 2.5px;
+  border-radius: 12px;
+  background: var(--switch-off);
+  appearance: none;
+  transition: background 0.18s;
+}
+
+input[type="checkbox"]::before {
+  display: block;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  content: "";
+  transition:
+    transform 0.18s,
+    background 0.18s;
+}
+
+input[type="checkbox"]:checked {
+  background: var(--switch-on);
+}
+
+input[type="checkbox"]:checked::before {
+  background: var(--knob-on);
+  transform: translateX(16px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"],
+  input[type="checkbox"]::before {
+    transition: none;
+  }
 }
 
 input[type="color"] {

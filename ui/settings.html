@@ -149,7 +149,7 @@
 
       <div class="panel" role="tabpanel" id="dictation" aria-labelledby="tab-dictation" hidden>
         <section>
-          <label class="row"><span>啟用語音輸入</span><input id="dictation-enabled" type="checkbox" /></label>
+          <label class="row"><span>啟用語音輸入</span><input id="dictation-enabled" type="checkbox" role="switch" /></label>
           <p class="note">在任何 App 的文字欄按一下 Control 鍵（⌃），游標旁出現圖示就可以說話。每次停頓，文字就會輸入，然後繼續聽。再按一下 Control 鍵，或 30 秒沒有說話就結束。也可以按住 Control 鍵來說，放開才輸入。按 Esc 結束，並放棄未輸入的文字。</p>
           <div class="row" id="typing-permission" hidden>
             <span class="error">需要「輔助使用」權限才能輸入文字</span>
@@ -159,13 +159,13 @@
         <div id="dictation-settings">
           <h2>模式</h2>
           <section>
-            <label class="row"><span>AI 模式</span><input id="dictation-ai" type="checkbox" /></label>
+            <label class="row"><span>AI 模式</span><input id="dictation-ai" type="checkbox" role="switch" /></label>
             <p class="note" id="dictation-ai-note"></p>
             <p class="note" id="dictation-sharing"></p>
           </section>
           <h2>最近輸入</h2>
           <section>
-            <label class="row"><span>保留最近輸入</span><input id="keep-recent" type="checkbox" /></label>
+            <label class="row"><span>保留最近輸入</span><input id="keep-recent" type="checkbox" role="switch" /></label>
             <p class="note">只保留最近 20 次，結束 App 就會清除，不會寫入磁碟。關閉後，仍會保留未能輸入的文字，以免遺失。</p>
             <div id="recent" hidden></div>
             <div class="row" id="recent-clear-row" hidden>
@@ -320,8 +320,8 @@
 
       <div class="panel" role="tabpanel" id="recording" aria-labelledby="tab-recording" hidden>
         <section>
-          <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" /></label>
-          <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" /></label>
+          <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" role="switch" /></label>
+          <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" role="switch" /></label>
           <p class="note">預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，不包括譯文。檔案只會留在本機，設定由下一次開始收音生效。</p>
           <p class="note">錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。</p>
         </section>

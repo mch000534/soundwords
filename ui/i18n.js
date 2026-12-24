@@ -146,7 +146,9 @@ const ENGLISH = {
   '全部清除': 'Clear All',
   '複製': 'Copy',
   '已複製': 'Copied',
-  'AI 模式會把你說的文字、選取或剛輸入的文字和翻譯詞典傳送到：': 'AI mode sends the text you said, the text you selected or just typed and your dictionary to: ',
+  '例如：一律用書面語，語氣要有禮貌。': 'e.g. Always use written Chinese and a polite tone.',
+  '可留空。內容會附加在 AI 模式的內建規則之後，每次輸入都會使用；說話時提出的要求優先。': 'Optional. Added after AI mode’s built-in rules and used every time. What you ask for while speaking comes first.',
+  'AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, your dictionary and your system prompt to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
   '。供應商在「翻譯」分頁更改。錄音不會傳送。': '. Change the provider under Translation. Audio is never sent.',
 

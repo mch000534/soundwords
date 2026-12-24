@@ -56,6 +56,8 @@ pub struct Options {
     pub enabled: bool,
     /// Whether to use `Mode::Ai`, once an LLM is set up.
     pub ai: bool,
+    /// The user's own instructions for `Mode::Ai`.
+    pub prompt: String,
     pub keep_recent: bool,
 }
 
@@ -64,6 +66,7 @@ impl Default for Options {
         Self {
             enabled: false,
             ai: true,
+            prompt: String::new(),
             keep_recent: true,
         }
     }
@@ -841,7 +844,11 @@ async fn rewrite(app: &AppHandle, source: &str, material: &Material) -> Result<R
         "未設定 LLM，請在設定的「翻譯」填寫",
         "No LLM is set up. Add one under Translation in Settings.",
     ))?;
-    let system = instructions(&settings.guide().glossary, material);
+    let system = instructions(
+        &settings.guide().glossary,
+        &settings.dictation.prompt,
+        material,
+    );
     let message = message(source, material);
     let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
     let reply = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
@@ -900,7 +907,7 @@ fn framed(new: &str, old: &str) -> String {
 }
 
 /// The system prompt for AI mode.
-fn instructions(glossary: &[Term], material: &Material) -> String {
+fn instructions(glossary: &[Term], prompt: &str, material: &Material) -> String {
     let mut system = include_str!("prompts/dictation.md").trim_end().to_owned();
     let more = match material {
         Material::Nothing => "",
@@ -919,6 +926,15 @@ fn instructions(glossary: &[Term], material: &Material) -> String {
              language. Never mention terms that were not said.\n",
         );
         system.push_str(&llm::dictionary(glossary));
+    }
+    let prompt = prompt.trim();
+    if !prompt.is_empty() {
+        system.push_str(
+            "\n\nThe user has set the following instructions for everything they dictate. Where these differ \
+             from the rules above on wording, language and style, follow these. What the user says in the \
+             speech itself comes before both. The rules on what to reply with still apply.\n\n",
+        );
+        system.push_str(prompt);
     }
     system
 }
@@ -1014,12 +1030,21 @@ mod tests {
 
     #[test]
     fn the_llm_gets_the_dictionary() {
-        assert!(!instructions(&[], &Material::Nothing).contains("dictionary, one"));
+        assert!(!instructions(&[], " ", &Material::Nothing).contains("dictionary, one"));
         let term = Term {
             source: "港鐵".into(),
             translation: "MTR".into(),
         };
-        assert!(instructions(&[term], &Material::Selected("x".into())).ends_with("\n\n港鐵 → MTR"));
+        assert!(
+            instructions(&[term], "", &Material::Selected("x".into())).ends_with("\n\n港鐵 → MTR")
+        );
+    }
+
+    #[test]
+    fn the_users_own_instructions_come_last() {
+        let system = instructions(&[], " 用書面語。\n", &Material::Nothing);
+        assert!(system.ends_with("still apply.\n\n用書面語。"));
+        assert!(!instructions(&[], " ", &Material::Nothing).contains("has set the following"));
     }
 
     #[test]

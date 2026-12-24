@@ -198,6 +198,11 @@
           <section>
             <label class="row"><span>AI 模式</span><input id="dictation-ai" type="checkbox" /></label>
             <p class="note" id="dictation-ai-note"></p>
+            <div class="row tall" id="dictation-prompt-row">
+              <label for="dictation-prompt">系統提示詞</label>
+              <textarea id="dictation-prompt" rows="4" spellcheck="false" placeholder="例如：一律用書面語，語氣要有禮貌。"></textarea>
+            </div>
+            <p class="note" id="dictation-prompt-note">可留空。內容會附加在 AI 模式的內建規則之後，每次輸入都會使用；說話時提出的要求優先。</p>
             <p class="note" id="dictation-sharing"></p>
           </section>
           <h2>最近輸入</h2>

@@ -147,6 +147,8 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 - If the AI fails, or you press a key or click meanwhile, the selected text is left as it was.
 - Some apps, such as VS Code and Google Docs, do not share their selection, so it is copied through the clipboard, which is then put back. Clipboard managers may record it.
 
+**Standing instructions**: write them in **System prompt** under **AI mode**, such as “Always use written Chinese and a polite tone”. They are used every time, but what you ask for while speaking comes first. This prompt is separate from the one under **Translation**.
+
 Good to know:
 
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
@@ -172,7 +174,7 @@ Good to know:
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session and your dictionary to the LLM provider you chose. With AI mode off, everything stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, your dictionary and AI mode's system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 

@@ -163,7 +163,8 @@ async function showDictation() {
   $('dictation-settings').hidden = !dictation.enabled;
   $('dictation-ai').checked = dictation.ai;
   setText($('dictation-ai-note'), AI_NOTES[dictation.ai]);
-  $('dictation-sharing').hidden = !dictation.ai;
+  $('dictation-prompt').value = dictation.prompt;
+  for (const id of ['dictation-prompt-row', 'dictation-prompt-note', 'dictation-sharing']) $(id).hidden = !dictation.ai;
   $('keep-recent').checked = dictation.keep_recent;
   showTypingPermission();
 }
@@ -227,7 +228,7 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字、選取或剛輸入的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
@@ -580,6 +581,10 @@ $('dictation-enabled').addEventListener('change', async (event) => {
 $('dictation-ai').addEventListener('change', (event) => {
   settings.dictation.ai = event.target.checked;
   showDictation();
+  save();
+});
+$('dictation-prompt').addEventListener('input', (event) => {
+  settings.dictation.prompt = event.target.value;
   save();
 });
 $('keep-recent').addEventListener('change', (event) => {

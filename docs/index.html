@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>有聲有字：廣東話語音轉文字</title>
+    <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部喺你部 Mac 度做。" />
+    <meta property="og:title" content="有聲有字" />
+    <meta property="og:description" content="你講，佢寫。專為廣東話而設嘅 macOS 語音轉文字 App。" />
+    <link rel="icon" href="icon.png" />
+    <style>
+      /* Chiron GoRound TC (SIL Open Font License, see fonts/OFL.txt), with only the characters of the headings. */
+      @font-face {
+        font-family: "Heading";
+        src: url("fonts/heading.woff2") format("woff2");
+        font-weight: 400 900;
+        font-display: swap;
+      }
+
+      :root {
+        color-scheme: light;
+        --tile: #dfece5;
+        --tile-light: #eff6f2;
+        --grout: #c3d8cd;
+        --ink: #11291f;
+        --soft: #446055;
+        --green: #0c6a4c;
+        --red: #d6312b;
+        --white: #fff;
+        --heading: "Heading", "PingFang HK", "Noto Sans HK", sans-serif;
+        --body: -apple-system, "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+        --gap: clamp(72px, 11vw, 136px);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        background: var(--tile-light);
+        color: var(--ink);
+        font: 17px/1.75 var(--body);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+
+      :focus-visible {
+        outline: 3px solid var(--red);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+
+      .wrap {
+        width: min(1080px, 100% - 40px);
+        margin-inline: auto;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      h2,
+      h3 {
+        font-family: var(--heading);
+        font-weight: 800;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+
+      h2 {
+        font-size: clamp(34px, 5.4vw, 60px);
+      }
+
+      h3 {
+        font-size: clamp(25px, 3vw, 34px);
+      }
+
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 20px 0;
+        font-size: 15px;
+      }
+
+      nav > a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+
+      nav img {
+        width: 30px;
+        height: 30px;
+      }
+
+      nav div {
+        display: flex;
+        gap: clamp(14px, 3vw, 28px);
+      }
+
+      nav div a {
+        text-decoration: none;
+      }
+
+      nav div a:hover {
+        text-decoration: underline;
+      }
+
+      /* The name of the app, each character under the pitch it is spoken with. */
+      .top {
+        background: var(--tile);
+      }
+
+      .name {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        padding-top: clamp(20px, 4vw, 44px);
+        font: 900 clamp(76px, 21.5vw, 244px) / 1.05 var(--heading);
+        text-align: center;
+      }
+
+      .name svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        margin-bottom: clamp(4px, 1.5vw, 18px);
+        overflow: visible;
+      }
+
+      .levels {
+        stroke: var(--grout);
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+      }
+
+      .pitch {
+        fill: none;
+        stroke: var(--red);
+        stroke-width: 6;
+        stroke-linecap: round;
+        stroke-dasharray: 1;
+      }
+
+      .intro {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: end;
+        gap: 32px;
+        padding: clamp(28px, 5vw, 56px) 0 clamp(48px, 7vw, 84px);
+      }
+
+      .intro strong {
+        display: block;
+        margin-bottom: 10px;
+        font: 800 clamp(30px, 4.4vw, 48px) / 1.2 var(--heading);
+      }
+
+      .intro p {
+        max-width: 30em;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 14px 30px;
+        border-radius: 999px;
+        background: var(--green);
+        color: var(--white);
+        font-size: 18px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+
+      .button:hover {
+        background: #084e38;
+      }
+
+      .fine {
+        color: var(--soft);
+        font-size: 14px;
+      }
+
+      .get {
+        text-align: center;
+      }
+
+      .get .fine {
+        margin-top: 10px;
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .pitch {
+          animation: speak 0.42s ease-out backwards;
+        }
+
+        .name span {
+          display: block;
+          animation: write 0.35s ease-out backwards;
+        }
+
+        .name div:nth-child(2) :is(.pitch, span) {
+          --turn: 0.45s;
+        }
+
+        .name div:nth-child(3) :is(.pitch, span) {
+          --turn: 0.9s;
+        }
+
+        .name div:nth-child(4) :is(.pitch, span) {
+          --turn: 1.35s;
+        }
+
+        .pitch {
+          animation-delay: calc(0.25s + var(--turn, 0s));
+        }
+
+        .name span {
+          animation-delay: calc(0.5s + var(--turn, 0s));
+        }
+      }
+
+      @keyframes speak {
+        from {
+          stroke-dashoffset: 1;
+          opacity: 0;
+        }
+        1% {
+          opacity: 1;
+        }
+      }
+
+      @keyframes write {
+        from {
+          opacity: 0;
+          transform: translateY(-0.08em);
+        }
+      }
+
+      /* What the lines above mean. */
+      .tones {
+        padding: var(--gap) 0;
+      }
+
+      .tones > p {
+        max-width: 34em;
+        margin-top: 16px;
+      }
+
+      .tones ol {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        margin: 40px 0 0;
+        padding: 0;
+        list-style: none;
+        text-align: center;
+      }
+
+      .tones b {
+        display: block;
+        margin-top: 8px;
+        font: 800 clamp(34px, 6vw, 64px) / 1.2 var(--heading);
+      }
+
+      .tones svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+
+      /* The three things it does. */
+      .feature {
+        display: grid;
+        grid-template-columns: 5fr 7fr;
+        align-items: center;
+        gap: clamp(28px, 6vw, 80px);
+        padding: clamp(40px, 6vw, 68px) 0;
+        border-top: 1px solid var(--grout);
+      }
+
+      .feature p {
+        margin-top: 14px;
+      }
+
+      .feature .fine {
+        margin-top: 10px;
+      }
+
+      .demo {
+        margin: 0;
+        padding: clamp(20px, 3.5vw, 36px);
+        border-radius: 14px;
+        background: var(--tile);
+      }
+
+      .screen {
+        display: grid;
+        align-content: end;
+        min-height: 270px;
+        background: var(--ink);
+        color: var(--white);
+        text-align: center;
+      }
+
+      .screen p {
+        margin: 0;
+        font-size: clamp(20px, 2.6vw, 28px);
+        font-weight: 600;
+        line-height: 1.45;
+      }
+
+      .screen p + p {
+        color: #ffe08a;
+        font-size: clamp(16px, 2vw, 21px);
+      }
+
+      .typed dt {
+        color: var(--soft);
+        font-size: 14px;
+      }
+
+      .typed dl {
+        margin: 0;
+      }
+
+      .typed dd {
+        margin: 2px 0 0;
+        font-size: clamp(18px, 2.2vw, 22px);
+      }
+
+      .typed dd + dt {
+        margin-top: 22px;
+      }
+
+      .typed dd:last-child {
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: var(--white);
+        font-weight: 600;
+      }
+
+      .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        margin-left: 3px;
+        background: var(--red);
+        vertical-align: -0.18em;
+      }
+
+      .srt {
+        overflow-x: auto;
+        font: 15px/1.7 ui-monospace, "SF Mono", Menlo, "PingFang HK", monospace;
+        white-space: pre;
+      }
+
+      .srt i {
+        color: var(--green);
+        font-style: normal;
+      }
+
+      /* Privacy */
+      .private {
+        margin-top: var(--gap);
+        padding: var(--gap) 0;
+        background: var(--green);
+        color: var(--white);
+      }
+
+      .private .wrap {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: clamp(28px, 6vw, 80px);
+      }
+
+      .private p + p {
+        margin-top: 16px;
+      }
+
+      .private :focus-visible {
+        outline-color: var(--white);
+      }
+
+      .more {
+        padding: var(--gap) 0;
+      }
+
+      .more dl {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px clamp(28px, 6vw, 80px);
+        margin: 40px 0 0;
+      }
+
+      .more dt {
+        font-weight: 600;
+        font-size: 19px;
+      }
+
+      .more dd {
+        margin: 4px 0 0;
+        color: var(--soft);
+      }
+
+      .install {
+        padding: var(--gap) 0;
+        background: var(--tile);
+      }
+
+      .install ol {
+        max-width: 38em;
+        margin: 28px 0 32px;
+        padding-left: 1.4em;
+      }
+
+      .install li + li {
+        margin-top: 12px;
+      }
+
+      .install li::marker {
+        color: var(--red);
+        font-weight: 700;
+      }
+
+      .install .fine {
+        max-width: 44em;
+        margin-top: 24px;
+      }
+
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 24px;
+        padding: 28px 0 40px;
+      }
+
+      @media (max-width: 760px) {
+        .intro,
+        .feature,
+        .private .wrap,
+        .more dl {
+          grid-template-columns: 1fr;
+        }
+
+        .get {
+          justify-self: start;
+          text-align: start;
+        }
+
+        .tones ol {
+          grid-template-columns: repeat(3, 1fr);
+          row-gap: 28px;
+        }
+
+        .screen {
+          min-height: 200px;
+        }
+      }
+
+      @media (max-width: 420px) {
+        nav > a span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <nav aria-label="主選單">
+          <a href="#top"><img src="icon.png" alt="" /><span>有聲有字</span></a>
+          <div>
+            <a href="#features">做到乜</a>
+            <a href="#private">私隱</a>
+            <a href="#install">安裝</a>
+            <a href="https://github.com/mch000534/subtitle">GitHub</a>
+          </div>
+        </nav>
+
+        <h1 class="name" id="top" aria-label="有聲有字">
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span>有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg>
+            <span>聲</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg>
+            <span>有</span>
+          </div>
+          <div aria-hidden="true">
+            <svg viewBox="0 0 100 60"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg>
+            <span>字</span>
+          </div>
+        </h1>
+
+        <div class="intro">
+          <p><strong>你講，佢寫。</strong>專為廣東話而設嘅 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄，都喺你部 Mac 度聽。</p>
+          <div class="get">
+            <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">免費下載</a>
+            <p class="fine">macOS 26 或以上，Apple silicon</p>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="tones wrap">
+        <h2>差少少，就係第二個字。</h2>
+        <p>廣東話有六個調，同一個音，高低唔同，意思就唔同。上面嗰幾條紅線，就係「有聲有字」四個字讀出嚟嘅高低。</p>
+        <ol>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 6H78" /></svg><b>詩</b></li>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C48 42 60 28 78 6" /></svg><b>史</b></li>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 30H78" /></svg><b>試</b></li>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 44 58 50 78 54" /></svg><b>時</b></li>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b>市</b></li>
+          <li><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b>事</b></li>
+        </ol>
+      </section>
+
+      <div class="wrap" id="features">
+        <section class="feature">
+          <div>
+            <h3>一路講，一路出字幕</h3>
+            <p>開會、睇片、傾視像，字幕即刻浮喺畫面上面。可以放頂、放底，或者擺喺左右兩邊，返轉頭睇之前講過乜。</p>
+            <p class="fine">聽咪高峰、聽部電腦播嘅聲，或者兩樣一齊聽。</p>
+          </div>
+          <figure class="demo screen" aria-label="字幕示範">
+            <p>佢哋話聽日先至得閒，<br />不如我哋而家去食嘢先啦</p>
+            <p>They’re only free tomorrow, so let’s go eat first.</p>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>撳一下 Control，唔使打字</h3>
+            <p>喺邊個 App 都得。你一停，字就入咗去。開咗 AI 模式，口窒窒、講錯改口都會幫你執好。</p>
+            <p class="fine">AI 模式要用你自己嘅 LLM；唔開嘅話，你講乜就寫乜。</p>
+          </div>
+          <figure class="demo typed" aria-label="語音輸入示範">
+            <dl>
+              <dt>你講</dt>
+              <dd>嗯……聽日三點開會，唔係唔係，四點先啱</dd>
+              <dt>佢寫</dt>
+              <dd>聽日四點開會。<span class="caret"></span></dd>
+            </dl>
+          </figure>
+        </section>
+
+        <section class="feature">
+          <div>
+            <h3>成個檔案掟入去，出返份稿</h3>
+            <p>錄音同影片都食得落。出逐字稿同 SRT 字幕，仲可以叫 LLM 幫手翻譯同做總結。</p>
+            <p class="fine">用 Apple 引擎，一個鐘嘅錄音大約一兩分鐘搞掂。</p>
+          </div>
+          <figure class="demo srt" aria-label="SRT 字幕示範" tabindex="0">1
+<i>00:00:00,000 --&gt; 00:00:03,680</i>
+今日我哋開會講下新功能嘅進度
+
+2
+<i>00:00:05,130 --&gt; 00:00:08,810</i>
+第一，字幕可以放喺左邊或者右邊</figure>
+        </section>
+      </div>
+
+      <section class="private" id="private">
+        <div class="wrap">
+          <h2>你把聲，留返喺你部 Mac。</h2>
+          <div>
+            <p>語音辨識全部喺本機做，段聲唔會上載去任何地方。唔使開戶口，都唔會收集你嘅資料。</p>
+            <p>開咗翻譯、AI 模式或者總結，先至會將<strong>文字</strong>傳去你自己揀嘅 LLM。唔想出街？用返部 Mac 上面嘅 Ollama 都得。</p>
+            <p><a href="https://github.com/mch000534/subtitle#資料與私隱">睇清楚會傳啲乜</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="more wrap">
+        <h2>仲有呢啲</h2>
+        <dl>
+          <div>
+            <dt>三款語音引擎</dt>
+            <dd>Apple 內置、Qwen3-ASR，或者喺 Hugging Face 揀你鍾意嘅 Qwen3-ASR 模型。</dd>
+          </div>
+          <div>
+            <dt>翻譯詞典</dt>
+            <dd>人名、地名、術語點譯，你話事。聽錯嘅中文名都可以執返正。</dd>
+          </div>
+          <div>
+            <dt>咪高峰敏感度同語音隔離</dt>
+            <dd>隔籬枱都收埋入去？校低敏感度，細聲啲嘅人聲就會略過。</dd>
+          </div>
+          <div>
+            <dt>唔同場合，唔同語氣</dt>
+            <dd>開會、寫電郵、睇戲，各有各嘅提示詞，自己加減都得。</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="install" id="install">
+        <div class="wrap">
+          <h2>三步就用得</h2>
+          <ol>
+            <li>下載個 zip，解壓之後將「有聲有字」擺入「應用程式」。</li>
+            <li>第一次開會俾 macOS 攔住，因為個 App 未經 Apple 公證。去「系統設定 › 私隱與保安」，撳「強制打開」。</li>
+            <li>允許用咪高峰，撳「開始收音」，然後開口講嘢。</li>
+          </ol>
+          <a class="button" href="https://github.com/mch000534/subtitle/releases/latest">免費下載</a>
+          <p class="fine">字幕、譯文同總結都係自動產生，有機會出錯，醫療、法律呢類重要決定唔好淨係靠佢。錄低或者翻譯人哋講嘢之前，記得問過對方。</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap fine">
+      <span>有聲有字，開源軟件，MIT 授權</span>
+      <a href="https://github.com/mch000534/subtitle">喺 GitHub 睇原始碼</a>
+    </footer>
+  </body>
+</html>

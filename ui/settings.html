@@ -106,15 +106,18 @@
               <input id="mlx-model" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit" />
             </label>
             <p class="note">貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。</p>
-            <div class="row" id="mlx-remove-row" hidden>
-              <span>模型已下載</span>
-              <button id="mlx-remove">刪除模型</button>
-            </div>
           </div>
           <p class="note error" id="engine-error" role="status"></p>
           <div class="row" id="model-download" hidden>
             <progress id="model-progress" value="0" max="1" aria-label="下載進度"></progress>
             <button id="model-install">下載模型</button>
+          </div>
+          <div class="row" id="model-folder" hidden>
+            <span>模型資料夾</span>
+            <div class="group">
+              <button id="model-open">在 Finder 打開</button>
+              <button id="mlx-remove">刪除模型</button>
+            </div>
           </div>
         </section>
       </div>

@@ -273,6 +273,7 @@ pub fn run() {
             commands::model_installed,
             commands::install_model,
             commands::remove_model,
+            commands::open_model_folder,
             commands::cancel_install,
             commands::set_unlocked,
             commands::pause_shortcuts,

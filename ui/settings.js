@@ -171,16 +171,18 @@ async function showEngine() {
   const custom = settings.engine === 'mlx';
   $('mlx-settings').hidden = !custom;
   $('mlx-model').value = settings.mlx_model;
+  // macOS keeps Apple's own model to itself.
+  $('model-folder').hidden = settings.engine === 'apple';
   setText($('engine-error'), '');
   if (!installing) setText($('model-install'), custom ? '下載模型' : '下載模型（約 880 MB）');
   try {
     const installed = await invoke('model_installed');
     $('model-download').hidden = installed && !installing;
-    $('mlx-remove-row').hidden = !custom || !installed || installing;
+    $('mlx-remove').hidden = !custom || !installed || installing;
   } catch (error) {
     // The link is not a model.
     $('model-download').hidden = !installing;
-    $('mlx-remove-row').hidden = true;
+    $('mlx-remove').hidden = true;
     setText($('engine-error'), error);
   }
 }
@@ -707,6 +709,14 @@ $('mlx-model').addEventListener('change', async (event) => {
   settings.mlx_model = event.target.value.trim();
   await saveNow();
   showEngine();
+});
+$('model-open').addEventListener('click', async () => {
+  try {
+    await saveNow();
+    await invoke('open_model_folder');
+  } catch (error) {
+    setText($('engine-error'), error);
+  }
 });
 $('mlx-remove').addEventListener('click', async () => {
   try {

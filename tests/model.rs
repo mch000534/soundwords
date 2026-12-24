@@ -6,6 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use sha2::{Digest, Sha256};
 use st_captions::model::{self, Archive};
+use st_captions::session::EngineKind;
+use st_captions::settings::Settings;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -214,4 +216,28 @@ async fn an_oversized_partial_download_is_discarded_and_restarted() {
         requests[0]
     );
     fs::remove_dir_all(work).unwrap();
+}
+
+#[test]
+fn the_chosen_model_is_shown_or_else_where_models_are_kept() {
+    let data = workspace("shown");
+    fs::create_dir_all(&data).unwrap();
+    let mut settings = Settings {
+        engine: EngineKind::Mlx,
+        mlx_model: "owner/name".into(),
+        ..Settings::default()
+    };
+    assert_eq!(model::shown_folder(&settings, &data), (data.clone(), false));
+    let chosen = data.join("mlx/owner--name");
+    fs::create_dir_all(&chosen).unwrap();
+    assert_eq!(model::shown_folder(&settings, &data), (chosen, true));
+    settings.mlx_model = "not a link".into();
+    let custom = data.join("mlx");
+    assert_eq!(model::shown_folder(&settings, &data), (custom, false));
+    settings.engine = EngineKind::Qwen;
+    assert_eq!(model::shown_folder(&settings, &data), (data.clone(), false));
+    let qwen = model::qwen_dir(&data);
+    fs::create_dir_all(&qwen).unwrap();
+    assert_eq!(model::shown_folder(&settings, &data), (qwen, true));
+    fs::remove_dir_all(&data).unwrap();
 }

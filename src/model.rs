@@ -61,6 +61,21 @@ pub fn folder(settings: &Settings, data: &Path) -> Result<PathBuf> {
     }
 }
 
+/// What to open for the user to see the chosen model, and whether to select it in the folder it is in
+/// rather than show its contents.
+pub fn shown_folder(settings: &Settings, data: &Path) -> (PathBuf, bool) {
+    if let Ok(model) = folder(settings, data)
+        && model.is_dir()
+    {
+        return (model, true);
+    }
+    let custom = data.join("mlx");
+    if settings.engine == EngineKind::Mlx && custom.is_dir() {
+        return (custom, false);
+    }
+    (data.to_owned(), false)
+}
+
 /// Model folders only appear once a verified download is complete.
 pub fn installed(engine: EngineKind, folder: &Path) -> bool {
     match engine {

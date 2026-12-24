@@ -188,6 +188,21 @@ pub async fn install_model(app: AppHandle) -> Reply<()> {
     result.map_err(explain)
 }
 
+/// Shows the downloaded model in Finder, next to any others, or else where models are kept.
+#[tauri::command(async)]
+pub fn open_model_folder(app: AppHandle) -> Reply<()> {
+    let state = app.state::<State>();
+    let (folder, select) = model::shown_folder(&state.settings(), &state.data);
+    let mut open = std::process::Command::new("open");
+    if select {
+        open.arg("-R");
+    }
+    match open.arg(folder).status() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err(t("無法打開模型資料夾", "Could not open the model folder").into()),
+    }
+}
+
 /// Deletes the model the user picked on Hugging Face, as each takes gigabytes.
 #[tauri::command]
 pub fn remove_model(app: AppHandle) -> Reply<()> {

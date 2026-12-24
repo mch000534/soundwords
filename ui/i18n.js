@@ -60,7 +60,8 @@ const ENGLISH = {
   '模型連結': 'Model link',
   '貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。':
     'Paste the link to a model page on Hugging Face, or leave empty for the default Hong Kong Cantonese model (about 2.5 GB). Only Qwen3-ASR models in MLX or the original safetensors format work. The first download adds about 80 MB for MLX itself.',
-  '模型已下載': 'Model downloaded',
+  '模型資料夾': 'Model folder',
+  '在 Finder 打開': 'Show in Finder',
   '刪除模型': 'Delete Model',
   '下載進度': 'Download progress',
   '下載模型': 'Download model',

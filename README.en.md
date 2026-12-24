@@ -107,7 +107,7 @@ If the download is interrupted, press the button again to resume. The file's SHA
 
 Only public Qwen3-ASR models work, in MLX or the original safetensors format, not GGUF, ONNX or other models such as Whisper. The app checks this before it downloads the weights. Larger models are more accurate but need more memory.
 
-Each model is kept separately. To free the space of one you no longer use, enter its link again and press **Delete Model**.
+Each model is kept separately. Press **Show in Finder** next to **Model folder** to see the ones you have downloaded. This also works for Qwen3-ASR, but macOS manages Apple's own model. To free the space of one you no longer use, enter its link again and press **Delete Model**.
 
 ### Setting up the LLM
 

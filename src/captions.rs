@@ -12,6 +12,7 @@ use crate::engine::Event;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
 use crate::recorder::{self, RecordOptions};
+use crate::relay::Relay;
 use crate::session::{self, Config, EngineKind};
 use crate::settings::{Display, Settings};
 use crate::{dictation, model};
@@ -57,6 +58,7 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
         recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
         corrections: state.corrections.clone(),
         sensitivity: state.sensitivity.clone(),
+        relay: Relay::default(),
     })
 }
 
@@ -77,6 +79,7 @@ pub fn start(app: &AppHandle) {
         *session = Some(stop.clone());
     }
     *state.record.lock().unwrap() = config.record;
+    *state.relay.lock().unwrap() = config.relay.clone();
     app::listening_changed(app);
     if engine != EngineKind::Apple {
         app::notify(

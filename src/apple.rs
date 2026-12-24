@@ -66,6 +66,8 @@ extern "C" fn on_event(context: *mut c_void, kind: i32, text: *const c_char) {
 struct Request {
     split: usize,
     made: Instant,
+    /// Made for `Engine::cut`.
+    cut: bool,
     /// Audio recorded since. The recognizer drops a word it is halfway through when it
     /// finalizes, so it hears `FLUSH` instead until the answer has arrived.
     held: Vec<i16>,
@@ -80,6 +82,8 @@ pub struct Apple {
     volatile: String,
     changed: Instant,
     request: Option<Request>,
+    /// End the caption once the current request has been answered.
+    cut: bool,
 }
 
 impl Apple {
@@ -97,6 +101,7 @@ impl Apple {
             volatile: String::new(),
             changed: Instant::now(),
             request: None,
+            cut: false,
         }
     }
 
@@ -127,6 +132,17 @@ impl Apple {
             Message::Closed => return true,
         }
         false
+    }
+
+    fn request_end(&mut self, cut: bool) {
+        self.request = Some(Request {
+            split: self.splitter.audio().len(),
+            made: Instant::now(),
+            cut,
+            held: Vec::new(),
+        });
+        self.send(&FLUSH);
+        unsafe { apple_speech_finalize(self.handle) };
     }
 
     fn answer_request(&mut self, emit: Emit) {
@@ -203,6 +219,11 @@ impl Engine for Apple {
             }
             return;
         }
+        if std::mem::take(&mut self.cut) {
+            // The recognizer may not have said anything yet about what it has just heard.
+            self.request_end(true);
+            return;
+        }
         if self.finalized.is_empty() && self.volatile.is_empty() {
             self.splitter.discard_noise();
             return;
@@ -212,15 +233,25 @@ impl Engine for Apple {
             if self.volatile.is_empty() {
                 self.close(split, emit);
             } else {
-                self.request = Some(Request {
-                    split,
-                    made: Instant::now(),
-                    held: Vec::new(),
-                });
-                self.send(&FLUSH);
-                unsafe { apple_speech_finalize(self.handle) };
+                self.request_end(false);
             }
         }
+    }
+
+    fn cut(&mut self, early: usize) {
+        if let Some(request) = &mut self.request {
+            // A caption is ending already. What came after it may need a cut of its own.
+            request.cut = true;
+            let since = self.splitter.audio().len() - request.split;
+            self.cut = self.splitter.voiced() > request.split && since > early;
+        } else {
+            // The recognizer can hear words that the voice detector has missed.
+            self.cut = self.splitter.under_way(early) || early == 0 && self.caption().is_some();
+        }
+    }
+
+    fn cutting(&self) -> bool {
+        self.cut || self.request.as_ref().is_some_and(|request| request.cut)
     }
 
     fn finish(mut self: Box<Self>, emit: Emit) {

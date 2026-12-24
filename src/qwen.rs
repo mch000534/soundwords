@@ -80,6 +80,16 @@ impl Decoder {
     }
 }
 
+/// Once in a while, the model answers with a broken character instead of the words. It does so each time
+/// it hears the same audio, but not when that is slightly longer.
+fn legible(text: String, again: impl FnOnce() -> Result<String>) -> Result<String> {
+    const BROKEN: char = char::REPLACEMENT_CHARACTER;
+    if !text.contains(BROKEN) {
+        return Ok(text);
+    }
+    Ok(again()?.replace(BROKEN, ""))
+}
+
 pub struct Qwen {
     decoder: Decoder,
     hongkong: HongKong,
@@ -88,6 +98,8 @@ pub struct Qwen {
     decoded: usize,
     text: String,
     announced: bool,
+    /// End the caption at the next poll.
+    cut: bool,
     /// How long the latest decode took.
     cost: Duration,
 }
@@ -102,13 +114,17 @@ impl Qwen {
             decoded: 0,
             text: String::new(),
             announced: false,
+            cut: false,
             cost: Duration::ZERO,
         })
     }
 
     fn decode(&mut self, end: usize) -> Result<String> {
         let started = Instant::now();
-        let text = self.decoder.decode(&self.splitter.audio()[..end])?;
+        let audio = &self.splitter.audio()[..end];
+        let text = legible(self.decoder.decode(audio)?, || {
+            self.decoder.decode(&[audio, &[0.0; SECOND / 10]].concat())
+        })?;
         self.cost = started.elapsed();
         Ok(self.hongkong.convert(text.trim()))
     }
@@ -153,7 +169,7 @@ impl Qwen {
     }
 
     fn advance(&mut self, emit: Emit) -> Result<()> {
-        if self.splitter.paused() {
+        if std::mem::take(&mut self.cut) || self.splitter.paused() {
             return self.close(self.splitter.audio().len(), emit);
         }
         if let Some(offset) = self.splitter.overrun() {
@@ -182,11 +198,32 @@ impl Engine for Qwen {
         }
     }
 
+    fn cut(&mut self, early: usize) {
+        self.cut = self.splitter.under_way(early);
+    }
+
+    fn cutting(&self) -> bool {
+        self.cut
+    }
+
     fn finish(mut self: Box<Self>, emit: Emit) {
         if self.splitter.voiced() > 0
             && let Err(error) = self.close(self.splitter.audio().len(), emit)
         {
             emit(Event::Failed(format!("{error:#}")));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn broken_text_is_decoded_again() {
+        let read = |text: &str, again: &str| legible(text.into(), || Ok(again.into())).unwrap();
+        assert_eq!(read("聽日得閒", "不應使用"), "聽日得閒");
+        assert_eq!(read("\u{fffd}", "聽日得閒"), "聽日得閒");
+        assert_eq!(read("\u{fffd}", "\u{fffd}"), "");
     }
 }

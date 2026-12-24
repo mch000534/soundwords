@@ -17,6 +17,7 @@ use crate::dictation::Dictation;
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Exchange, Provider};
 use crate::recorder::RecordOptions;
+use crate::relay::Relay;
 use crate::sensitivity::Sensitivity;
 use crate::session::EngineKind;
 use crate::settings::{self, Settings};
@@ -40,6 +41,8 @@ pub struct State {
     pub dictation: Dictation,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
+    /// Where to join the captions that were started last.
+    pub relay: Mutex<Relay>,
     settings: Mutex<Settings>,
     keys: Mutex<HashMap<Provider, Option<String>>>,
     next_caption: AtomicU64,
@@ -58,6 +61,7 @@ impl State {
         Ok(Self {
             corrections,
             sensitivity,
+            relay: Mutex::default(),
             settings: Mutex::new(settings),
             data,
             llm: Client::new()?,

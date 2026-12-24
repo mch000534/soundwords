@@ -84,6 +84,14 @@ impl Engine for Corrected {
         engine.poll(&mut |event| emit(correct(corrections, event)));
     }
 
+    fn cut(&mut self, early: usize) {
+        self.engine.cut(early);
+    }
+
+    fn cutting(&self) -> bool {
+        self.engine.cutting()
+    }
+
     fn finish(self: Box<Self>, emit: Emit) {
         let Self {
             engine,
@@ -159,6 +167,10 @@ mod tests {
             fn push(&mut self, _: &[f32]) {}
             fn poll(&mut self, emit: Emit) {
                 emit(Event::Partial("陳志明".into()));
+            }
+            fn cut(&mut self, _: usize) {}
+            fn cutting(&self) -> bool {
+                false
             }
             fn finish(self: Box<Self>, emit: Emit) {
                 emit(Event::Final("陳志明".into()));

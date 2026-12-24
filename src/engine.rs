@@ -21,6 +21,11 @@ pub type Emit<'a> = &'a mut dyn FnMut(Event);
 pub trait Engine {
     fn push(&mut self, samples: &[f32]);
     fn poll(&mut self, emit: Emit);
+    /// Ends the caption here instead of at a pause, in one of the next polls. One that began within the
+    /// last `early` samples goes on.
+    fn cut(&mut self, early: usize);
+    /// Whether there is a cut that has not been made yet.
+    fn cutting(&self) -> bool;
     /// Flushes whatever has been spoken so far.
     fn finish(self: Box<Self>, emit: Emit);
 }

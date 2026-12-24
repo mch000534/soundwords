@@ -4,6 +4,7 @@
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,6 +21,7 @@ use crate::audio::{Capture, Source};
 use crate::engine::{Engine, Event};
 use crate::language::t;
 use crate::llm::{self, Term};
+use crate::relay::{Relay, TAIL};
 use crate::session::{self, Config};
 use crate::typing::{Badge, Control};
 use crate::{apple, captions, shortcuts, tray, typing};
@@ -29,8 +31,6 @@ use crate::{apple, captions, shortcuts, tray, typing};
 const THOUGHT: Duration = Duration::from_secs(1);
 /// Characters of what was typed last that the LLM can see and change.
 const REACH: usize = 1000;
-/// Recorded after the user ends it, as people let go during their last syllable.
-const TAIL: Duration = Duration::from_millis(300);
 /// Ends a recording that the user has forgotten about.
 const SILENCE: Duration = Duration::from_secs(30);
 /// How long the speech model may take to load, or to be downloaded by macOS.
@@ -361,7 +361,7 @@ fn record(
 ) {
     let state = app.state::<State>();
     let mut heard = false;
-    let listened = listen(config, stop, &mut |speech| {
+    let mut on_speech = |speech| {
         state.dictation.update(id, |active| {
             active.watch();
             active.heard = Instant::now();
@@ -377,7 +377,10 @@ fn record(
             }
             show(active);
         });
-    });
+    };
+    let relay = state.relay.lock().unwrap().clone();
+    let shared = listen_along(&relay, stop, &mut on_speech).transpose();
+    let listened = shared.unwrap_or_else(|| listen(config, stop, &mut on_speech));
     drop(phrases);
     state.dictation.update(id, |active| {
         active.phase = Phase::Processing;
@@ -435,6 +438,41 @@ pub enum Speech {
 pub enum End {
     Asked,
     Silence,
+}
+
+/// Uses what the captions hear, for as long as `listen` would. Returns `None` if they are off, or stop
+/// before the user does.
+fn listen_along(
+    relay: &Relay,
+    stop: &AtomicBool,
+    on_speech: &mut dyn FnMut(Speech),
+) -> Result<Option<End>> {
+    let leave = Arc::new(AtomicBool::new(false));
+    let Some(events) = relay.join(leave.clone()) else {
+        return Ok(None);
+    };
+    let mut end = End::Asked;
+    let mut ear = Ear {
+        last: Some(Instant::now()),
+    };
+    loop {
+        match events.recv_timeout(Duration::from_millis(50)) {
+            Ok(event) => ear.add(event, on_speech)?,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => {
+                return Ok(leave.load(Ordering::Relaxed).then_some(end));
+            }
+        }
+        if leave.load(Ordering::Relaxed) {
+            continue;
+        }
+        if stop.load(Ordering::Relaxed) {
+            leave.store(true, Ordering::Relaxed);
+        } else if ear.last.is_some_and(|last| last.elapsed() > SILENCE) {
+            leave.store(true, Ordering::Relaxed);
+            end = End::Silence;
+        }
+    }
 }
 
 /// Records from the microphone until `stop` is set or nobody has spoken for a while.

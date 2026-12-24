@@ -12,6 +12,7 @@ use crate::engine::{Emit, Engine, Event};
 use crate::language::t;
 use crate::qwen::Qwen;
 use crate::recorder::{RecordOptions, Recorder};
+use crate::relay::{Host, Relay};
 use crate::sensitivity::Sensitivity;
 use crate::splitter::Splitter;
 
@@ -36,6 +37,7 @@ pub struct Config {
     pub recordings_dir: PathBuf,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
+    pub relay: Relay,
 }
 
 /// How long the Mac may play nothing before the user is told what could be wrong.
@@ -73,6 +75,7 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
         &config.sensitivity,
     )?;
     let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;
+    let mut host = Host::new(config.relay.clone());
     let started = Instant::now();
     let mut warned = false;
     while !stop.load(Ordering::Relaxed) {
@@ -85,8 +88,14 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
         }
         recorder.write_audio(&samples)?;
         engine.push(&samples);
+        host.prepare(&mut *engine);
         let mut failure = None;
         engine.poll(&mut |event| {
+            // Voice input is not for what the Mac plays.
+            if event == Event::Listening && config.source == Source::Microphone {
+                host.open();
+            }
+            host.pass_on(&event);
             if let Err(error) = forward(&mut recorder, event, started, emit) {
                 failure = Some(error);
             }
@@ -95,10 +104,12 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
             let _ = recorder.finish();
             return Err(error);
         }
+        host.settle(&*engine);
     }
     drop(capture);
     let mut failure = None;
     engine.finish(&mut |event| {
+        host.pass_on(&event);
         if let Err(error) = forward(&mut recorder, event, started, emit) {
             failure = Some(error);
         }

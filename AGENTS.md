@@ -49,7 +49,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 ### Voice input
 
-`dictation.rs` types into the app the user is in, one phrase at each pause. `record` hears the phrases on its own thread and queues them for `type_phrases`, so that typing does not hold up the recording. In `Mode::Ai` it waits for a longer pause; while the Control key is held, it waits until the end. It has its own session (`listen`), and captions go on next to it.
+`dictation.rs` types into the app the user is in, one phrase at each pause. `record` hears the phrases on its own thread and queues them for `type_phrases`, so that typing does not hold up the recording. In `Mode::Ai` it waits for a longer pause; while the Control key is held, it waits until the end. While captions listen to the microphone alone, it uses their text through `relay.rs` (`listen_along`): the session cuts the caption with `Engine::cut` when voice input starts and ends, so that it gets only what was said in between. Otherwise, or if the captions stop, it has its own session (`listen`).
 
 - `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so go through `update` before doing anything the user could have cancelled.
 - Tell the windows about it while holding its lock, or they may hear of changes in the wrong order. Do not hold it while registering shortcuts or pasting: both wait for the main thread, which may want the lock.

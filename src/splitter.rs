@@ -101,6 +101,11 @@ impl Splitter {
         self.audio.len() - self.voiced
     }
 
+    /// Whether someone has been speaking since more than this many samples ago.
+    pub fn under_way(&self, early: usize) -> bool {
+        self.voiced > 0 && self.audio.len() > PRE_ROLL + early
+    }
+
     /// Starts the next caption at this offset into `audio`.
     pub fn split(&mut self, offset: usize) {
         self.voiced = self.voiced.saturating_sub(offset);

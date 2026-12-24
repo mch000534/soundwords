@@ -146,6 +146,8 @@ Until this is set up, the app only shows the original.
 3. Each time you pause, the text is typed, and the app keeps listening. The icon turns purple while the AI is at work.
 4. Tap Control again when you are done. It also ends after 30 seconds without speech.
 
+While captions are listening to the microphone, voice input uses what they recognize, so the original text is the same in both; AI mode still rewrites it. If you press Control more than about a second into a sentence, it is split there and only the rest is typed. When captions are off, or their source includes computer audio, voice input listens to the microphone itself.
+
 You can also hold Control while you speak, and the text is typed when you let go. Shortcuts such as ⌃C work as usual and do not start voice input.
 
 It works in two ways, which you choose with **AI mode** in the settings:

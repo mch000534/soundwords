@@ -37,7 +37,7 @@ So far it has only been built and tested on Apple silicon.
 
 ## Download
 
-Get the built app from [Releases](https://github.com/mch000534/subtitle/releases/latest) (Apple silicon only). It is not notarized by Apple, so the first time you open it, go to System Settings › Privacy & Security and click Open Anyway.
+Get the built app from [Releases](https://github.com/mch000534/soundwords/releases/latest) (Apple silicon only). It is not notarized by Apple, so the first time you open it, go to System Settings › Privacy & Security and click Open Anyway.
 
 The interface starts in Traditional Chinese. To change it, open 「一般」, the last item on the left of the settings window, and choose **English** under 「介面語言（Language）」.
 

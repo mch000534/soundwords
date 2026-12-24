@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/subtitle-v<version>-macos-arm64.zip for a public release.
+# Builds dist/soundwords-v<version>-macos-arm64.zip for a public release.
 # Unlike build.sh it signs ad hoc and rewrites build paths, so nothing in it names the developer.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -33,6 +33,6 @@ if [ "$(strings -a "$binary" | sed -E "s#$prebuilt##g" | grep -cF "$HOME/" || tr
   exit 1
 fi
 
-zip="dist/subtitle-v$version-macos-arm64.zip"
+zip="dist/soundwords-v$version-macos-arm64.zip"
 ditto -c -k --norsrc --keepParent "$app" "$zip"
 echo "$zip"

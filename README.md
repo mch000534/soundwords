@@ -37,7 +37,7 @@ v0.7.0 或之前的版本名為「即時字幕」。更新時請先結束並刪�
 
 ## 下載
 
-可在 [Releases](https://github.com/mch000534/subtitle/releases/latest) 下載編譯好的 App（只支援 Apple silicon）。App 未經 Apple 公證，第一次打開要到「系統設定 › 私隱與保安」按「強制打開」。
+可在 [Releases](https://github.com/mch000534/soundwords/releases/latest) 下載編譯好的 App（只支援 Apple silicon）。App 未經 Apple 公證，第一次打開要到「系統設定 › 私隱與保安」按「強制打開」。
 
 ## 自行編譯
 

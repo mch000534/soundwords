@@ -3,7 +3,7 @@ name = "st-captions"
 version = "0.8.1"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/mch000534/subtitle"
+repository = "https://github.com/mch000534/soundwords"
 
 [dependencies]
 anyhow = "1.0.105"

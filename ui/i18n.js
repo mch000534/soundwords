@@ -1,7 +1,7 @@
 /** English wording, keyed by the Chinese text used in the HTML and scripts. */
 const ENGLISH = {
   // Settings window
-  '即時字幕': 'Cantonese Captions',
+  '有聲有字': 'SoundWords',
   '未開始': 'Not listening',
   '正在收音': 'Listening',
   '開始收音': 'Start Listening',

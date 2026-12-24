@@ -150,9 +150,7 @@ pub fn sync(app: &AppHandle) {
         t("語音輸入", "Voice Input")
     });
     let _ = tray.dictate.set_enabled(state.settings().dictation.enabled);
-    let _ = tray
-        .icon
-        .set_tooltip(Some(t("即時字幕", "Cantonese Captions")));
+    let _ = tray.icon.set_tooltip(Some(t("有聲有字", "SoundWords")));
     let _ = tray.display.set_text(t("顯示", "Show"));
     let _ = tray.unlock.set_text(t("移動字幕", "Move Captions"));
     let _ = tray

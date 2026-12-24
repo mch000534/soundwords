@@ -79,7 +79,7 @@ pub fn copy(text: &str) {
 
 pub fn not_allowed() -> &'static str {
     t(
-        "語音輸入需要權限，請到「系統設定 › 私隱與保安 › 輔助使用」開啟即時字幕",
+        "語音輸入需要權限，請到「系統設定 › 私隱與保安 › 輔助使用」開啟有聲有字",
         "Voice input needs permission. Turn this app on in System Settings › Privacy & Security › Accessibility.",
     )
 }

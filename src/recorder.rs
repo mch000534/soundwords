@@ -98,11 +98,7 @@ impl Recorder {
                     create_private(path)
                         .context(t("無法建立原文字檔", "Could not create the transcript"))?,
                 );
-                writeln!(
-                    writer,
-                    "{}",
-                    t("即時字幕原文記錄", "Cantonese Captions transcript")
-                )?;
+                writeln!(writer, "{}", t("有聲有字原文記錄", "SoundWords transcript"))?;
                 let started = now.format(&format_description::parse_borrowed::<3>(
                     "[year]-[month]-[day] [hour]:[minute]:[second]",
                 )?)?;

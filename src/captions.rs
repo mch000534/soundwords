@@ -184,7 +184,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
         Event::Inaudible => app::notify_error(
             app,
             &anyhow!(t(
-                "如果電腦正在播放聲音，請到「系統設定 › 私隱與保安 › 螢幕與系統錄音」允許即時字幕，然後重新開始收音",
+                "如果電腦正在播放聲音，請到「系統設定 › 私隱與保安 › 螢幕與系統錄音」允許有聲有字，然後重新開始收音",
                 "If your Mac is playing sound, allow this app in System Settings › Privacy & Security › Screen & System Audio Recording, then start listening again"
             ))
             .context(t("未收到電腦播放的聲音", "No audio from this computer yet")),

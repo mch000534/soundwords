@@ -1,8 +1,10 @@
-# 即時字幕 (Cantonese Captions)
+# SoundWords (有聲有字)
 
 [繁體中文](README.md) | **English**
 
-> A macOS menu bar app that listens to the microphone or to what your Mac is playing, turns spoken Cantonese into captions floating over your screen, and can translate them as you go.
+> A speech-to-text app for macOS, made for Cantonese: live captions, voice input in any app, and transcripts and SRT subtitles of recordings and videos. All speech is recognized on your Mac, and your own LLM can translate and summarize it.
+
+Up to v0.7.0 it was called 即時字幕 (Cantonese Captions). When updating, quit and delete the old 即時字幕.app first. Your settings, models and API keys are kept.
 
 ## Features
 
@@ -10,7 +12,7 @@
 - **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
 - **File transcription**: turn a recording or video into a transcript and SRT subtitles, and have your LLM add translated subtitles and a summary.
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
-- **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
+- **Live captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
 - **Voice input (optional)**: tap the Control key in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so. It can also change text you have selected.
 - **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
@@ -43,10 +45,10 @@ The interface starts in Traditional Chinese. To change it, open 「一般」, th
 
 ```bash
 ./build.sh
-open dist/即時字幕.app
+open dist/有聲有字.app
 ```
 
-`build.sh` compiles a release build, assembles `dist/即時字幕.app` and signs it. The first build needs a network connection to download dependencies, and a few minutes to compile MLX.
+`build.sh` compiles a release build, assembles `dist/有聲有字.app` and signs it. The first build needs a network connection to download dependencies, and a few minutes to compile MLX.
 
 The app is signed with the hardened runtime, which keeps other programs from loading code into it. Its microphone entitlement is in `entitlements.plist`.
 

@@ -1,11 +1,11 @@
 # AGENTS.md
 
-即時字幕 (crate `st-captions`) is a macOS menu bar app that turns Cantonese speech into captions floating over the screen, optionally translated by an LLM. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework, Core Audio and the clipboard, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
+有聲有字 (crate `st-captions`) is a macOS menu bar app that turns speech, mostly Cantonese, into text: captions floating over the screen, voice input in any app, and transcripts and subtitles of files, optionally translated by an LLM. Its English name is SoundWords. It was called 即時字幕 (Cantonese Captions) up to v0.7.0; the bundle identifier `local.st.captions` stays, as settings, API keys and permissions depend on it. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework, Core Audio and the clipboard, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
 
 ## Commands
 
 ```bash
-./build.sh                                  # release build, assembled and signed as dist/即時字幕.app
+./build.sh                                  # release build, assembled and signed as dist/有聲有字.app
 cargo test                                  # needs no microphone, API key or Qwen model
 cargo test --test llm redirects             # one test in tests/llm.rs, by name substring
 cargo test --lib settings::                 # unit tests inside one module of src/

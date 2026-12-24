@@ -242,7 +242,7 @@ pub fn set_preview(app: &AppHandle, preview: bool) {
 }
 
 fn title() -> &'static str {
-    t("即時字幕", "Cantonese Captions")
+    t("有聲有字", "SoundWords")
 }
 
 pub fn open_settings(app: &AppHandle) -> Result<()> {

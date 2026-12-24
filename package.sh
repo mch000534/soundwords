@@ -16,7 +16,7 @@ export RUSTFLAGS="--remap-path-prefix=$HOME=/home --remap-path-prefix=$PWD=/src"
 export CFLAGS="-ffile-prefix-map=$HOME=/home" CXXFLAGS="-ffile-prefix-map=$HOME=/home"
 cargo build --release --locked
 
-app="dist/release/即時字幕.app"
+app="dist/release/有聲有字.app"
 binary="$app/Contents/MacOS/st-captions"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/Info.plist"

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "即時字幕",
+  "productName": "有聲有字",
   "version": "0.7.0",
   "identifier": "local.st.captions",
   "build": {

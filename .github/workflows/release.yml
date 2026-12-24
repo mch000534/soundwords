@@ -74,4 +74,4 @@ jobs:
             echo "SHA-256：\`$(sha256sum dist/*.zip | cut -d' ' -f1)\`"
           } > notes.md
           gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag \
-            --title "即時字幕 $GITHUB_REF_NAME" --notes-file notes.md
+            --title "有聲有字 $GITHUB_REF_NAME" --notes-file notes.md

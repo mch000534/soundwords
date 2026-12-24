@@ -18,6 +18,7 @@ pub mod model;
 mod overlay;
 pub mod qwen;
 pub mod recorder;
+pub mod sensitivity;
 pub mod session;
 pub mod settings;
 mod shortcuts;

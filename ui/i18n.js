@@ -31,6 +31,11 @@ const ENGLISH = {
   '聲音': 'Sound',
   '咪高峰': 'Microphone',
   '聲音來源': 'Listen to',
+  '咪高峰敏感度': 'Microphone sensitivity',
+  '標準': 'Normal',
+  '音量': 'Level',
+  '聽不到細聲或較遠的說話，可以調高；會誤收背景人聲，就調低。開始收音後，會顯示咪高峰的音量；調低時，音量超過直線才會辨識。即時生效，保存的錄音和語音輸入也適用。':
+    'Raise it if quiet or distant speech is missed, and lower it if voices in the background are picked up. The level shows while listening; when lowered, only sound that passes the line is recognized. Changes apply at once, also to saved recordings and voice input.',
   '電腦聲音': 'Computer audio',
   '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。':
     'Captures what every app on this Mac plays, such as videos and video calls. The first time, macOS asks for permission to record system audio.',

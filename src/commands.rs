@@ -15,6 +15,7 @@ use crate::glossary::{self, Import};
 use crate::huggingface::{self, Repo};
 use crate::language::t;
 use crate::llm::{Provider, Term};
+use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
 use crate::{captions, dictation, model, overlay, recorder, shortcuts, tray, typing};
@@ -53,6 +54,12 @@ pub fn snapshot(app: AppHandle) -> Snapshot {
 #[tauri::command]
 pub fn fonts() -> Vec<Font> {
     fonts::installed(MainThreadMarker::new().expect("synchronous commands run on the main thread"))
+}
+
+/// For the level meter, which asks for as long as it is showing.
+#[tauri::command]
+pub fn microphone_level(app: AppHandle) -> Level {
+    app.state::<State>().sensitivity.level()
 }
 
 #[tauri::command(async)]

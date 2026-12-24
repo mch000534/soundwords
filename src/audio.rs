@@ -10,6 +10,7 @@ use sherpa_onnx::LinearResampler;
 
 use crate::engine::SAMPLE_RATE;
 use crate::language::t;
+use crate::sensitivity::{Filter, Sensitivity};
 use crate::system_audio::SystemAudio;
 
 #[derive(Serialize)]
@@ -246,6 +247,7 @@ impl Backlog {
 pub struct Capture {
     device: Option<String>,
     microphone: Option<Input>,
+    filter: Filter,
     system: Option<Input>,
     backlog: Backlog,
     /// When the Mac last played something, or silence was made up for it.
@@ -255,12 +257,14 @@ pub struct Capture {
 }
 
 impl Capture {
-    pub fn open(source: Source, device: Option<&str>) -> Result<Self> {
+    /// The sensitivity is only that of the microphone.
+    pub fn open(source: Source, device: Option<&str>, sensitivity: &Sensitivity) -> Result<Self> {
         Ok(Self {
             device: device.map(str::to_owned),
             microphone: (source != Source::System)
                 .then(|| Input::microphone(device))
                 .transpose()?,
+            filter: Filter::new(sensitivity.clone()),
             system: (source != Source::Microphone)
                 .then(Input::system)
                 .transpose()?,
@@ -282,10 +286,11 @@ impl Capture {
             let samples = self.read_system(INTERVAL)?;
             return Ok(self.fill_gap(samples));
         };
-        let Some(mut samples) = microphone.read(INTERVAL)? else {
+        let Some(samples) = microphone.read(INTERVAL)? else {
             self.microphone = Some(Input::microphone(self.device.as_deref())?);
             return Ok(Vec::new());
         };
+        let mut samples = self.filter.apply(samples);
         let more = self.read_system(Duration::ZERO)?;
         self.backlog.samples.extend(more);
         self.backlog.mix_into(&mut samples);

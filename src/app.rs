@@ -17,6 +17,7 @@ use crate::dictation::Dictation;
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Exchange, Provider};
 use crate::recorder::RecordOptions;
+use crate::sensitivity::Sensitivity;
 use crate::session::EngineKind;
 use crate::settings::{self, Settings};
 use crate::{captions, commands, dictation, language, model, overlay, shortcuts, tray, typing};
@@ -38,6 +39,7 @@ pub struct State {
     pub translating: Semaphore,
     pub dictation: Dictation,
     pub corrections: Corrections,
+    pub sensitivity: Sensitivity,
     settings: Mutex<Settings>,
     keys: Mutex<HashMap<Provider, Option<String>>>,
     next_caption: AtomicU64,
@@ -51,8 +53,11 @@ impl State {
         language::set(settings.language);
         let corrections = Corrections::default();
         corrections.set(&settings.guide().glossary);
+        let sensitivity = Sensitivity::default();
+        sensitivity.set(settings.sensitivity);
         Ok(Self {
             corrections,
+            sensitivity,
             settings: Mutex::new(settings),
             data,
             llm: Client::new()?,
@@ -177,6 +182,7 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     if before.style.width != after.style.width {
         overlay::place(app)?;
     }
+    state.sensitivity.set(after.sensitivity);
     // Earlier translations would keep steering the model towards the old instructions.
     if before.guide() != after.guide() {
         state.history.lock().unwrap().clear();
@@ -245,6 +251,7 @@ pub fn run() {
             commands::snapshot,
             commands::fonts,
             commands::microphones,
+            commands::microphone_level,
             commands::save_settings,
             commands::set_listening,
             commands::has_key,

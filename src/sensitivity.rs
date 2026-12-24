@@ -1,0 +1,213 @@
+use std::collections::VecDeque;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+
+use serde::Serialize;
+
+use crate::engine::SAMPLE_RATE;
+
+/// Each step above 0 makes the microphone this much louder, in dB.
+const BOOST: f32 = 4.0;
+/// At -1, anything quieter than this is ignored, in dB below full scale. Each further step adds `RISE`.
+const FLOOR: f32 = -50.0;
+const RISE: f32 = 6.0;
+const STEPS: i32 = 5;
+
+/// The quietest sound that the level meter shows, in dB.
+const QUIETEST: f32 = -60.0;
+
+const BLOCK: usize = SAMPLE_RATE as usize / 100;
+/// Kept from before the sound got loud enough, as words start softly.
+const BEFORE: usize = 15 * BLOCK;
+/// Kept after it was last loud enough. Shorter than the pause that ends a caption.
+const AFTER: usize = 40 * BLOCK;
+
+/// How sensitive the microphone is, and how loud it is right now. Clones share both, so that changes
+/// reach recordings that are already running.
+///
+/// Speech recognition copes well with quiet voices, so making them quieter would not keep out those in the
+/// background. Below 0, sounds under a certain level are silenced instead.
+#[derive(Clone, Default)]
+pub struct Sensitivity(Arc<Shared>);
+
+#[derive(Default)]
+struct Shared {
+    step: AtomicI32,
+    /// The bits of the loudest sample since the last time someone asked.
+    peak: AtomicU32,
+}
+
+/// Positions on the level meter, from 0 to 1.
+#[derive(Serialize)]
+pub struct Level {
+    level: f32,
+    /// Below this, sounds are ignored.
+    floor: Option<f32>,
+}
+
+impl Sensitivity {
+    pub fn set(&self, step: i32) {
+        self.0
+            .step
+            .store(step.clamp(-STEPS, STEPS), Ordering::Relaxed);
+    }
+
+    /// The loudest it has been since the last call.
+    pub fn level(&self) -> Level {
+        let peak = f32::from_bits(self.0.peak.swap(0, Ordering::Relaxed));
+        let position = |decibels: f32| (1.0 - decibels / QUIETEST).clamp(0.0, 1.0);
+        Level {
+            level: position(20.0 * peak.log10()),
+            floor: self.floor().map(position),
+        }
+    }
+
+    fn gain(&self) -> f32 {
+        amplitude(BOOST * self.0.step.load(Ordering::Relaxed).max(0) as f32)
+    }
+
+    fn floor(&self) -> Option<f32> {
+        let step = self.0.step.load(Ordering::Relaxed);
+        (step < 0).then(|| FLOOR + RISE * (-step - 1) as f32)
+    }
+}
+
+fn amplitude(decibels: f32) -> f32 {
+    10f32.powf(decibels / 20.0)
+}
+
+/// Applies the sensitivity to one recording.
+pub struct Filter {
+    sensitivity: Sensitivity,
+    /// Not decided about yet, because what follows may be loud enough. Only used below 0.
+    waiting: VecDeque<f32>,
+    /// How much more to let through.
+    open: usize,
+}
+
+impl Filter {
+    pub fn new(sensitivity: Sensitivity) -> Self {
+        Self {
+            sensitivity,
+            waiting: VecDeque::new(),
+            open: 0,
+        }
+    }
+
+    pub fn apply(&mut self, mut samples: Vec<f32>) -> Vec<f32> {
+        let gain = self.sensitivity.gain();
+        if gain != 1.0 {
+            for sample in &mut samples {
+                *sample = (*sample * gain).clamp(-1.0, 1.0);
+            }
+        }
+        // Positive floats are in the same order as their bits.
+        self.sensitivity
+            .0
+            .peak
+            .fetch_max(peak(&samples).to_bits(), Ordering::Relaxed);
+
+        let Some(floor) = self.sensitivity.floor().map(amplitude) else {
+            self.open = 0;
+            if self.waiting.is_empty() {
+                return samples;
+            }
+            let mut all: Vec<f32> = self.waiting.drain(..).collect();
+            all.extend(samples);
+            return all;
+        };
+        let mut result = Vec::with_capacity(samples.len());
+        for block in samples.chunks(BLOCK) {
+            self.waiting.extend(block);
+            if peak(block) >= floor {
+                self.open = self.waiting.len() + AFTER;
+            }
+            while self.waiting.len() > BEFORE {
+                let sample = self.waiting.pop_front().unwrap_or_default();
+                result.push(if self.open > 0 { sample } else { 0.0 });
+                self.open = self.open.saturating_sub(1);
+            }
+        }
+        result
+    }
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples
+        .iter()
+        .fold(0.0, |peak, sample| sample.abs().max(peak))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn filter(step: i32) -> Filter {
+        let sensitivity = Sensitivity::default();
+        sensitivity.set(step);
+        Filter::new(sensitivity)
+    }
+
+    /// In the uneven portions that a microphone delivers.
+    fn run(filter: &mut Filter, samples: &[f32]) -> Vec<f32> {
+        samples
+            .chunks(777)
+            .flat_map(|chunk| filter.apply(chunk.to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn nothing_changes_by_default() {
+        let samples = vec![0.0001, -0.5, 1.0, 0.0];
+        assert_eq!(filter(0).apply(samples.clone()), samples);
+    }
+
+    #[test]
+    fn higher_is_louder_without_overflowing() {
+        let loud = filter(5).apply(vec![0.01, -0.01, 0.9]);
+        assert!((loud[0] - 0.1).abs() < 1e-4 && (loud[1] + 0.1).abs() < 1e-4);
+        assert_eq!(loud[2], 1.0);
+        assert_eq!(filter(99).apply(vec![0.01]), filter(5).apply(vec![0.01]));
+    }
+
+    #[test]
+    fn lower_ignores_quiet_sounds_but_keeps_whole_words() {
+        let second = SAMPLE_RATE as usize;
+        let mut samples = vec![0.005; second];
+        samples.extend(vec![0.3; second / 2]);
+        samples.extend(vec![0.005; 2 * second]);
+        let heard = run(&mut filter(-3), &samples);
+        // What comes out is late by `BEFORE`, at most.
+        assert!(samples.len() - heard.len() <= BEFORE);
+        let first = heard.iter().position(|&sample| sample != 0.0).unwrap();
+        let last = heard.iter().rposition(|&sample| sample != 0.0).unwrap();
+        assert!(first.abs_diff(second - BEFORE) <= BLOCK, "{first}");
+        assert!(last.abs_diff(second * 3 / 2 + AFTER) <= 2 * BLOCK, "{last}");
+        assert_eq!(heard[first..last], samples[first..last]);
+        assert!(
+            run(&mut filter(-1), &samples)[..second / 2]
+                .iter()
+                .all(|&s| s == 0.005)
+        );
+    }
+
+    #[test]
+    fn changes_reach_a_running_recording_without_losing_sound() {
+        let mut filter = filter(-5);
+        assert!(filter.apply(vec![0.9; 800]).is_empty());
+        filter.sensitivity.set(0);
+        assert_eq!(filter.apply(vec![0.5; 800]).len(), 1600);
+        assert_eq!(filter.apply(vec![0.5; 800]).len(), 800);
+    }
+
+    #[test]
+    fn the_meter_shows_the_loudest_sound_since_last_time() {
+        let mut filter = filter(-1);
+        filter.apply(vec![0.1, -1.0]);
+        filter.apply(vec![0.2]);
+        let level = filter.sensitivity.level();
+        assert_eq!(level.level, 1.0);
+        assert!((level.floor.unwrap() - 1.0 / 6.0).abs() < 1e-4);
+        assert_eq!(filter.sensitivity.level().level, 0.0);
+    }
+}

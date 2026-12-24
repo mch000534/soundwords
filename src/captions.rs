@@ -56,6 +56,7 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
         },
         recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
         corrections: state.corrections.clone(),
+        sensitivity: state.sensitivity.clone(),
     })
 }
 

@@ -37,7 +37,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 `session::engine` wraps either engine in `Corrected`, which applies the dictionary entries that fix misheard names (`corrections.rs`) to its text, so that captions, transcripts, translations and voice input all get the same.
 
-`Capture` reads the microphone through `cpal`, the Mac's own audio through a Core Audio process tap (`system_audio.rs`, `swift/SystemAudio.swift`), or mixes both. Without permission a tap reports no error and delivers only zeros, hence `Event::Inaudible`. It may also deliver nothing while nothing plays, so `Capture` fills in the silence that captions need to end.
+`Capture` reads the microphone through `cpal` and applies the user's `Sensitivity` to it, the Mac's own audio through a Core Audio process tap (`system_audio.rs`, `swift/SystemAudio.swift`), or mixes both. Without permission a tap reports no error and delivers only zeros, hence `Event::Inaudible`. It may also deliver nothing while nothing plays, so `Capture` fills in the silence that captions need to end.
 
 ### Custom models (MLX)
 

@@ -448,7 +448,11 @@ pub fn listen(
         session::no_microphone()
     );
     // Loading a model takes seconds, in which the user is already speaking.
-    let mut capture = Some(Capture::open(config.source, config.microphone.as_deref())?);
+    let mut capture = Some(Capture::open(
+        config.source,
+        config.microphone.as_deref(),
+        &config.sensitivity,
+    )?);
     let started = Instant::now();
     let mut engine = session::engine(config)?;
     let mut waiting = Vec::new();

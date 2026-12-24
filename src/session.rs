@@ -12,6 +12,7 @@ use crate::engine::{Emit, Engine, Event};
 use crate::language::t;
 use crate::qwen::Qwen;
 use crate::recorder::{RecordOptions, Recorder};
+use crate::sensitivity::Sensitivity;
 use crate::splitter::Splitter;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -34,6 +35,7 @@ pub struct Config {
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
     pub corrections: Corrections,
+    pub sensitivity: Sensitivity,
 }
 
 /// How long the Mac may play nothing before the user is told what could be wrong.
@@ -65,7 +67,11 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
         no_microphone()
     );
     let mut engine = engine(config)?;
-    let mut capture = Capture::open(config.source, config.microphone.as_deref())?;
+    let mut capture = Capture::open(
+        config.source,
+        config.microphone.as_deref(),
+        &config.sensitivity,
+    )?;
     let mut recorder = Recorder::start(&config.recordings_dir, config.record)?;
     let started = Instant::now();
     let mut warned = false;

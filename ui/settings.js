@@ -541,6 +541,24 @@ function recordKeys(event) {
   stopRecording();
 }
 
+function showSensitivity() {
+  const { sensitivity } = settings;
+  setText($('sensitivity-value'), sensitivity ? `${sensitivity > 0 ? '+' : '−'}${Math.abs(sensitivity)}` : '標準');
+}
+
+/** Keeps the level meter up to date while it is showing. */
+async function showLevel() {
+  if (!document.hidden && $('level').offsetParent) {
+    const { level, floor } = await invoke('microphone_level');
+    $('level').firstElementChild.style.transform = `scaleX(${level})`;
+    $('level').classList.toggle('ignored', floor !== null && level < floor);
+    const mark = $('level').lastElementChild;
+    mark.hidden = floor === null;
+    mark.style.left = `${floor * 100}%`;
+  }
+  setTimeout(showLevel, 100);
+}
+
 function showAll() {
   for (const group of document.querySelectorAll('.segments')) {
     const value = settings[group.dataset.setting];
@@ -549,6 +567,9 @@ function showAll() {
   $('translation-settings').hidden = settings.display === 'source';
   $('microphone').value = settings.microphone ?? '';
   $('microphone-row').hidden = settings.source === 'system';
+  $('sensitivity-settings').hidden = settings.source === 'system';
+  $('sensitivity').value = settings.sensitivity;
+  showSensitivity();
   $('source-note').hidden = settings.source === 'microphone';
   setText($('source-note'), SOURCE_NOTES[settings.source] ?? '');
   showShortcuts();
@@ -727,6 +748,12 @@ $('recent-clear').addEventListener('click', () => invoke('clear_dictations'));
 $('typing-open').addEventListener('click', () => invoke('open_typing_permission'));
 // The user comes back from System Settings.
 window.addEventListener('focus', () => settings && showTypingPermission());
+
+$('sensitivity').addEventListener('input', (event) => {
+  settings.sensitivity = Number(event.target.value);
+  showSensitivity();
+  save();
+});
 
 $('term-add').addEventListener('click', addTerm);
 $('glossary-import').addEventListener('click', async () => {
@@ -943,5 +970,6 @@ invoke('snapshot').then(async (state) => {
   showUnlocked();
   showAll();
   pauseShortcuts(false);
+  showLevel();
   await Promise.all([showRecent(), loadMicrophones(), loadFonts(), loadProvider()]);
 });

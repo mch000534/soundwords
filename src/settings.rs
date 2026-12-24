@@ -107,6 +107,8 @@ pub struct Settings {
     pub mlx_model: String,
     pub source: Source,
     pub microphone: Option<String>,
+    /// Steps above or below the microphone's own level; see `Sensitivity`.
+    pub sensitivity: i32,
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
     pub target: String,
@@ -138,6 +140,7 @@ impl Default for Settings {
             mlx_model: String::new(),
             source: Source::default(),
             microphone: None,
+            sensitivity: 0,
             display: Display::default(),
             target: "written".into(),
             prompt: String::new(),

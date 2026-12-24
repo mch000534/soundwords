@@ -9,7 +9,10 @@ const ENGLISH = {
   '按「開始收音」，字幕會出現在螢幕頂部。': 'Press Start Listening and captions will appear at the top of the screen.',
   '對着咪高峰說話，字幕會即時出現。': 'Speak into the microphone and captions will appear live.',
 
-  '介面': 'Interface',
+  '設定': 'Settings',
+  '一般': 'General',
+  '版本': 'Version',
+  '在瀏覽器打開 GitHub 頁面': 'Open the GitHub page in your browser',
   '介面語言（Language）': 'Language',
   '繁體中文': '繁體中文',
 
@@ -35,6 +38,7 @@ const ENGLISH = {
     'Computer audio and the microphone are mixed into one set of captions. Wear headphones, or the microphone also picks up the speakers. The first time, macOS asks for permission to record system audio.',
   '播放影片或聲音，字幕會即時出現。': 'Play a video or other audio and captions will appear live.',
   '說話或播放聲音，字幕會即時出現。': 'Speak or play audio and captions will appear live.',
+  '語音引擎': 'Engine',
   '系統預設': 'System default',
   '語音辨識': 'Speech recognition',
   'Apple 內置': 'Apple built-in',
@@ -61,7 +65,7 @@ const ENGLISH = {
   '保存原文': 'Save Original',
   '保存原文錄音': 'Save audio recording',
   '保存原文字': 'Save transcript',
-  '預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，唔包括譯文。檔案只會留在本機，設定由下一次開始收音生效。':
+  '預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，不包括譯文。檔案只會留在本機，設定由下一次開始收音生效。':
     'Off by default. When on, each listening session saves a 16 kHz mono WAV and/or a TXT. The TXT holds only the original text and times, not translations. Files stay on this Mac. Changes apply from the next session.',
   '錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。':
     'Before recording or transcribing other people, tell them and get their consent; some places require it by law. While saving, the menu bar icon shows “Recording” or “Saving text”.',
@@ -75,6 +79,8 @@ const ENGLISH = {
   '只有原文': 'Original',
   '只有譯文': 'Translation',
   '兩者': 'Both',
+  '翻譯服務': 'Translation Service',
+  '用詞和語氣': 'Wording and Tone',
   '翻譯成': 'Translate into',
   '書面語（繁體中文）': 'Written Chinese (Traditional)',
   '普通話（簡體中文）': 'Mandarin (Simplified Chinese)',
@@ -125,8 +131,9 @@ const ENGLISH = {
   '測試翻譯': 'Test Translation',
   '翻譯中…': 'Translating…',
 
-  '原文字樣式': 'Original Text Style',
-  '譯文字樣式': 'Translation Text Style',
+  '字幕樣式': 'Caption Style',
+  '文字': 'Text',
+  '譯文': 'Translation',
   '字型': 'Font',
   '支援廣東話字': 'Supports Cantonese characters',
   '其他字型（部分廣東話字會用另一款字型顯示）': 'Other fonts (some Cantonese characters will use a different font)',
@@ -140,7 +147,7 @@ const ENGLISH = {
   '沒有': 'None',
   '全透明': 'Clear',
 
-  '位置': 'Position',
+  '背景和位置': 'Background and Position',
   '最大闊度': 'Maximum width',
   '同時顯示句數': 'Captions on screen',
   '停頓後清除': 'Clear after silence',

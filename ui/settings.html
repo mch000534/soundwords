@@ -14,19 +14,258 @@
       <button id="listen" class="primary">開始收音</button>
     </header>
 
-    <main>
-      <h2>介面</h2>
-      <section>
-        <div class="row">
-          <span>介面語言（Language）</span>
-          <div class="segments" data-setting="language" role="radiogroup" aria-label="介面語言（Language）">
-            <label><input type="radio" name="language" value="zh" />繁體中文</label>
-            <label><input type="radio" name="language" value="en" />English</label>
-          </div>
+    <div class="layout">
+      <div class="sidebar">
+        <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="設定">
+          <button role="tab" id="tab-sound" aria-controls="sound" aria-selected="true">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8v4M8 4.5v11M12 7v6M16 9v2" /></svg>
+            <span>聲音</span>
+          </button>
+          <button role="tab" id="tab-translation" aria-controls="translation" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h8M7 3v2M4.5 12c3-1.5 4.5-4 5-7M5 7.5c1 2 2.5 3.5 4.5 4.5M10.5 17l3.250-8L17 17M11.7 14h4.1" /></svg>
+            <span>翻譯</span>
+          </button>
+          <button role="tab" id="tab-style" aria-controls="style" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M5.5 12.5h5M13 12.5h1.5" /></svg>
+            <span>字幕樣式</span>
+          </button>
+          <button role="tab" id="tab-recording" aria-controls="recording" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9M6.5 8.5 10 12l3.5-3.5M3.5 13v3h13v-3" /></svg>
+            <span>保存原文</span>
+          </button>
+          <button role="tab" id="tab-general" aria-controls="general" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7" /><circle cx="12" cy="6" r="2" /><circle cx="8" cy="14" r="2" /></svg>
+            <span>一般</span>
+          </button>
         </div>
-      </section>
+        <footer>
+          <span><span>版本</span> <span id="version"></span></span>
+          <button id="website" class="link" title="在瀏覽器打開 GitHub 頁面"></button>
+        </footer>
+      </div>
 
-      <h2>快捷鍵</h2>
+      <main>
+      <div class="panel" role="tabpanel" id="sound" aria-labelledby="tab-sound">
+        <section>
+          <div class="row">
+            <span>聲音來源</span>
+            <div class="segments" data-setting="source" role="radiogroup" aria-label="聲音來源">
+              <label><input type="radio" name="source" value="microphone" />咪高峰</label>
+              <label><input type="radio" name="source" value="system" />電腦聲音</label>
+              <label><input type="radio" name="source" value="both" />兩者</label>
+            </div>
+          </div>
+          <p class="note" id="source-note" hidden></p>
+          <label class="row" id="microphone-row">
+            <span>咪高峰</span>
+            <select id="microphone"></select>
+          </label>
+        </section>
+        <h2>語音辨識</h2>
+        <section>
+          <div class="row">
+            <span>語音引擎</span>
+            <div class="segments" data-setting="engine" role="radiogroup" aria-label="語音引擎">
+              <label><input type="radio" name="engine" value="apple" />Apple 內置</label>
+              <label><input type="radio" name="engine" value="qwen" />Qwen3-ASR</label>
+              <label><input type="radio" name="engine" value="mlx" />自選模型</label>
+            </div>
+          </div>
+          <p class="note" id="engine-note"></p>
+          <div id="mlx-settings" hidden>
+            <label class="row">
+              <span>模型連結</span>
+              <input id="mlx-model" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit" />
+            </label>
+            <p class="note">貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。</p>
+            <div class="row" id="mlx-remove-row" hidden>
+              <span>模型已下載</span>
+              <button id="mlx-remove">刪除模型</button>
+            </div>
+          </div>
+          <p class="note error" id="engine-error" role="status"></p>
+          <div class="row" id="model-download" hidden>
+            <progress id="model-progress" value="0" max="1" aria-label="下載進度"></progress>
+            <button id="model-install">下載模型</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="translation" aria-labelledby="tab-translation" hidden>
+        <section>
+          <div class="row">
+            <span>顯示</span>
+            <div class="segments" data-setting="display" role="radiogroup" aria-label="顯示">
+              <label><input type="radio" name="display" value="source" />只有原文</label>
+              <label><input type="radio" name="display" value="translation" />只有譯文</label>
+              <label><input type="radio" name="display" value="both" />兩者</label>
+            </div>
+          </div>
+        </section>
+        <div id="translation-settings">
+        <h2>翻譯服務</h2>
+        <section>
+            <label class="row">
+              <span>翻譯成</span>
+              <select id="target">
+                <option value="written">書面語（繁體中文）</option>
+                <option value="mandarin">普通話（簡體中文）</option>
+                <option value="en">英文</option>
+                <option value="ja">日文</option>
+                <option value="ko">韓文</option>
+                <option value="other">其他語言…</option>
+              </select>
+            </label>
+            <label class="row" id="target-other-row" hidden>
+              <span>語言名稱</span>
+              <input id="target-other" type="text" placeholder="例如：法文、台灣國語、正式公文" />
+            </label>
+            <label class="row">
+              <span>LLM 供應商</span>
+              <select id="provider">
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="ollama">Ollama</option>
+                <option value="custom">自訂（OpenAI 兼容）</option>
+              </select>
+            </label>
+            <p class="note" id="sharing-note"></p>
+            <label class="row" id="url-row">
+              <span>伺服器地址</span>
+              <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+            </label>
+            <p class="note error" id="url-warning" role="status" hidden>這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。</p>
+            <div class="row" id="key-row">
+              <label for="key">API key</label>
+              <div class="group">
+                <input id="key" type="password" autocomplete="off" />
+                <button id="key-save">儲存</button>
+              </div>
+            </div>
+            <div class="row">
+              <label for="model">Model</label>
+              <div class="group">
+                <select id="model"></select>
+                <button id="model-refresh" title="重新載入 model 清單">重新載入</button>
+              </div>
+            </div>
+            <label class="row" id="model-other-row" hidden>
+              <span>Model 名稱</span>
+              <input id="model-other" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
+            </label>
+            <p class="note" id="model-note"></p>
+            <div class="row">
+              <span id="trial" role="status">選一個反應快的 model，字幕會跟得更貼。</span>
+              <button id="try">測試翻譯</button>
+            </div>
+        </section>
+        <h2>用詞和語氣</h2>
+        <section>
+            <div class="row">
+              <span>翻譯詞典</span>
+              <button id="term-add">加入詞語</button>
+            </div>
+            <div id="glossary" hidden></div>
+            <p class="note">指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。</p>
+            <div class="row tall">
+              <label for="prompt">系統提示詞</label>
+              <textarea id="prompt" rows="4" spellcheck="false" placeholder="例如：這是科技講座，語氣要輕鬆。"></textarea>
+            </div>
+            <p class="note">可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。</p>
+        </section>
+        </div>
+        <p class="aside">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="style" aria-labelledby="tab-style" hidden>
+        <h2>文字</h2>
+        <section>
+          <div class="row pair samples">
+            <span></span>
+            <div class="cell"><span class="sample" id="source-sample">原文</span></div>
+            <div class="cell"><span class="sample" id="translation-sample">譯文</span></div>
+          </div>
+          <div class="row pair">
+            <span id="font-label">字型</span>
+            <div class="cell"><select id="font" data-style="font" aria-labelledby="font-label source-sample"></select></div>
+            <div class="cell"><select id="translation-font" data-style="translationFont" aria-labelledby="font-label translation-sample"></select></div>
+          </div>
+          <div class="row pair">
+            <span id="size-label">文字大小</span>
+            <div class="cell"><input type="range" data-style="size" aria-labelledby="size-label source-sample" min="16" max="120" step="1" /><output></output></div>
+            <div class="cell"><input type="range" data-style="translationSize" aria-labelledby="size-label translation-sample" min="12" max="120" step="1" /><output></output></div>
+          </div>
+          <div class="row pair">
+            <span id="weight-label">粗幼</span>
+            <div class="cell"><input type="range" data-style="weight" aria-labelledby="weight-label source-sample" min="100" max="900" step="100" /><output></output></div>
+            <div class="cell"><input type="range" data-style="translationWeight" aria-labelledby="weight-label translation-sample" min="100" max="900" step="100" /><output></output></div>
+          </div>
+          <div class="row pair">
+            <span id="color-label">文字顏色</span>
+            <div class="cell"><input type="color" data-style="color" aria-labelledby="color-label source-sample" /></div>
+            <div class="cell"><input type="color" data-style="translationColor" aria-labelledby="color-label translation-sample" /></div>
+          </div>
+          <div class="row pair">
+            <span id="outline-color-label">文字邊顏色</span>
+            <div class="cell"><input type="color" data-style="outlineColor" aria-labelledby="outline-color-label source-sample" /></div>
+            <div class="cell"><input type="color" data-style="translationOutlineColor" aria-labelledby="outline-color-label translation-sample" /></div>
+          </div>
+          <div class="row pair">
+            <span id="outline-width-label">文字邊粗幼</span>
+            <div class="cell"><input type="range" data-style="outlineWidth" aria-labelledby="outline-width-label source-sample" min="0" max="12" step="0.5" /><output></output></div>
+            <div class="cell"><input type="range" data-style="translationOutlineWidth" aria-labelledby="outline-width-label translation-sample" min="0" max="12" step="0.5" /><output></output></div>
+          </div>
+        </section>
+        <h2>背景和位置</h2>
+        <section>
+          <label class="row"><span>背景顏色</span><input type="color" data-style="backgroundColor" /></label>
+          <label class="row"><span>背景不透明度</span><input type="range" data-style="backgroundOpacity" min="0" max="1" step="0.05" /><output></output></label>
+          <label class="row"><span>最大闊度</span><input type="range" data-style="width" min="0.3" max="1" step="0.05" /><output></output></label>
+          <label class="row"><span>同時顯示句數</span><input type="range" data-style="captions" min="1" max="6" step="1" /><output></output></label>
+          <label class="row"><span>停頓後清除</span><input type="range" data-style="clearAfter" min="0" max="30" step="1" /><output></output></label>
+          <div class="row">
+            <span>字幕位置</span>
+            <div class="group">
+              <button id="reset">回到螢幕頂部</button>
+              <button id="move">移動字幕</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="recording" aria-labelledby="tab-recording" hidden>
+        <section>
+          <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" /></label>
+          <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" /></label>
+          <p class="note">預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，不包括譯文。檔案只會留在本機，設定由下一次開始收音生效。</p>
+          <p class="note">錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。</p>
+        </section>
+        <section>
+          <div class="row">
+            <span>保存位置</span>
+            <div class="group">
+              <button id="choose-recordings">選擇資料夾…</button>
+              <button id="open-recordings">打開資料夾</button>
+            </div>
+          </div>
+          <p class="note" id="recordings-path"></p>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="general" aria-labelledby="tab-general" hidden>
+        <section>
+          <div class="row">
+            <span>介面語言（Language）</span>
+            <div class="segments" data-setting="language" role="radiogroup" aria-label="介面語言（Language）">
+              <label><input type="radio" name="language" value="zh" />繁體中文</label>
+              <label><input type="radio" name="language" value="en" />English</label>
+            </div>
+          </div>
+        </section>
+        <h2>快捷鍵</h2>
       <section id="shortcuts">
         <div class="row">
           <span>開始／停止收音</span>
@@ -52,183 +291,9 @@
         <p class="note error" id="shortcut-error" role="status"></p>
         <p class="note">在任何 App 都可使用。按一下組合鍵再按新的組合，即可更改；按 Esc 取消。</p>
       </section>
-
-      <h2>聲音</h2>
-      <section>
-        <div class="row">
-          <span>聲音來源</span>
-          <div class="segments" data-setting="source" role="radiogroup" aria-label="聲音來源">
-            <label><input type="radio" name="source" value="microphone" />咪高峰</label>
-            <label><input type="radio" name="source" value="system" />電腦聲音</label>
-            <label><input type="radio" name="source" value="both" />兩者</label>
-          </div>
-        </div>
-        <p class="note" id="source-note" hidden></p>
-        <label class="row" id="microphone-row">
-          <span>咪高峰</span>
-          <select id="microphone"></select>
-        </label>
-        <div class="row">
-          <span>語音辨識</span>
-          <div class="segments" data-setting="engine" role="radiogroup" aria-label="語音辨識">
-            <label><input type="radio" name="engine" value="apple" />Apple 內置</label>
-            <label><input type="radio" name="engine" value="qwen" />Qwen3-ASR</label>
-            <label><input type="radio" name="engine" value="mlx" />自選模型</label>
-          </div>
-        </div>
-        <p class="note" id="engine-note"></p>
-        <div id="mlx-settings" hidden>
-          <label class="row">
-            <span>模型連結</span>
-            <input id="mlx-model" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit" />
-          </label>
-          <p class="note">貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。</p>
-          <div class="row" id="mlx-remove-row" hidden>
-            <span>模型已下載</span>
-            <button id="mlx-remove">刪除模型</button>
-          </div>
-        </div>
-        <p class="note error" id="engine-error" role="status"></p>
-        <div class="row" id="model-download" hidden>
-          <progress id="model-progress" value="0" max="1" aria-label="下載進度"></progress>
-          <button id="model-install">下載模型</button>
-        </div>
-      </section>
-
-      <h2>保存原文</h2>
-      <section>
-        <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" /></label>
-        <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" /></label>
-        <p class="note">預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，唔包括譯文。檔案只會留在本機，設定由下一次開始收音生效。</p>
-        <p class="note">錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。</p>
-        <div class="row">
-          <span>保存位置</span>
-          <div class="group">
-            <button id="choose-recordings">選擇資料夾…</button>
-            <button id="open-recordings">打開資料夾</button>
-          </div>
-        </div>
-        <p class="note" id="recordings-path"></p>
-      </section>
-
-      <h2>翻譯</h2>
-      <section>
-        <div class="row">
-          <span>顯示</span>
-          <div class="segments" data-setting="display" role="radiogroup" aria-label="顯示">
-            <label><input type="radio" name="display" value="source" />只有原文</label>
-            <label><input type="radio" name="display" value="translation" />只有譯文</label>
-            <label><input type="radio" name="display" value="both" />兩者</label>
-          </div>
-        </div>
-        <div id="translation-settings">
-          <label class="row">
-            <span>翻譯成</span>
-            <select id="target">
-              <option value="written">書面語（繁體中文）</option>
-              <option value="mandarin">普通話（簡體中文）</option>
-              <option value="en">英文</option>
-              <option value="ja">日文</option>
-              <option value="ko">韓文</option>
-              <option value="other">其他語言…</option>
-            </select>
-          </label>
-          <label class="row" id="target-other-row" hidden>
-            <span>語言名稱</span>
-            <input id="target-other" type="text" placeholder="例如：法文、台灣國語、正式公文" />
-          </label>
-          <label class="row">
-            <span>LLM 供應商</span>
-            <select id="provider">
-              <option value="openai">OpenAI</option>
-              <option value="anthropic">Anthropic</option>
-              <option value="gemini">Google Gemini</option>
-              <option value="deepseek">DeepSeek</option>
-              <option value="openrouter">OpenRouter</option>
-              <option value="ollama">Ollama</option>
-              <option value="custom">自訂（OpenAI 兼容）</option>
-            </select>
-          </label>
-          <p class="note" id="sharing-note"></p>
-          <label class="row" id="url-row">
-            <span>伺服器地址</span>
-            <input id="url" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
-          </label>
-          <p class="note error" id="url-warning" role="status" hidden>這個地址使用未加密的 http://，同一網絡的人可能看到你的 API key 和字幕。請只在信任的網絡使用，或改用 https://。</p>
-          <div class="row" id="key-row">
-            <label for="key">API key</label>
-            <div class="group">
-              <input id="key" type="password" autocomplete="off" />
-              <button id="key-save">儲存</button>
-            </div>
-          </div>
-          <div class="row">
-            <label for="model">Model</label>
-            <div class="group">
-              <select id="model"></select>
-              <button id="model-refresh" title="重新載入 model 清單">重新載入</button>
-            </div>
-          </div>
-          <label class="row" id="model-other-row" hidden>
-            <span>Model 名稱</span>
-            <input id="model-other" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" />
-          </label>
-          <p class="note" id="model-note"></p>
-          <div class="row">
-            <span>翻譯詞典</span>
-            <button id="term-add">加入詞語</button>
-          </div>
-          <div id="glossary" hidden></div>
-          <p class="note">指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。</p>
-          <div class="row tall">
-            <label for="prompt">系統提示詞</label>
-            <textarea id="prompt" rows="4" spellcheck="false" placeholder="例如：這是科技講座，語氣要輕鬆。"></textarea>
-          </div>
-          <p class="note">可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。</p>
-          <div class="row">
-            <span id="trial" role="status">選一個反應快的 model，字幕會跟得更貼。</span>
-            <button id="try">測試翻譯</button>
-          </div>
-        </div>
-        <p class="note">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>
-      </section>
-
-      <h2>原文字樣式</h2>
-      <section>
-        <label class="row"><span>字型</span><select id="font" data-style="font"></select></label>
-        <label class="row"><span>文字大小</span><input type="range" data-style="size" min="16" max="120" step="1" /><output></output></label>
-        <label class="row"><span>粗幼</span><input type="range" data-style="weight" min="100" max="900" step="100" /><output></output></label>
-        <label class="row"><span>文字顏色</span><input type="color" data-style="color" /></label>
-        <label class="row"><span>文字邊顏色</span><input type="color" data-style="outlineColor" /></label>
-        <label class="row"><span>文字邊粗幼</span><input type="range" data-style="outlineWidth" min="0" max="12" step="0.5" /><output></output></label>
-        <label class="row"><span>背景顏色</span><input type="color" data-style="backgroundColor" /></label>
-        <label class="row"><span>背景不透明度</span><input type="range" data-style="backgroundOpacity" min="0" max="1" step="0.05" /><output></output></label>
-      </section>
-
-      <h2>譯文字樣式</h2>
-      <section>
-        <label class="row"><span>字型</span><select id="translation-font" data-style="translationFont"></select></label>
-        <label class="row"><span>文字大小</span><input type="range" data-style="translationSize" min="12" max="120" step="1" /><output></output></label>
-        <label class="row"><span>粗幼</span><input type="range" data-style="translationWeight" min="100" max="900" step="100" /><output></output></label>
-        <label class="row"><span>文字顏色</span><input type="color" data-style="translationColor" /></label>
-        <label class="row"><span>文字邊顏色</span><input type="color" data-style="translationOutlineColor" /></label>
-        <label class="row"><span>文字邊粗幼</span><input type="range" data-style="translationOutlineWidth" min="0" max="12" step="0.5" /><output></output></label>
-      </section>
-
-      <h2>位置</h2>
-      <section>
-        <label class="row"><span>最大闊度</span><input type="range" data-style="width" min="0.3" max="1" step="0.05" /><output></output></label>
-        <label class="row"><span>同時顯示句數</span><input type="range" data-style="captions" min="1" max="6" step="1" /><output></output></label>
-        <label class="row"><span>停頓後清除</span><input type="range" data-style="clearAfter" min="0" max="30" step="1" /><output></output></label>
-        <div class="row">
-          <span>字幕位置</span>
-          <div class="group">
-            <button id="reset">回到螢幕頂部</button>
-            <button id="move">移動字幕</button>
-          </div>
-        </div>
-      </section>
-    </main>
+      </div>
+      </main>
+    </div>
     <script src="i18n.js"></script>
     <script src="settings.js"></script>
   </body>

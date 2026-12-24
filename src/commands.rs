@@ -24,12 +24,16 @@ fn explain(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
 
+const WEBSITE: &str = env!("CARGO_PKG_REPOSITORY");
+
 #[derive(Serialize)]
 pub struct Snapshot {
     settings: Settings,
     listening: bool,
     preview: bool,
     unlocked: bool,
+    version: &'static str,
+    website: &'static str,
 }
 
 #[tauri::command]
@@ -40,6 +44,8 @@ pub fn snapshot(app: AppHandle) -> Snapshot {
         listening: state.listening(),
         preview: state.preview(),
         unlocked: state.unlocked(),
+        version: env!("CARGO_PKG_VERSION"),
+        website: WEBSITE,
     }
 }
 
@@ -214,6 +220,15 @@ pub fn pause_shortcuts(app: AppHandle, on: bool) -> Reply<()> {
 #[tauri::command]
 pub fn reset_position(app: AppHandle) -> Reply<()> {
     overlay::reset_position(&app).map_err(explain)
+}
+
+/// Takes no address, so that the page cannot make the app open anything else.
+#[tauri::command(async)]
+pub fn open_website() -> Reply<()> {
+    match std::process::Command::new("open").arg(WEBSITE).status() {
+        Ok(status) if status.success() => Ok(()),
+        _ => Err(t("無法打開 GitHub 頁面", "Could not open the GitHub page").into()),
+    }
 }
 
 #[tauri::command(async)]

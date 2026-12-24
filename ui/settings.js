@@ -95,7 +95,31 @@ function showRecording() {
   $('recordings-path').title = settings.recordings_dir || '';
 }
 
+/** Shows each column's heading in the style set below it. */
+function showSample(id, style) {
+  const sample = $(id).style;
+  const size = Math.min(style.size, 28);
+  sample.fontFamily = `"${style.font}"`;
+  sample.fontSize = `${size}px`;
+  sample.fontWeight = style.weight;
+  sample.color = style.color;
+  // Scaled along with the text, and half of the stroke is hidden behind it.
+  sample.webkitTextStroke = `${(style.outlineWidth * 2 * size) / style.size}px ${style.outlineColor}`;
+  const opacity = Math.round(settings.style.backgroundOpacity * 100);
+  sample.backgroundColor = `color-mix(in srgb, ${settings.style.backgroundColor} ${opacity}%, transparent)`;
+}
+
 function showStyle() {
+  const { style } = settings;
+  showSample('source-sample', style);
+  showSample('translation-sample', {
+    font: style.translationFont,
+    size: style.translationSize,
+    weight: style.translationWeight,
+    color: style.translationColor,
+    outlineColor: style.translationOutlineColor,
+    outlineWidth: style.translationOutlineWidth,
+  });
   for (const input of document.querySelectorAll('[data-style]')) {
     const name = input.dataset.style;
     input.value = settings.style[name];
@@ -371,6 +395,39 @@ function showUnlocked() {
   setText($('move'), unlocked ? '完成移動' : '移動字幕');
 }
 
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+
+function openTab(tab) {
+  for (const other of tabs) {
+    const selected = other === tab;
+    other.setAttribute('aria-selected', selected);
+    other.tabIndex = selected ? 0 : -1;
+    $(other.getAttribute('aria-controls')).hidden = !selected;
+  }
+  document.querySelector('main').scrollTop = 0;
+  stopRecording();
+}
+
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener('click', () => openTab(tab));
+  tab.addEventListener('keydown', (event) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const next = tabs.at((index + step) % tabs.length);
+    openTab(next);
+    next.focus();
+  });
+}
+
+$('website').addEventListener('click', async () => {
+  try {
+    await invoke('open_website');
+  } catch (error) {
+    showHint(error, true);
+  }
+});
+
 $('listen').addEventListener('click', async () => {
   await saveNow();
   invoke('set_listening', { on: !listening });
@@ -634,6 +691,8 @@ invoke('snapshot').then(async (state) => {
   setLanguage(settings.language);
   listening = state.listening;
   unlocked = state.unlocked;
+  $('version').textContent = state.version;
+  $('website').textContent = state.website.replace('https://', '');
   showListening();
   showUnlocked();
   showAll();

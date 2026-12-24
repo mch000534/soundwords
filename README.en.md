@@ -35,7 +35,7 @@ So far it has only been built and tested on Apple silicon.
 
 Get the built app from [Releases](https://github.com/mch000534/subtitle/releases/latest) (Apple silicon only). It is not notarized by Apple, so the first time you open it, go to System Settings › Privacy & Security and click Open Anyway.
 
-The interface starts in Traditional Chinese. To change it, choose **English** at the top of the settings window, under 「介面語言（Language）」.
+The interface starts in Traditional Chinese. To change it, open 「一般」, the last item on the left of the settings window, and choose **English** under 「介面語言（Language）」.
 
 ## Build it yourself
 
@@ -52,8 +52,8 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 
 ## Usage
 
-1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on.
-2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
+1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on. The version and a GitHub link are at the bottom left of the settings window.
+2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
 3. Speak, and captions appear at the top of the screen.
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
@@ -68,11 +68,11 @@ From the menu bar icon you can start or stop listening, choose what to show, mov
 | Switch what is shown (original → translation → both) | ⌃⌥⌘D |
 | Move captions, or finish moving | ⌃⌥⌘M |
 
-These work in any app and need no Accessibility permission. To change one, click it under **Keyboard Shortcuts** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
+These work in any app and need no Accessibility permission. To change one, click it under **General** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
 
 ### Interface language
 
-Choose 繁體中文 or English under **Language** at the top of the settings. It takes effect at once, and only changes the app's own windows, menu and messages, not speech recognition or the translation language.
+Choose 繁體中文 or English under **General › Language** in the settings. It takes effect at once, and only changes the app's own windows, menu and messages, not speech recognition or the translation language.
 
 The app's name and the macOS permission prompts stay in Chinese.
 
@@ -98,7 +98,7 @@ Each model is kept separately. To free the space of one you no longer use, enter
 
 ### Setting up translation
 
-1. In the settings, set **Show** to **Translation** or **Both**.
+1. In the settings, set **Translation › Show** to **Translation** or **Both**.
 2. Choose a language under **Translate into**, and an **LLM provider**.
 3. Enter your API key and press **Save**. Ollama and custom servers may not need one.
 4. Choose a model.

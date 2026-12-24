@@ -35,7 +35,11 @@
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
   margin: 0;
+  overflow: hidden;
   background: var(--page);
   color: var(--text);
   font: 13px/1.5 -apple-system, "PingFang HK", sans-serif;
@@ -43,10 +47,8 @@ body {
 }
 
 header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
@@ -69,8 +71,114 @@ header p.error,
   color: var(--danger);
 }
 
+.layout {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.sidebar {
+  display: flex;
+  flex: 0 0 200px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 10px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.tabs {
+  display: grid;
+  gap: 2px;
+}
+
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 32px;
+  padding: 0 10px;
+  background: none;
+  text-align: left;
+}
+
+.tabs button:hover {
+  background: var(--control);
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--fill);
+  color: #fff;
+}
+
+.tabs svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Points to an error in a panel that may not be showing. */
+body:has(#engine-error:not(:empty)) #tab-sound::after,
+body:has(#model-note.error:not(:empty)) #tab-translation::after,
+body:has(#shortcut-error:not(:empty)) #tab-general::after {
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--danger);
+  content: "";
+}
+
+.tabs button[aria-selected="true"]::after {
+  background: #fff !important;
+}
+
+footer {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 0 10px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+button.link {
+  height: auto;
+  padding: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 11px;
+  text-align: left;
+}
+
+button.link:hover {
+  text-decoration: underline;
+}
+
 main {
-  padding: 4px 20px 28px;
+  flex: 1;
+  min-width: 0;
+  padding: 16px 22px 24px;
+  overflow-y: auto;
+}
+
+.panel {
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+section + section {
+  margin-top: 16px;
+}
+
+.aside {
+  margin: 14px 4px 0;
+  color: var(--dim);
 }
 
 h2 {
@@ -95,13 +203,58 @@ section {
 
 .row:not(:first-child),
 .note,
-#mlx-settings,
-#translation-settings {
+#mlx-settings {
   border-top: 1px solid var(--line);
 }
 
-#translation-settings > .row:first-child {
-  border-top: 0;
+.panel > h2:first-child {
+  margin-top: 0;
+}
+
+/* The original and the translation side by side. */
+.row.pair {
+  display: grid;
+  grid-template-columns: minmax(84px, 0.55fr) 1fr 1fr;
+  gap: 20px;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cell > select {
+  width: 100%;
+}
+
+.row > input[type="range"] {
+  flex: 0 0 230px;
+}
+
+.cell > input[type="range"] {
+  width: 0;
+}
+
+.cell > output {
+  flex: 0 0 46px;
+}
+
+.samples .cell {
+  justify-content: center;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: linear-gradient(120deg, #56616f, #8d98a3);
+}
+
+.sample {
+  padding: 0 0.35em;
+  border-radius: 6px;
+  line-height: 1.35;
+  white-space: nowrap;
+  paint-order: stroke fill;
 }
 
 .row > :first-child {

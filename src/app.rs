@@ -197,8 +197,8 @@ pub fn open_settings(app: &AppHandle) -> Result<()> {
         Some(window) => window,
         None => WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
             .title(title())
-            .inner_size(560.0, 760.0)
-            .min_inner_size(480.0, 420.0)
+            .inner_size(820.0, 640.0)
+            .min_inner_size(700.0, 440.0)
             .center()
             .build()?,
     };
@@ -230,6 +230,7 @@ pub fn run() {
             commands::pause_shortcuts,
             commands::reset_position,
             commands::open_recordings,
+            commands::open_website,
             commands::begin_overlay_drag,
             commands::set_preview,
             commands::choose_recordings_directory,

@@ -56,8 +56,6 @@ pub struct Options {
     pub enabled: bool,
     /// Whether to use `Mode::Ai`, once an LLM is set up.
     pub ai: bool,
-    /// The user's own instructions for `Mode::Ai`.
-    pub prompt: String,
     pub keep_recent: bool,
 }
 
@@ -66,7 +64,6 @@ impl Default for Options {
         Self {
             enabled: false,
             ai: true,
-            prompt: String::new(),
             keep_recent: true,
         }
     }
@@ -844,11 +841,7 @@ async fn rewrite(app: &AppHandle, source: &str, material: &Material) -> Result<R
         "未設定 LLM，請在設定的「翻譯」填寫",
         "No LLM is set up. Add one under Translation in Settings.",
     ))?;
-    let system = instructions(
-        &settings.guide().glossary,
-        &settings.dictation.prompt,
-        material,
-    );
+    let system = instructions(&settings.guide().glossary, &settings.prompt, material);
     let message = message(source, material);
     let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
     let reply = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
@@ -927,15 +920,8 @@ fn instructions(glossary: &[Term], prompt: &str, material: &Material) -> String 
         );
         system.push_str(&llm::dictionary(glossary));
     }
-    let prompt = prompt.trim();
-    if !prompt.is_empty() {
-        system.push_str(
-            "\n\nThe user has set the following instructions for everything they dictate. Where these differ \
-             from the rules above on wording, language and style, follow these. What the user says in the \
-             speech itself comes before both. The rules on what to reply with still apply.\n\n",
-        );
-        system.push_str(prompt);
-    }
+    let first = "What the user asks for in the speech itself comes before both.";
+    llm::add_own_instructions(&mut system, prompt, first);
     system
 }
 

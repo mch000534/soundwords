@@ -288,7 +288,7 @@ async fn the_users_prompt_is_added_after_the_built_in_instructions() {
         assert!(system.ends_with("\n\n阿Ken 譯成 Ken"));
     }
     let blank = requests[2].body["messages"][0]["content"].as_str().unwrap();
-    assert!(!blank.contains("The user has added"));
+    assert!(!blank.contains("The user has set"));
 }
 
 #[tokio::test]

@@ -29,6 +29,10 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
             <span>語音輸入</span>
           </button>
+          <button role="tab" id="tab-instructions" aria-controls="instructions" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 3l1.6 4.4L15 9l-4.400 1.6L9 15l-1.600-4.400L3 9l4.400-1.600zM15.500 13v4M13.500 15h4" /></svg>
+            <span>系統提示詞</span>
+          </button>
           <button role="tab" id="tab-style" aria-controls="style" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" /><path d="M5.5 12.5h5M13 12.5h1.5" /></svg>
             <span>字幕樣式</span>
@@ -174,11 +178,6 @@
             </div>
             <div id="glossary" hidden></div>
             <p class="note">指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。</p>
-            <div class="row tall">
-              <label for="prompt">系統提示詞</label>
-              <textarea id="prompt" rows="4" spellcheck="false" placeholder="例如：這是科技講座，語氣要輕鬆。"></textarea>
-            </div>
-            <p class="note">可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。</p>
         </section>
         </div>
         <p class="aside">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>
@@ -198,11 +197,6 @@
           <section>
             <label class="row"><span>AI 模式</span><input id="dictation-ai" type="checkbox" /></label>
             <p class="note" id="dictation-ai-note"></p>
-            <div class="row tall" id="dictation-prompt-row">
-              <label for="dictation-prompt">系統提示詞</label>
-              <textarea id="dictation-prompt" rows="4" spellcheck="false" placeholder="例如：一律用書面語，語氣要有禮貌。"></textarea>
-            </div>
-            <p class="note" id="dictation-prompt-note">可留空。內容會附加在 AI 模式的內建規則之後，每次輸入都會使用；說話時提出的要求優先。</p>
             <p class="note" id="dictation-sharing"></p>
           </section>
           <h2>最近輸入</h2>
@@ -216,6 +210,17 @@
             </div>
           </section>
         </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="instructions" aria-labelledby="tab-instructions" hidden>
+        <section>
+          <div class="row tall">
+            <label for="prompt">給 AI 的指示</label>
+            <textarea id="prompt" rows="8" spellcheck="false" placeholder="例如：我從事建築業，語氣要輕鬆，數字用阿拉伯數字。"></textarea>
+          </div>
+          <p class="note">所有使用 AI 的功能都會跟從，包括字幕翻譯和語音輸入的 AI 模式。內容會附加在內建規則之後，可留空；寫得愈長，反應可能愈慢。</p>
+          <p class="note">字幕譯文的語言仍以「翻譯」分頁為準。語音輸入時，你說出的要求優先。</p>
+        </section>
       </div>
 
       <div class="panel" role="tabpanel" id="style" aria-labelledby="tab-style" hidden>

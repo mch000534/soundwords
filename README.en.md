@@ -105,7 +105,7 @@ Each model is kept separately. To free the space of one you no longer use, enter
 3. Enter your API key and press **Save**. Ollama and custom servers may not need one.
 4. Choose a model.
 5. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
-6. Optionally, use **System prompt** for your own instructions, such as the occasion or tone. They are added after the built-in translation rules; leave it empty to use only those.
+6. Optionally, write your own instructions for the AI under **System Prompt**, such as the occasion, the tone or your line of work. Both caption translation and voice input's AI mode follow them; leave it empty to use only the built-in rules.
 7. Press **Test Translation** to check the result and how long it takes.
 
 | Provider | Address |
@@ -147,7 +147,7 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 - If the AI fails, or you press a key or click meanwhile, the selected text is left as it was.
 - Some apps, such as VS Code and Google Docs, do not share their selection, so it is copied through the clipboard, which is then put back. Clipboard managers may record it.
 
-**Standing instructions**: write them in **System prompt** under **AI mode**, such as “Always use written Chinese and a polite tone”. They are used every time, but what you ask for while speaking comes first. This prompt is separate from the one under **Translation**.
+**Standing instructions**: write them under **System Prompt**. They are used every time, and for caption translation too, but what you ask for while speaking comes first.
 
 Good to know:
 
@@ -174,7 +174,7 @@ Good to know:
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, your dictionary and AI mode's system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 

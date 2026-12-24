@@ -330,6 +330,20 @@ pub fn dictionary(glossary: &[Term]) -> String {
         .collect()
 }
 
+/// Ends a system prompt with the user's own instructions, which are the same for everything the AI does.
+/// `first` is what comes before them.
+pub fn add_own_instructions(system: &mut String, prompt: &str, first: &str) {
+    let prompt = prompt.trim();
+    if prompt.is_empty() {
+        return;
+    }
+    system.push_str(&format!(
+        "\n\nThe user has set the following instructions for everything that AI writes in this app, which is \
+         translations of live captions and dictated text. Where they differ from the rules above on wording and \
+         style, follow them. {first} The rules on what to reply with still apply.\n\n{prompt}"
+    ));
+}
+
 fn instructions(guide: &Guide) -> String {
     let target = language_name(&guide.target);
     let mut system = format!(
@@ -350,11 +364,8 @@ fn instructions(guide: &Guide) -> String {
         );
         system.push_str(&dictionary(&guide.glossary));
     }
-    let prompt = guide.prompt.trim();
-    if !prompt.is_empty() {
-        system.push_str("\n\nThe user has added these instructions for the translation:\n\n");
-        system.push_str(prompt);
-    }
+    let first = format!("The translation is always into {target}.");
+    add_own_instructions(&mut system, &guide.prompt, &first);
     system
 }
 

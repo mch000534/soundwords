@@ -121,10 +121,11 @@ const ENGLISH = {
   '譯法': 'Translation',
   '指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。':
     'Set how names, places or terms are translated, e.g. “港鐵 → MTR”. A term is used once both sides are filled in, starting with the next caption. After changing the translation language, check that your terms still fit.',
-  '系統提示詞': 'System prompt',
-  '例如：這是科技講座，語氣要輕鬆。': 'e.g. This is a tech talk. Keep the tone casual.',
-  '可留空。內容會附加在內建翻譯規則之後，由下一句字幕開始生效；寫得愈長，翻譯可能愈慢。':
-    'Optional. Added after the built-in translation rules, starting with the next caption. Longer prompts may slow translation down.',
+  '系統提示詞': 'System Prompt',
+  '給 AI 的指示': 'Instructions for the AI',
+  '例如：我從事建築業，語氣要輕鬆，數字用阿拉伯數字。': 'e.g. I work in construction. Keep the tone casual and write numbers as digits.',
+  '所有使用 AI 的功能都會跟從，包括字幕翻譯和語音輸入的 AI 模式。內容會附加在內建規則之後，可留空；寫得愈長，反應可能愈慢。': 'Everything that uses AI follows these: caption translation and voice input’s AI mode. They are added after the built-in rules. Optional; long instructions can slow it down.',
+  '字幕譯文的語言仍以「翻譯」分頁為準。語音輸入時，你說出的要求優先。': 'Captions are still translated into the language chosen under Translation. In voice input, what you ask for while speaking comes first.',
   '選一個反應快的 model，字幕會跟得更貼。': 'A fast model keeps captions closer to the speech.',
   '字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。':
     'Captions and translations are generated automatically and can be wrong even when they read well. Do not rely on them alone for medical, legal or other important decisions.',
@@ -146,8 +147,6 @@ const ENGLISH = {
   '全部清除': 'Clear All',
   '複製': 'Copy',
   '已複製': 'Copied',
-  '例如：一律用書面語，語氣要有禮貌。': 'e.g. Always use written Chinese and a polite tone.',
-  '可留空。內容會附加在 AI 模式的內建規則之後，每次輸入都會使用；說話時提出的要求優先。': 'Optional. Added after AI mode’s built-in rules and used every time. What you ask for while speaking comes first.',
   'AI 模式會把你說的文字、選取或剛輸入的文字、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, your dictionary and your system prompt to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
   '。供應商在「翻譯」分頁更改。錄音不會傳送。': '. Change the provider under Translation. Audio is never sent.',

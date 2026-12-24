@@ -121,6 +121,8 @@ Until this is set up, the app only shows the original.
 2. In the settings, set **Translation › Show** to **Translation** or **Both**.
 3. Choose a language under **Translate into**.
 4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
+   - **Export…** saves the dictionary as a CSV file, to back it up, move it to another Mac or share it. The file contains only completed terms, not your API key or other settings.
+   - **Import…** adds the terms of a CSV file (UTF-8, two columns: original and translation) without clearing your dictionary. Blank and duplicate terms are skipped. When a term is already there with another translation, you are asked whether to keep yours or use the imported one.
 5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
    - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
    - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.

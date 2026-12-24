@@ -138,10 +138,23 @@
         <section>
             <div class="row">
               <span>翻譯詞典</span>
-              <button id="term-add">加入詞語</button>
+              <div class="group">
+                <button id="glossary-import">匯入…</button>
+                <button id="glossary-export">匯出…</button>
+                <button id="term-add">加入詞語</button>
+              </div>
+            </div>
+            <p class="note" id="glossary-note" role="status"></p>
+            <div class="row" id="glossary-conflicts" hidden>
+              <span id="glossary-question"></span>
+              <div class="group">
+                <button id="glossary-keep">保留現有的</button>
+                <button id="glossary-replace">用匯入的取代</button>
+              </div>
             </div>
             <div id="glossary" hidden></div>
             <p class="note">指定人名、地名或術語的譯法，例如「港鐵 → MTR」。原文和譯法都填好才會使用，由下一句字幕開始生效；轉換翻譯語言後，記得檢查譯法是否仍然適用。</p>
+            <p class="note">匯出的 CSV 檔案只包含填好的詞語，可用 Numbers 或 Excel 編輯。匯入會加到現有詞典，不會清空原有詞語。</p>
         </section>
         </div>
         <p class="aside">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>

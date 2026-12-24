@@ -78,6 +78,8 @@ let installing = false;
 /** Whether the current provider has a saved key. */
 let hasKey = false;
 let models = [];
+/** Imported terms that the dictionary translates differently, until the user decides. */
+let conflicts = [];
 let saveTimer;
 let previewTimer;
 /** The shortcut waiting for its new keys. */
@@ -361,6 +363,50 @@ function showGlossary() {
   $('glossary').replaceChildren(...settings.glossary.map(termRow));
 }
 
+function showGlossaryNote(text, isError = false) {
+  setText($('glossary-note'), text);
+  $('glossary-note').classList.toggle('error', isError);
+}
+
+function showConflicts() {
+  const sources = [...new Set(conflicts.map(({ source }) => source))];
+  $('glossary-conflicts').hidden = !sources.length;
+  const names = sources.slice(0, 3).join(t('、')) + (sources.length > 3 ? '…' : '');
+  $('glossary-question').textContent = `${t('譯法與現有的不同：')}${sources.length}${t('（')}${names}${t('）')}`;
+}
+
+async function importGlossary() {
+  const result = await invoke('import_glossary', { current: settings.glossary });
+  if (!result) return;
+  settings.glossary = result.glossary;
+  conflicts = result.conflicts;
+  showGlossary();
+  showConflicts();
+  showGlossaryNote(`${t('已加入詞語：')}${result.added}${t('。略過空白或重複：')}${result.skipped}${t('。')}`);
+  await saveNow();
+}
+
+/** Puts the imported translations where the old ones were. */
+function replaceConflicts() {
+  const imported = Map.groupBy(conflicts, ({ source }) => source);
+  const glossary = settings.glossary.flatMap((term) => {
+    const source = term.source.trim();
+    if (!conflicts.some((other) => other.source === source)) return [term];
+    const terms = imported.get(source) ?? [];
+    imported.delete(source);
+    return terms;
+  });
+  settings.glossary = [...glossary, ...[...imported.values()].flat()];
+  showGlossary();
+  save();
+}
+
+function endConflicts(text) {
+  conflicts = [];
+  showConflicts();
+  showGlossaryNote(text);
+}
+
 function scenes() {
   return settings.scenes ?? SCENES.map(({ id, name, prompt }) => ({ id, name: t(name), prompt: t(prompt) }));
 }
@@ -520,6 +566,7 @@ function showLanguage() {
   setLanguage(settings.language);
   showProvider();
   showScenes();
+  showConflicts();
   showRecent();
   loadMicrophones();
   loadFonts();
@@ -677,6 +724,26 @@ $('typing-open').addEventListener('click', () => invoke('open_typing_permission'
 window.addEventListener('focus', () => settings && showTypingPermission());
 
 $('term-add').addEventListener('click', addTerm);
+$('glossary-import').addEventListener('click', async () => {
+  try {
+    await importGlossary();
+  } catch (error) {
+    showGlossaryNote(error, true);
+  }
+});
+$('glossary-export').addEventListener('click', async () => {
+  await saveNow();
+  try {
+    if (await invoke('export_glossary')) showGlossaryNote('已匯出詞典。');
+  } catch (error) {
+    showGlossaryNote(error, true);
+  }
+});
+$('glossary-keep').addEventListener('click', () => endConflicts('已保留現有的譯法。'));
+$('glossary-replace').addEventListener('click', () => {
+  replaceConflicts();
+  endConflicts('已改用匯入的譯法。');
+});
 
 $('scene').addEventListener('change', (event) => changeScenes(scenes(), event.target.value));
 $('scene-add').addEventListener('click', () => {

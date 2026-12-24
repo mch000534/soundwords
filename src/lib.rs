@@ -7,6 +7,7 @@ pub mod dictation;
 pub mod engine;
 mod files;
 mod fonts;
+mod glossary;
 pub mod hongkong;
 pub mod huggingface;
 pub mod language;

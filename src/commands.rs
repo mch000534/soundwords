@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+use objc2_app_kit::{NSModalResponseOK, NSOpenPanel, NSSavePanel};
 use objc2_foundation::{NSString, NSURL};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
@@ -11,9 +11,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::{self, State};
 use crate::audio::{self, Microphone};
 use crate::fonts::{self, Font};
+use crate::glossary::{self, Import};
 use crate::huggingface::{self, Repo};
 use crate::language::t;
-use crate::llm::Provider;
+use crate::llm::{Provider, Term};
 use crate::session::EngineKind;
 use crate::settings::Settings;
 use crate::{captions, dictation, model, overlay, recorder, shortcuts, tray, typing};
@@ -303,6 +304,39 @@ pub fn begin_overlay_drag(app: AppHandle) -> Reply<()> {
 #[tauri::command]
 pub fn set_preview(app: AppHandle, on: bool) {
     app::set_preview(&app, on);
+}
+
+/// Asks where to save the dictionary. Returns whether the user went ahead.
+#[tauri::command]
+pub fn export_glossary(app: AppHandle) -> Reply<bool> {
+    let terms = app.state::<State>().settings().guide().glossary;
+    let mtm = MainThreadMarker::new().expect("synchronous commands run on the main thread");
+    let panel = NSSavePanel::savePanel(mtm);
+    let name = t("翻譯詞典.csv", "Dictionary.csv");
+    panel.setNameFieldStringValue(&NSString::from_str(name));
+    if panel.runModal() != NSModalResponseOK {
+        return Ok(false);
+    }
+    let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
+        return Ok(false);
+    };
+    glossary::export(&terms, &path).map_err(explain)?;
+    Ok(true)
+}
+
+/// Asks for a file and adds its terms to `current`, for the settings window to save.
+#[tauri::command]
+pub fn import_glossary(current: Vec<Term>) -> Reply<Option<Import>> {
+    let mtm = MainThreadMarker::new().expect("synchronous commands run on the main thread");
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setPrompt(Some(&NSString::from_str(t("匯入", "Import"))));
+    if panel.runModal() != NSModalResponseOK {
+        return Ok(None);
+    }
+    let Some(path) = panel.URL().and_then(|url| url.to_file_path()) else {
+        return Ok(None);
+    };
+    glossary::import(current, &path).map(Some).map_err(explain)
 }
 
 #[tauri::command]

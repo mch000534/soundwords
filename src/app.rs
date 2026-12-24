@@ -262,6 +262,8 @@ pub fn run() {
             commands::begin_overlay_drag,
             commands::set_preview,
             commands::choose_recordings_directory,
+            commands::export_glossary,
+            commands::import_glossary,
         ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);

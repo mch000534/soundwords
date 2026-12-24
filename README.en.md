@@ -152,7 +152,7 @@ Good to know:
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
 - How well it works depends on the model chosen under **Translation**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
 - Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
-- It uses the same speech engine and microphone as the captions. Captions that are running stop hearing the microphone meanwhile, and what you dictate is not in their recording. With Qwen3-ASR, the model is then loaded twice and needs twice the memory.
+- It uses the same speech engine and microphone as the captions. The two can run at the same time. What you dictate then also appears in the captions, and in their recording or transcript if you save those. With Qwen3-ASR, the model is loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.
 - It does not work in password fields. If you switch to another app before a phrase has been typed, or the cursor is not in a text field, voice input ends and you can copy the rest from **Recent**.
 

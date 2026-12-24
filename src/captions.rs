@@ -8,7 +8,6 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
-use crate::audio::Source;
 use crate::engine::Event;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
@@ -56,11 +55,6 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
             text: settings.save_text,
         },
         recordings_dir: recorder::directory(&state.data, settings.recordings_dir.as_deref()),
-        // Voice input is not in what the Mac plays, so that can go on.
-        muted: match settings.source {
-            Source::System => Arc::default(),
-            _ => state.dictation.muted.clone(),
-        },
     })
 }
 

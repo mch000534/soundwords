@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -33,8 +32,6 @@ pub struct Config {
     pub voice_model: PathBuf,
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
-    /// While set, silence is recorded instead.
-    pub muted: Arc<AtomicBool>,
 }
 
 /// How long the Mac may play nothing before the user is told what could be wrong.
@@ -67,10 +64,7 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
     let started = Instant::now();
     let mut warned = false;
     while !stop.load(Ordering::Relaxed) {
-        let mut samples = capture.read()?;
-        if config.muted.load(Ordering::Relaxed) {
-            samples.fill(0.0);
-        }
+        let samples = capture.read()?;
         if !warned && started.elapsed() > PATIENCE {
             warned = true;
             if capture.inaudible() {

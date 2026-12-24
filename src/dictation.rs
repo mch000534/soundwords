@@ -144,8 +144,6 @@ pub struct Dictation {
     active: Mutex<Option<Active>>,
     recent: Mutex<VecDeque<Recent>>,
     next: AtomicU64,
-    /// Set while the user dictates, so that the captions do not hear it.
-    pub muted: Arc<AtomicBool>,
 }
 
 impl Dictation {
@@ -278,7 +276,6 @@ pub fn cancel(app: &AppHandle) {
 }
 
 fn drop_active(app: &AppHandle) -> bool {
-    let state = app.state::<State>();
     let Some(active) = end(app, |_| true) else {
         return false;
     };
@@ -287,7 +284,6 @@ fn drop_active(app: &AppHandle) -> bool {
     if !active.typing {
         active.task.abort();
     }
-    state.dictation.muted.store(false, Ordering::Relaxed);
     true
 }
 
@@ -311,7 +307,6 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
     let config = Config {
         source: Source::Microphone,
         record: Default::default(),
-        muted: Arc::default(),
         ..captions::config(&state, settings)?
     };
 
@@ -334,7 +329,6 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
         touched: None,
         task: typist.inner().abort_handle(),
     };
-    state.dictation.muted.store(true, Ordering::Relaxed);
     {
         let mut current = state.dictation.active.lock().unwrap();
         show(app, &active);
@@ -378,7 +372,6 @@ fn record(
     state.dictation.update(id, |active| {
         active.phase = Phase::Processing;
         active.partial.clear();
-        state.dictation.muted.store(false, Ordering::Relaxed);
         if !active.said.is_empty() {
             show(app, active);
         }

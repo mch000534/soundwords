@@ -17,7 +17,7 @@ const SOURCE_NOTES = {
   both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
 };
 const AI_NOTES = {
-  true: '說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。如果先選取一段文字，AI 會按你說的指令修改它，並取代原文。未設定 LLM 時會改用即時聽寫。',
+  true: '停頓時，AI 會先理解你的意思再輸入：刪去贅字和重複，跟從你最後的決定。你也可以說「唔係，四點先啱」或「翻譯做英文」來修改剛輸入的文字；或者先選取一段文字，再說出要怎樣改。未設定 LLM 時會改用即時聽寫。',
   false: '即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。',
 };
 const LISTENING_HINTS = {
@@ -227,7 +227,7 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字、選取的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取或剛輸入的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
@@ -362,24 +362,18 @@ function showShortcuts() {
   }
 }
 
-/** Shows the error next to the shortcut it is about. */
-function showShortcutError(text, name = 'listen') {
-  for (const note of document.querySelectorAll('.shortcut-error')) setText(note, '');
-  setText(document.querySelector(`[data-shortcut="${name}"]`).closest('section').querySelector('.shortcut-error'), text);
-}
-
 /** The app's own shortcuts are off while recording, or their keys would never arrive here. */
 async function pauseShortcuts(on) {
   try {
     await invoke('pause_shortcuts', { on });
   } catch (error) {
-    showShortcutError(error);
+    setText($('shortcut-error'), error);
   }
 }
 
 function startRecording(name) {
   recording = name;
-  showShortcutError('');
+  setText($('shortcut-error'), '');
   showShortcuts();
   pauseShortcuts(true);
 }
@@ -404,16 +398,16 @@ function recordKeys(event) {
   const held = MODIFIERS.filter(([property]) => event[property]).map(([, name]) => name);
   const alone = /^F([1-9]|1\d|20)$/.test(event.code);
   if (!alone && (held.length < 2 || !/^(Key[A-Z]|Digit\d|Arrow\w+)$/.test(event.code))) {
-    showShortcutError('請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。', recording);
+    setText($('shortcut-error'), '請用最少兩個修飾鍵（⌃ ⌥ ⇧ ⌘）加一個字母、數字或方向鍵，或單獨用 F1 至 F20。');
     return;
   }
   const keys = [...held, event.code].join('+');
   if (Object.entries(settings.shortcuts).some(([name, other]) => name !== recording && other === keys)) {
-    showShortcutError('這個組合已用於另一個快捷鍵。', recording);
+    setText($('shortcut-error'), '這個組合已用於另一個快捷鍵。');
     return;
   }
   settings.shortcuts[recording] = keys;
-  showShortcutError('');
+  setText($('shortcut-error'), '');
   stopRecording();
 }
 
@@ -510,7 +504,7 @@ for (const button of document.querySelectorAll('[data-shortcut]')) {
 for (const button of document.querySelectorAll('[data-remove]')) {
   button.addEventListener('click', () => {
     settings.shortcuts[button.dataset.remove] = null;
-    showShortcutError('');
+    setText($('shortcut-error'), '');
     showShortcuts();
     save();
   });

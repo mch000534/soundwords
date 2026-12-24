@@ -4,10 +4,9 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::app::State;
-use crate::dictation;
 use crate::language::t;
 use crate::settings::Settings;
-use crate::{app, tray};
+use crate::{app, dictation, tray, typing};
 
 /// Key combinations that work in every app, such as `Control+Alt+Super+KeyL`; `None` turns one
 /// off. Keys are named by their position, as in the web's `KeyboardEvent.code`.
@@ -17,14 +16,6 @@ pub struct Shortcuts {
     pub listen: Option<String>,
     pub display: Option<String>,
     pub unlock: Option<String>,
-    pub dictate: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Action {
-    /// A menu bar item.
-    Menu(&'static str),
-    Dictate,
 }
 
 impl Default for Shortcuts {
@@ -35,35 +26,20 @@ impl Default for Shortcuts {
             listen: keys("KeyL"),
             display: keys("KeyD"),
             unlock: keys("KeyM"),
-            dictate: keys("KeyV"),
         }
     }
 }
 
 impl Shortcuts {
-    /// Pairs each combination with what it does.
-    fn actions(&self) -> impl Iterator<Item = (Action, &str)> {
+    /// Pairs each combination with the menu bar action it triggers.
+    fn actions(&self) -> impl Iterator<Item = (&'static str, &str)> {
         [
-            (Action::Menu("listen"), &self.listen),
-            (Action::Menu("next-display"), &self.display),
-            (Action::Menu("unlock"), &self.unlock),
-            (Action::Dictate, &self.dictate),
+            ("listen", &self.listen),
+            ("next-display", &self.display),
+            ("unlock", &self.unlock),
         ]
         .into_iter()
         .filter_map(|(action, keys)| Some((action, keys.as_deref()?)))
-    }
-}
-
-fn run(app: &AppHandle, action: Action, state: ShortcutState) {
-    match (action, state) {
-        (Action::Menu(item), ShortcutState::Pressed) => {
-            if let Err(error) = tray::choose(app, item) {
-                app::notify_error(app, &error);
-            }
-        }
-        (Action::Dictate, ShortcutState::Pressed) => dictation::press(app, true),
-        (Action::Dictate, ShortcutState::Released) => dictation::release(app),
-        (Action::Menu(_), ShortcutState::Released) => {}
     }
 }
 
@@ -89,13 +65,15 @@ pub fn apply(app: &AppHandle, settings: &Settings) -> Result<()> {
     pause(app)?;
     let mut result = Ok(());
     for (action, keys) in settings.shortcuts.actions() {
-        // Leaves the keys to other apps.
-        if action == Action::Dictate && !settings.dictation.enabled {
-            continue;
-        }
         let registered = app
             .global_shortcut()
-            .on_shortcut(keys, move |app, _, event| run(app, action, event.state));
+            .on_shortcut(keys, move |app, _, event| {
+                if event.state == ShortcutState::Pressed
+                    && let Err(error) = tray::choose(app, action)
+                {
+                    app::notify_error(app, &error);
+                }
+            });
         if let Err(error) = registered {
             result = result.and(Err(Error::new(error).context(t(
                 "無法使用這個快捷鍵，請換另一個組合",
@@ -107,11 +85,13 @@ pub fn apply(app: &AppHandle, settings: &Settings) -> Result<()> {
     if app.state::<State>().dictation.busy() {
         set_escape(app, true);
     }
+    typing::watch_control(app, settings.dictation.enabled, dictation::control);
     result
 }
 
 /// Turns the shortcuts off, so that their keys reach the settings window while it records one.
 pub fn pause(app: &AppHandle) -> Result<()> {
+    typing::watch_control(app, false, dictation::control);
     Ok(app.global_shortcut().unregister_all()?)
 }
 
@@ -130,7 +110,7 @@ mod tests {
             .collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 4);
+        assert_eq!(ids.len(), 3);
     }
 
     #[test]
@@ -138,6 +118,6 @@ mod tests {
         let shortcuts: Shortcuts = serde_json::from_str(r#"{"listen":null}"#).unwrap();
         assert_eq!(shortcuts.listen, None);
         assert_eq!(shortcuts.display, Shortcuts::default().display);
-        assert_eq!(shortcuts.actions().count(), 3);
+        assert_eq!(shortcuts.actions().count(), 2);
     }
 }

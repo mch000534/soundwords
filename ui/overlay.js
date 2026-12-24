@@ -158,7 +158,7 @@ const MODES = {
   ai: '語音輸入：AI 模式',
 };
 const PHASES = {
-  listening: '停頓時會自動輸入，再按快捷鍵結束',
+  listening: '停頓時會自動輸入，按 Control 鍵結束',
   processing: '處理中…Esc 取消',
 };
 
@@ -170,7 +170,7 @@ function onDictation({ phase, mode, selected, text }) {
   box.dataset.phase = phase;
   document.getElementById('dictation-title').textContent = t(MODES[mode]);
   document.getElementById('dictation-hint').textContent = t(
-    phase === 'listening' && mode === 'ai' ? (selected ? '請說出要怎樣改選取的文字' : '說完再按快捷鍵，AI 會整理後輸入') : PHASES[phase],
+    phase === 'listening' && selected ? '請說出要怎樣改選取的文字' : PHASES[phase],
   );
   const words = document.createElement('span');
   words.textContent = text;

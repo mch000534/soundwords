@@ -1,10 +1,13 @@
-//! Puts text at the cursor of whichever app the user is in, through `swift/TextInput.swift`.
+//! Puts text at the cursor of whichever app the user is in, through `swift/TextInput.swift`,
+//! `swift/ControlKey.swift` and `swift/CursorBadge.swift`.
 
 use std::ffi::{CStr, CString, c_char};
-use std::sync::Mutex;
+use std::ptr;
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use anyhow::{Result, bail};
+use tauri::AppHandle;
 
 use crate::language::t;
 
@@ -16,7 +19,10 @@ unsafe extern "C" {
     fn text_input_selection(app: i32, copy: bool) -> *mut c_char;
     fn text_input_free(text: *mut c_char);
     fn text_input_copy(text: *const c_char);
-    fn text_input_paste(text: *const c_char, app: i32) -> i32;
+    fn text_input_precedes(text: *const c_char, app: i32) -> bool;
+    fn text_input_paste(text: *const c_char, app: i32, old: *const c_char) -> i32;
+    fn control_key_watch(on: bool, report: extern "C" fn(i32));
+    fn cursor_badge_show(state: i32);
 }
 
 /// Held while the clipboard is borrowed. Otherwise, a second borrower would take the first one's text for
@@ -80,11 +86,70 @@ pub fn password_field() -> &'static str {
     )
 }
 
+/// What the user does with the Control key alone, in any app.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Control {
+    Tapped,
+    Held,
+    LetGo,
+    /// Another key followed while it was held, so that it was a shortcut after all.
+    Abandoned,
+}
+
+type Report = fn(&AppHandle, Control);
+
+/// Calls `report` on the main thread each time the user uses the Control key alone, until turned off. It
+/// starts as soon as macOS lets the app type into others.
+pub fn watch_control(app: &AppHandle, on: bool, report: Report) {
+    static REPORT: OnceLock<(AppHandle, Report)> = OnceLock::new();
+    extern "C" fn forward(gesture: i32) {
+        let gesture = match gesture {
+            0 => Control::Tapped,
+            1 => Control::Held,
+            2 => Control::LetGo,
+            _ => Control::Abandoned,
+        };
+        if let Some((app, report)) = REPORT.get() {
+            report(app, gesture);
+        }
+    }
+    REPORT.get_or_init(|| (app.clone(), report));
+    unsafe { control_key_watch(on, forward) }
+}
+
+/// The icon next to the text cursor.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Badge {
+    Hidden,
+    Listening,
+    Thinking,
+}
+
+pub fn show_badge(badge: Badge) {
+    unsafe { cursor_badge_show(badge as i32) }
+}
+
+/// Whether the text is right before the cursor, where `replace` can change it.
+pub fn precedes(text: &str, app: i32) -> bool {
+    unsafe { text_input_precedes(c_string(text).as_ptr(), app) }
+}
+
 /// Pastes the text and restores the clipboard. Takes up to a few seconds, during which the main
 /// thread has to be free.
 pub fn insert(text: &str, app: i32) -> Result<()> {
+    paste(text, app, None)
+}
+
+/// Like `insert`, but in place of `old`, which has to be right before the cursor.
+pub fn replace(old: &str, text: &str, app: i32) -> Result<()> {
+    paste(text, app, Some(old))
+}
+
+fn paste(text: &str, app: i32, old: Option<&str>) -> Result<()> {
     let _guard = CLIPBOARD.lock().unwrap();
-    match unsafe { text_input_paste(c_string(text).as_ptr(), app) } {
+    let (text, old) = (c_string(text), old.map(c_string));
+    let old = old.as_ref().map_or(ptr::null(), |old| old.as_ptr());
+    match unsafe { text_input_paste(text.as_ptr(), app, old) } {
         0 => Ok(()),
         1 => bail!(not_allowed()),
         2 => bail!(password_field()),
@@ -95,6 +160,10 @@ pub fn insert(text: &str, app: i32) -> Result<()> {
         4 => bail!(t(
             "macOS 不允許讀取剪貼簿，文字未有輸入，可在設定的「最近輸入」複製",
             "macOS does not allow reading the clipboard, so nothing was typed. Copy the text from Recent in Settings."
+        )),
+        6 => bail!(t(
+            "游標前的文字已改變，修改未有輸入，可在設定的「最近輸入」複製",
+            "The text before the cursor has changed, so the new version was not typed. Copy it from Recent in Settings."
         )),
         _ => bail!(t(
             "游標不在文字欄，文字未有輸入，可在設定的「最近輸入」複製",

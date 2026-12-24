@@ -11,7 +11,7 @@
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
-- **Voice input (optional)**: press a shortcut in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so. It can also change text you have selected.
+- **Voice input (optional)**: tap the Control key in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so. It can also change text you have selected.
 - **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
@@ -68,9 +68,9 @@ From the menu bar icon you can start or stop listening, choose what to show, mov
 | Start or stop listening | ⌃⌥⌘L |
 | Switch what is shown (original → translation → both) | ⌃⌥⌘D |
 | Move captions, or finish moving | ⌃⌥⌘M |
-| Voice input (once turned on) | ⌃⌥⌘V |
+| Voice input (once turned on) | Tap or hold the Control key (⌃); cannot be changed |
 
-These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** or **Voice Input** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
+These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
 
 ### Interface language
 
@@ -119,15 +119,18 @@ Until this is set up, the app only shows the original.
 ### Voice input
 
 1. In the settings, turn on **Voice Input › Turn on voice input**, and allow the app under System Settings › Privacy & Security › Accessibility when asked.
-2. Click a text field in any app, press ⌃⌥⌘V and speak.
-3. Press it again when you are done. It also ends after 30 seconds without speech. You can also hold the shortcut while you speak and let go to finish.
+2. Click a text field in any app and tap the Control key (⌃). Speak when an animated icon appears at the cursor.
+3. Each time you pause, the text is typed, and the app keeps listening. The icon turns purple while the AI is at work.
+4. Tap Control again when you are done. It also ends after 30 seconds without speech.
+
+You can also hold Control while you speak, and the text is typed when you let go. Shortcuts such as ⌃C work as usual and do not start voice input.
 
 It works in two ways, which you choose with **AI mode** in the settings:
 
 | AI mode | What is typed |
 |------|------|
-| On (default) | What an LLM makes of everything you said, once you are done. Without an LLM set up, live dictation is used instead |
-| Off | Live dictation: each time you pause, what you just said is typed, and the app keeps listening. No LLM is used |
+| On (default) | After a pause of about 1.6 seconds, what an LLM makes of what you said. Without an LLM set up, live dictation is used instead |
+| Off | Live dictation: after a pause of about 0.6 seconds, the text as recognized. No LLM is used |
 
 AI mode does not write down every word. It leaves out filler words and repetitions, corrects misheard words, and goes by what you decided last. You can also say how you want it:
 
@@ -135,6 +138,8 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 |------|------|
 | “嗯聽日個會改咗去三點啦，唔係，四點先啱，記得帶份 report 呀，記得帶” | 聽日個會改咗去四點，記得帶份 report。 |
 | “同阿 Ken 講聲我今日唔返公司，我唔舒服，翻譯做英文” | Hi Ken, I won't be coming into the office today. I'm not feeling well. |
+
+**Changing what was just typed**: say “no, make it four”, “drop that last sentence” or “translate it into English”, and the AI rewrites what it has just typed (up to 1,000 characters). This works if the app shares the text before the cursor and you have not pressed other keys or moved the cursor. Otherwise, the new text is added after it.
 
 **Changing selected text**: select text in any app, then use AI mode to say what to do with it, such as “translate it into English”, “make it a table, cheapest first”, “change the second item to bread” or “reply that I'll be late”. The result replaces the selection. Press ⌘Z to undo it.
 
@@ -167,7 +172,7 @@ Good to know:
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected and your dictionary to the LLM provider you chose. With AI mode off, everything stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session and your dictionary to the LLM provider you chose. With AI mode off, everything stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 
@@ -200,8 +205,9 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
 | `src/huggingface.rs` | Downloads, checks and installs a linked model |
-| `src/dictation.rs`, `src/dictation.md`, `src/selection.md` | Voice input, and the instructions for its AI mode |
+| `src/dictation.rs`, `src/prompts/` | Voice input, and the instructions for its AI mode |
 | `src/typing.rs`, `swift/TextInput.swift` | Reads the selection, pastes text into other apps and restores the clipboard |
+| `swift/ControlKey.swift`, `swift/CursorBadge.swift` | Notices the Control key pressed alone, and the icon at the cursor |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
 | `src/shortcuts.rs` | Global keyboard shortcuts |
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
@@ -250,7 +256,7 @@ Allow the app to record system audio in System Settings › Privacy & Security �
 **With “Both”, sentences appear twice or garbled**
 Wear headphones. With speakers, the microphone picks up the same sound again.
 
-**Voice input types nothing**
+**The Control key does nothing, or voice input types nothing**
 Check that the app is turned on in System Settings › Privacy & Security › Accessibility. If it is on and still does nothing, for example after updating the app, remove it there with “−” and add it again.
 
 **Only the original appears, with no translation**

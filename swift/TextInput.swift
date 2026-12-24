@@ -105,13 +105,17 @@ private func key(typing letter: Character, usually standard: Int) -> CGKeyCode {
     }
 }
 
-/// Presses a key together with Command. Keys of the shortcut that are still down would turn that into
-/// another shortcut, so call `waitForKeys` first.
-private func press(_ key: CGKeyCode) {
+/// When this app last pressed a key itself, in seconds since the Mac started.
+private(set) var lastPress: TimeInterval = 0
+
+/// Presses a key. Others that the user holds down would turn that into another shortcut, so call
+/// `waitForKeys` first.
+private func press(_ key: CGKeyCode, with flags: CGEventFlags = .maskCommand) {
+    DispatchQueue.main.async { lastPress = ProcessInfo.processInfo.systemUptime }
     let source = CGEventSource(stateID: .privateState)
     for down in [true, false] {
         let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
-        event?.flags = .maskCommand
+        event?.flags = flags
         event?.post(tap: .cghidEventTap)
     }
 }
@@ -121,6 +125,72 @@ private func waitForKeys() {
     for _ in 0..<100 where !CGEventSource.flagsState(.combinedSessionState).isDisjoint(with: held) {
         usleep(20_000)
     }
+}
+
+private func parameterized(_ attribute: String, _ parameter: CFTypeRef, of element: AXUIElement) -> CFTypeRef? {
+    var value: CFTypeRef?
+    let result = AXUIElementCopyParameterizedAttributeValue(element, attribute as CFString, parameter, &value)
+    return result == .success ? value : nil
+}
+
+private func selectedRange(of element: AXUIElement) -> CFRange? {
+    guard let value = value(kAXSelectedTextRangeAttribute, of: element), CFGetTypeID(value) == AXValueGetTypeID()
+    else { return nil }
+    var range = CFRange()
+    return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil
+}
+
+/// Where the text cursor is on screen, measured from the top left of the first one.
+func textCursor() -> CGRect? {
+    guard let focused = focusedElement() else { return nil }
+    func bounds(_ attribute: String, _ parameter: CFTypeRef) -> CGRect? {
+        guard let value = parameterized(attribute, parameter, of: focused), CFGetTypeID(value) == AXValueGetTypeID()
+        else { return nil }
+        var rect = CGRect()
+        // Apps that do not know answer with an empty rectangle, or one around everything.
+        guard AXValueGetValue(value as! AXValue, .cgRect, &rect), rect.height > 4, rect.height < 200 else { return nil }
+        return rect
+    }
+    if var range = selectedRange(of: focused) {
+        func find(_ range: CFRange) -> CGRect? {
+            var range = range
+            return AXValueCreate(.cfRange, &range).flatMap { bounds(kAXBoundsForRangeParameterizedAttribute, $0) }
+        }
+        range = CFRange(location: range.location + range.length, length: 0)
+        if let rect = find(range) { return rect }
+        if range.location > 0, let rect = find(CFRange(location: range.location - 1, length: 1)) {
+            return CGRect(x: rect.maxX, y: rect.minY, width: 0, height: rect.height)
+        }
+    }
+    // Web pages have their own way.
+    return value("AXSelectedTextMarkerRange", of: focused).flatMap { bounds("AXBoundsForTextMarkerRange", $0) }
+}
+
+/// Finds a text right before the cursor. Only succeeds in apps that also let it be selected.
+private func find(_ text: String) -> (AXUIElement, cursor: CFRange, found: CFRange)? {
+    guard let focused = focusedElement(), let cursor = selectedRange(of: focused), cursor.length == 0 else { return nil }
+    let length = text.utf16.count
+    var settable = DarwinBoolean(false)
+    AXUIElementIsAttributeSettable(focused, kAXSelectedTextRangeAttribute as CFString, &settable)
+    var range = CFRange(location: cursor.location - length, length: length)
+    guard settable.boolValue, length > 0, range.location >= 0, let parameter = AXValueCreate(.cfRange, &range),
+        parameterized(kAXStringForRangeParameterizedAttribute, parameter, of: focused) as? String == text
+    else { return nil }
+    return (focused, cursor, range)
+}
+
+/// Whether the text is right before the cursor of the given app, and can be replaced there.
+@_cdecl("text_input_precedes")
+public func textInputPrecedes(_ text: UnsafePointer<CChar>, _ app: Int32) -> Bool {
+    textInputAllowed(false) && textInputApp() == app && find(String(cString: text)) != nil
+}
+
+private func select(_ range: CFRange, in element: AXUIElement) {
+    var range = range
+    guard let value = AXValueCreate(.cfRange, &range) else { return }
+    AXUIElementSetAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, value)
+    // Some apps answer before they have done it.
+    usleep(50_000)
 }
 
 private enum Selection {
@@ -135,11 +205,7 @@ private func selection() -> Selection {
     if let text = value(kAXSelectedTextAttribute, of: focused) as? String, !text.isEmpty { return .text(text) }
     // Editors on web pages, such as Google Docs, keep their selection to themselves.
     if value("ChromeAXNodeId", of: focused) != nil { return .unknown }
-    guard let range = value(kAXSelectedTextRangeAttribute, of: focused), CFGetTypeID(range) == AXValueGetTypeID()
-    else { return .unknown }
-    var selected = CFRange()
-    guard AXValueGetValue(range as! AXValue, .cfRange, &selected) else { return .unknown }
-    return selected.length == 0 ? .none : .unknown
+    return selectedRange(of: focused)?.length == 0 ? .none : .unknown
 }
 
 /// The text that an app has put on the clipboard for a selection. Without one, many editors copy the
@@ -209,14 +275,33 @@ private enum Outcome: Int32 {
     case otherApp = 3
     case clipboardUnreadable = 4
     case notTaken = 5
+    /// The text to replace is not there any more.
+    case changed = 6
 }
 
 /// Pastes text at the cursor of the given app, then puts the clipboard back as it was.
+/// With `old`, replaces that text, which has to be right before the cursor.
 /// Blocks for up to a few seconds and needs the main thread meanwhile, so call it on another one.
 @_cdecl("text_input_paste")
-public func textInputPaste(_ text: UnsafePointer<CChar>, _ app: Int32) -> Int32 {
+public func textInputPaste(_ text: UnsafePointer<CChar>, _ app: Int32, _ old: UnsafePointer<CChar>?) -> Int32 {
     let offer = Offer(String(cString: text))
-    return paste(offer, app).rawValue
+    guard let old = old.map({ String(cString: $0) }) else { return paste(offer, app).rawValue }
+    guard textInputAllowed(false) else { return Outcome.notAllowed.rawValue }
+    waitForKeys()
+    guard textInputApp() == app else { return Outcome.otherApp.rawValue }
+    guard let (element, cursor, found) = find(old) else { return Outcome.changed.rawValue }
+    select(found, in: element)
+    guard value(kAXSelectedTextAttribute, of: element) as? String == old else {
+        select(cursor, in: element)
+        return Outcome.changed.rawValue
+    }
+    if offer.text.isEmpty {
+        press(CGKeyCode(kVK_Delete), with: [])
+        return Outcome.done.rawValue
+    }
+    let outcome = paste(offer, app)
+    if outcome != .done { select(cursor, in: element) }
+    return outcome.rawValue
 }
 
 private func paste(_ offer: Offer, _ app: Int32) -> Outcome {

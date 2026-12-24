@@ -1,6 +1,6 @@
 //! Voice input: types what the user says into whichever app they are in. Each time they pause,
-//! what they have said so far is typed, while the recording goes on. In AI mode, an LLM works out
-//! what they mean once they have said everything.
+//! what they have said so far is typed, while the recording goes on. In AI mode, an LLM first works out
+//! what they mean, which can also be to change what was typed before.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -21,10 +21,14 @@ use crate::engine::{Engine, Event};
 use crate::language::t;
 use crate::llm::{self, Term};
 use crate::session::{self, Config};
+use crate::typing::{Badge, Control};
 use crate::{apple, captions, shortcuts, tray, typing};
 
-/// A shortcut held at least this long ends the recording when it is let go.
-const HOLD: Duration = Duration::from_millis(500);
+/// How much longer than the end of a phrase the user has to pause in AI mode, as the LLM does better
+/// with whole thoughts.
+const THOUGHT: Duration = Duration::from_secs(1);
+/// Characters of what was typed last that the LLM can see and change.
+const REACH: usize = 1000;
 /// Recorded after the user ends it, as people let go during their last syllable.
 const TAIL: Duration = Duration::from_millis(250);
 /// Ends a recording that the user has forgotten about.
@@ -42,8 +46,7 @@ const RECENT: usize = 20;
 pub enum Mode {
     /// Types each phrase as recognized, without an LLM.
     Original,
-    /// Types what the LLM makes of everything that was said, or has it change the selected text. Nothing can be typed earlier, as the
-    /// user may still take it back or say how they want it written.
+    /// Types what the LLM makes of it, or has it change the selected or the previous text.
     Ai,
 }
 
@@ -79,8 +82,12 @@ struct Active {
     mode: Mode,
     phase: Phase,
     stop: Arc<AtomicBool>,
-    /// When its shortcut went down, until it is let go.
-    pressed: Option<Instant>,
+    /// Goes on for as long as the user holds down the Control key.
+    held: bool,
+    /// When something was last heard.
+    heard: Instant,
+    /// The LLM is at work.
+    thinking: bool,
     /// Phrases that have not been typed yet.
     said: VecDeque<String>,
     /// Whether text was selected at the start, for the LLM to change.
@@ -103,10 +110,17 @@ impl Active {
     }
 
     fn watch(&mut self) {
-        // From then on, the last key is the shortcut that ended the recording.
+        // From then on, the last click can be the one on the menu item that ended the recording.
         if !self.stop.load(Ordering::Relaxed) {
             self.touched = Instant::now().checked_sub(typing::untouched());
         }
+    }
+
+    /// Whether the user has paused for long enough to have finished a thought.
+    fn paused(&self) -> bool {
+        // What an engine takes for the start of a phrase can also turn out to be noise.
+        let wait = if self.partial.is_empty() { 1 } else { 3 };
+        self.phase == Phase::Processing || self.heard.elapsed() > THOUGHT * wait
     }
 }
 
@@ -148,11 +162,15 @@ impl Dictation {
         recent.iter().find(|entry| entry.id == id).cloned()
     }
 
-    /// Adds to the entry of the same dictation, if there is one.
-    fn remember(&self, entry: Recent) {
+    /// Adds to the entry of the same dictation, if there is one. `replaced` is the end of that entry which
+    /// the new text takes the place of.
+    fn remember(&self, entry: Recent, replaced: &str) {
         let mut recent = self.recent.lock().unwrap();
         if let Some(known) = recent.iter_mut().find(|known| known.id == entry.id) {
             known.source = join(&known.source, &entry.source);
+            if let Some(kept) = known.text.trim_end().strip_suffix(replaced.trim()) {
+                known.text = kept.to_owned();
+            }
             known.text = join(&known.text, &entry.text);
             return;
         }
@@ -185,6 +203,11 @@ fn show(app: &AppHandle, active: &Active) {
         text: active.text(),
     };
     let _ = app.emit("dictation", status);
+    typing::show_badge(if active.thinking || active.phase == Phase::Processing {
+        Badge::Thinking
+    } else {
+        Badge::Listening
+    });
 }
 
 pub fn clear_recent(app: &AppHandle) {
@@ -194,36 +217,70 @@ pub fn clear_recent(app: &AppHandle) {
 }
 
 /// Starts, or ends the recording that is running.
-/// `key` tells that a key was pressed, for which `release` will be called.
-pub fn press(app: &AppHandle, key: bool) {
-    let state = app.state::<State>();
-    if let Some(active) = &*state.dictation.active.lock().unwrap() {
-        active.stop.store(true, Ordering::Relaxed);
-        return;
-    }
-    if let Err(error) = start(app, key) {
+pub fn toggle(app: &AppHandle) {
+    if !stop(app)
+        && let Err(error) = start(app, false)
+    {
         app::notify_error(app, &error);
     }
 }
 
-/// Ends the recording if its shortcut was held down, rather than pressed briefly.
-pub fn release(app: &AppHandle) {
+/// Ends the recording. Returns false if there is none.
+fn stop(app: &AppHandle) -> bool {
     let state = app.state::<State>();
-    if let Some(active) = &mut *state.dictation.active.lock().unwrap()
-        && active
-            .pressed
-            .take()
-            .is_some_and(|pressed| pressed.elapsed() >= HOLD)
-    {
+    let mut active = state.dictation.active.lock().unwrap();
+    if let Some(active) = &mut *active {
+        active.held = false;
         active.stop.store(true, Ordering::Relaxed);
+    }
+    active.is_some()
+}
+
+/// A tap on the Control key turns voice input on or off, and holding it down keeps it on.
+pub fn control(app: &AppHandle, gesture: Control) {
+    let state = app.state::<State>();
+    match gesture {
+        Control::Tapped => toggle(app),
+        Control::Held if state.dictation.busy() => {}
+        Control::Held => {
+            if let Err(error) = start(app, true) {
+                app::notify_error(app, &error);
+            }
+        }
+        Control::LetGo => {
+            stop(app);
+        }
+        Control::Abandoned => {
+            let held = |active: &Active| active.held;
+            if state
+                .dictation
+                .active
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(held)
+            {
+                drop_active(app);
+            }
+        }
     }
 }
 
 /// Ends the dictation and drops what has not been typed yet.
 pub fn cancel(app: &AppHandle) {
+    if drop_active(app) {
+        app::notify(
+            app,
+            Notice::Info,
+            t("已取消語音輸入", "Voice input cancelled"),
+        );
+    }
+}
+
+fn drop_active(app: &AppHandle) -> bool {
     let state = app.state::<State>();
     let Some(active) = end(app, |_| true) else {
-        return;
+        return false;
     };
     active.stop.store(true, Ordering::Relaxed);
     // A phrase that is being pasted has to be finished, or the clipboard would not be restored.
@@ -231,14 +288,10 @@ pub fn cancel(app: &AppHandle) {
         active.task.abort();
     }
     state.dictation.muted.store(false, Ordering::Relaxed);
-    app::notify(
-        app,
-        Notice::Info,
-        t("已取消語音輸入", "Voice input cancelled"),
-    );
+    true
 }
 
-fn start(app: &AppHandle, key: bool) -> Result<()> {
+fn start(app: &AppHandle, held: bool) -> Result<()> {
     let state = app.state::<State>();
     let settings = state.settings();
     ensure!(
@@ -271,7 +324,9 @@ fn start(app: &AppHandle, key: bool) -> Result<()> {
         mode,
         phase: Phase::Listening,
         stop: stop.clone(),
-        pressed: key.then(Instant::now),
+        held,
+        heard: Instant::now(),
+        thinking: false,
         said: VecDeque::new(),
         selected: false,
         partial: String::new(),
@@ -305,6 +360,7 @@ fn record(
     let listened = listen(config, stop, &mut |speech| {
         state.dictation.update(id, |active| {
             active.watch();
+            active.heard = Instant::now();
             match speech {
                 Speech::Partial(text) => active.partial = text,
                 Speech::Phrase(text) => {
@@ -554,12 +610,51 @@ struct Typed {
     unprocessed: Option<Error>,
 }
 
+/// What was typed, and what the user said for it.
+struct Piece {
+    said: String,
+    text: String,
+}
+
+/// The last pieces that the LLM can still change.
+fn reach(pieces: &[Piece]) -> &[Piece] {
+    let mut length = 0;
+    let fits = pieces.iter().rev().take_while(|piece| {
+        length += piece.text.chars().count();
+        length <= REACH
+    });
+    &pieces[pieces.len() - fits.count()..]
+}
+
+/// What the LLM works on besides what was said.
+enum Material {
+    Nothing,
+    /// The user has selected this.
+    Selected(String),
+    /// This is right before the cursor.
+    Typed {
+        text: String,
+        said: String,
+        /// Whether it can be replaced.
+        open: bool,
+    },
+}
+
+/// What to do with the LLM's reply.
+#[derive(Debug, PartialEq)]
+enum Reply {
+    Nothing,
+    Text(String),
+    /// A new version of the text that is right before the cursor.
+    Revision(String),
+}
+
 /// Types each phrase as it comes in. Those said while an earlier one is processed go together.
 async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> Typed {
     let state = app.state::<State>();
     let dictation = &state.dictation;
     let mut typed = Typed::default();
-    let mut before = String::new();
+    let mut pieces: Vec<Piece> = Vec::new();
     let mut place = 0;
     let mut finished = Instant::now();
     if mode == Mode::Ai {
@@ -574,48 +669,55 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
     }
     while queue.wait().await {
         // Pasting does not work while the user holds down other keys.
-        let held = dictation.update(id, |active| active.pressed.is_some());
-        let (count, source, target) = queue.take(mode == Mode::Ai || held == Some(true)).await;
+        let held = dictation.update(id, |active| active.held) == Some(true);
+        while mode == Mode::Ai
+            && !held
+            && dictation.update(id, |active| active.paused()) == Some(false)
+        {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        let (count, source, target) = queue.take(held).await;
         let touched = dictation.update(id, |active| {
             active.watch();
+            active.thinking = mode == Mode::Ai;
+            show(&app, active);
             active.touched
         });
         if target != place || touched.flatten() > Some(finished) {
-            before.clear();
+            pieces.clear();
             place = target;
         }
-        let selection = match mode {
-            Mode::Original => None,
-            Mode::Ai => async_runtime::spawn_blocking(move || typing::selection(target, true))
-                .await
-                .unwrap_or_default(),
+        let material = match mode {
+            Mode::Original => Material::Nothing,
+            Mode::Ai => material(target, &pieces).await,
         };
+        let selected = matches!(material, Material::Selected(_));
         let read = Instant::now();
-        let rewritten = match mode {
-            Mode::Original => Ok(source.clone()),
-            Mode::Ai => rewrite(&app, &source, selection.as_deref()).await,
+        let reply = match mode {
+            Mode::Original => Ok(Reply::Text(source.clone())),
+            Mode::Ai => rewrite(&app, &source, &material).await,
         };
-        let (text, blocked) = match rewritten {
+        let (reply, blocked) = match reply {
             // The user may have selected something else, which must not be replaced.
-            Ok(text) if selection.is_some() && typing::untouched() < read.elapsed() => {
+            Ok(reply) if selected && typing::untouched() < read.elapsed() => {
                 let error = anyhow!(t(
                     "處理期間你按過鍵或滑鼠，為免蓋掉其他內容，結果未有輸入，可在設定的「最近輸入」複製",
                     "You pressed a key or clicked meanwhile, so the result was not typed, as it could have replaced something else. Copy it from Recent in Settings."
                 ));
-                (text, Some(error))
+                (reply, Some(error))
             }
-            Ok(text) => (text, None),
+            Ok(reply) => (reply, None),
             // What was said is an instruction, and must not replace the text it is about.
-            Err(error) if selection.is_some() => {
+            Err(error) if selected => {
                 let error = error.context(t(
                     "AI 處理失敗，選取的文字沒有改變",
                     "The AI step failed, so the selected text was left as it was",
                 ));
-                (source.clone(), Some(error))
+                (Reply::Text(source.clone()), Some(error))
             }
             Err(error) => {
                 typed.unprocessed = Some(error);
-                (source.clone(), None)
+                (Reply::Text(source.clone()), None)
             }
         };
         if dictation
@@ -624,32 +726,54 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
         {
             return typed;
         }
-        let failure = match blocked {
-            Some(error) => Some(error),
-            None => {
-                let text = format!("{}{text}", link(&before, &text));
-                async_runtime::spawn_blocking(move || typing::insert(&text, target))
-                    .await
-                    .map_err(Error::from)
-                    .flatten()
-                    .err()
+        let old = match (&reply, &material) {
+            (Reply::Revision(_), Material::Typed { text, .. }) => Some(text.clone()),
+            _ => None,
+        };
+        let text = match reply {
+            Reply::Nothing => None,
+            Reply::Text(text) => {
+                let before = pieces.last().map_or("", |piece| &piece.text);
+                Some(format!("{}{text}", link(before, &text)))
+            }
+            Reply::Revision(text) => Some(text),
+        };
+        let failure = match (blocked, text.clone()) {
+            (Some(error), _) => Some(error),
+            (None, None) => None,
+            (None, Some(text)) => {
+                let old = old.clone();
+                async_runtime::spawn_blocking(move || match old {
+                    Some(old) => typing::replace(&old, &text, target),
+                    None => typing::insert(&text, target),
+                })
+                .await
+                .map_err(Error::from)
+                .flatten()
+                .err()
             }
         };
         // What could not be typed must not be lost, whatever the setting.
-        let remember = |source, text| {
-            dictation.remember(Recent {
+        let remember = |source, text, replaced: &str| {
+            let entry = Recent {
                 id,
                 mode,
                 source,
                 text,
-            });
+            };
+            dictation.remember(entry, replaced);
             let _ = app.emit("recent", ());
         };
-        if state.settings().dictation.keep_recent || failure.is_some() {
-            remember(source, text.clone());
+        if let Some(text) = &text
+            && (state.settings().dictation.keep_recent || failure.is_some())
+        {
+            let replaced = old.as_deref().filter(|_| failure.is_none());
+            remember(source.clone(), text.clone(), replaced.unwrap_or_default());
         }
         let going = dictation.update(id, |active| {
             active.typing = false;
+            active.thinking = false;
+            active.selected = false;
             active.said.drain(..count);
             if failure.is_some() {
                 active.stop.store(true, Ordering::Relaxed);
@@ -661,60 +785,139 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
             // The next phrases would fail as well.
             if going.is_some() && queue.wait().await {
                 let (_, rest, _) = queue.take(true).await;
-                remember(rest.clone(), rest);
+                remember(rest.clone(), rest, "");
             }
             return typed;
         }
         if going.is_none() {
             return typed;
         }
-        before = join(&before, &text);
+        if let Some(text) = text {
+            let mut said = source;
+            if old.is_some() {
+                let kept = pieces.len() - reach(&pieces).len();
+                let earlier = pieces.drain(kept..).map(|piece| piece.said);
+                said = earlier.chain([said]).collect::<Vec<_>>().join("\n");
+            }
+            if !text.is_empty() {
+                pieces.push(Piece { said, text });
+            }
+        }
         finished = Instant::now();
     }
     typed
 }
 
-/// Has the LLM write what the user wants, to go in place of the selection if there is one.
-async fn rewrite(app: &AppHandle, source: &str, selection: Option<&str>) -> Result<String> {
+async fn material(app: i32, pieces: &[Piece]) -> Material {
+    let selection = async_runtime::spawn_blocking(move || typing::selection(app, true));
+    if let Ok(Some(selection)) = selection.await {
+        return Material::Selected(selection);
+    }
+    let Some(last) = pieces.last() else {
+        return Material::Nothing;
+    };
+    let within = reach(pieces);
+    if within.is_empty() {
+        let skipped = last.text.chars().count() - REACH;
+        return Material::Typed {
+            text: last.text.chars().skip(skipped).collect(),
+            said: String::new(),
+            open: false,
+        };
+    }
+    let text: String = within.iter().map(|piece| piece.text.as_str()).collect();
+    let said: Vec<_> = within.iter().map(|piece| piece.said.as_str()).collect();
+    let open = {
+        let text = text.clone();
+        async_runtime::spawn_blocking(move || typing::precedes(&text, app))
+            .await
+            .unwrap_or_default()
+    };
+    Material::Typed {
+        text,
+        said: said.join("\n"),
+        open,
+    }
+}
+
+/// Has the LLM write what the user wants.
+async fn rewrite(app: &AppHandle, source: &str, material: &Material) -> Result<Reply> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let system = instructions(&settings.guide().glossary, selection.is_some());
     let endpoint = state.endpoint(&settings).context(t(
         "未設定 LLM，請在設定的「翻譯」填寫",
         "No LLM is set up. Add one under Translation in Settings.",
     ))?;
-    let message = match selection {
-        Some(selection) => format!(
-            "<selected_text>\n{selection}\n</selected_text>\n\n<speech>\n{source}\n</speech>"
-        ),
-        None => source.to_owned(),
-    };
+    let system = instructions(&settings.guide().glossary, material);
+    let message = message(source, material);
     let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
-    let text = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
+    let reply = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
         anyhow!(t(
             "LLM 伺服器太久沒有回應",
             "The LLM server took too long to respond"
         ))
     })??;
-    Ok(match selection {
-        Some(selection) => framed(&text, selection),
-        None => text,
-    })
+    Ok(read_reply(&reply, material))
 }
 
-/// Puts back the spaces and line breaks around a selection, which the LLM's reply comes without.
-fn framed(text: &str, selection: &str) -> String {
-    let start = &selection[..selection.len() - selection.trim_start().len()];
-    let end = &selection[selection.trim_end().len()..];
-    format!("{start}{}{end}", text.trim())
+fn message(source: &str, material: &Material) -> String {
+    let about = match material {
+        Material::Nothing => String::new(),
+        Material::Selected(text) => format!("<selected_text>\n{text}\n</selected_text>\n\n"),
+        Material::Typed { text, said, .. } => {
+            format!("<earlier_speech>\n{said}\n</earlier_speech>\n\n<typed>\n{text}\n</typed>\n\n")
+        }
+    };
+    format!("{about}<speech>\n{source}\n</speech>")
+}
+
+/// The LLM's reply when there is nothing to write.
+const NOTHING: &str = "∅";
+/// Starts a reply that is a new version of what was typed.
+const REPLACE: &str = "<replace>";
+
+fn read_reply(reply: &str, material: &Material) -> Reply {
+    let reply = reply.trim();
+    if reply == NOTHING {
+        return Reply::Nothing;
+    }
+    let Some(revision) = reply.strip_prefix(REPLACE) else {
+        return Reply::Text(match material {
+            Material::Selected(selection) => framed(reply, selection),
+            _ => reply.to_owned(),
+        });
+    };
+    let revision = revision.trim_end_matches("</replace>").trim();
+    let revision = if revision == NOTHING { "" } else { revision };
+    match material {
+        Material::Typed {
+            text, open: true, ..
+        } if !revision.is_empty() => Reply::Revision(framed(revision, text)),
+        Material::Typed { open: true, .. } => Reply::Revision(String::new()),
+        _ if revision.is_empty() => Reply::Nothing,
+        _ => Reply::Text(revision.to_owned()),
+    }
+}
+
+/// Puts back the spaces and line breaks around a text, which the LLM's reply comes without.
+fn framed(new: &str, old: &str) -> String {
+    let start = &old[..old.len() - old.trim_start().len()];
+    let end = &old[old.trim_end().len()..];
+    format!("{start}{}{end}", new.trim())
 }
 
 /// The system prompt for AI mode.
-fn instructions(glossary: &[Term], selected: bool) -> String {
-    let mut system = include_str!("dictation.md").trim_end().to_owned();
-    if selected {
+fn instructions(glossary: &[Term], material: &Material) -> String {
+    let mut system = include_str!("prompts/dictation.md").trim_end().to_owned();
+    let more = match material {
+        Material::Nothing => "",
+        Material::Selected(_) => include_str!("prompts/selection.md"),
+        Material::Typed { open: true, .. } => include_str!("prompts/typed.md"),
+        Material::Typed { open: false, .. } => include_str!("prompts/fixed.md"),
+    };
+    if !more.is_empty() {
         system.push_str("\n\n");
-        system.push_str(include_str!("selection.md").trim_end());
+        system.push_str(more.trim_end());
     }
     if !glossary.is_empty() {
         system.push_str(
@@ -740,6 +943,7 @@ fn end(app: &AppHandle, right: impl FnOnce(&Active) -> bool) -> Option<Active> {
             text: String::new(),
         };
         let _ = app.emit("dictation", status);
+        typing::show_badge(Badge::Hidden);
         ended
     };
     shortcuts::set_escape(app, false);
@@ -817,12 +1021,51 @@ mod tests {
 
     #[test]
     fn the_llm_gets_the_dictionary() {
-        assert!(!instructions(&[], false).contains("dictionary, one"));
+        assert!(!instructions(&[], &Material::Nothing).contains("dictionary, one"));
         let term = Term {
             source: "港鐵".into(),
             translation: "MTR".into(),
         };
-        assert!(instructions(&[term], true).ends_with("\n\n港鐵 → MTR"));
+        assert!(instructions(&[term], &Material::Selected("x".into())).ends_with("\n\n港鐵 → MTR"));
+    }
+
+    #[test]
+    fn a_reply_adds_changes_or_does_nothing() {
+        let typed = |open| Material::Typed {
+            text: " 三點開會。".into(),
+            said: String::new(),
+            open,
+        };
+        let text = |text: &str| Reply::Text(text.into());
+        let revision = |text: &str| Reply::Revision(text.into());
+        for (reply, material, expected) in [
+            ("四點。", typed(true), text("四點。")),
+            ("∅\n", typed(true), Reply::Nothing),
+            (
+                "<replace>\n四點開會。",
+                typed(true),
+                revision(" 四點開會。"),
+            ),
+            ("<replace>\nHi\n</replace>", typed(true), revision(" Hi")),
+            ("<replace>", typed(true), revision("")),
+            ("<replace>\n四點開會。", typed(false), text("四點開會。")),
+            ("<replace>", typed(false), Reply::Nothing),
+            ("Hi", Material::Selected("你好\n".into()), text("Hi\n")),
+        ] {
+            assert_eq!(read_reply(reply, &material), expected, "{reply}");
+        }
+    }
+
+    #[test]
+    fn only_the_last_pieces_can_be_changed() {
+        let piece = |length| Piece {
+            said: String::new(),
+            text: "字".repeat(length),
+        };
+        let pieces = [piece(600), piece(600), piece(400)];
+        assert_eq!(reach(&pieces).len(), 2);
+        assert_eq!(reach(&[piece(REACH + 1)]).len(), 0);
+        assert_eq!(reach(&[]).len(), 0);
     }
 
     #[test]
@@ -835,27 +1078,35 @@ mod tests {
     fn phrases_of_a_dictation_share_an_entry() {
         let dictation = Dictation::default();
         for (id, text) in [(1, "今日"), (2, "Hello"), (1, "好熱"), (2, "Ken")] {
-            dictation.remember(Recent {
+            let entry = Recent {
                 id,
                 mode: Mode::Original,
                 source: text.into(),
                 text: text.into(),
-            });
+            };
+            dictation.remember(entry, "");
         }
         let texts: Vec<_> = dictation.recent().into_iter().map(|it| it.text).collect();
         assert_eq!(texts, ["Hello Ken", "今日，好熱"]);
+        let entry = Recent {
+            text: "，好凍".into(),
+            ..dictation.find(1).unwrap()
+        };
+        dictation.remember(entry, "，好熱");
+        assert_eq!(dictation.find(1).unwrap().text, "今日，好凍");
     }
 
     #[test]
     fn only_the_latest_are_kept() {
         let dictation = Dictation::default();
         for id in 0..RECENT as u64 + 5 {
-            dictation.remember(Recent {
+            let entry = Recent {
                 id,
                 mode: Mode::Original,
                 source: String::new(),
                 text: id.to_string(),
-            });
+            };
+            dictation.remember(entry, "");
         }
         assert_eq!(dictation.recent().len(), RECENT);
         assert_eq!(dictation.recent()[0].text, (RECENT + 4).to_string());

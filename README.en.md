@@ -105,7 +105,9 @@ Each model is kept separately. To free the space of one you no longer use, enter
 3. Enter your API key and press **Save**. Ollama and custom servers may not need one.
 4. Choose a model.
 5. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
-6. Optionally, write your own instructions for the AI under **System Prompt**, such as the occasion, the tone or your line of work. Both caption translation and voice input's AI mode follow them; leave it empty to use only the built-in rules.
+6. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
+   - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
+   - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
 7. Press **Test Translation** to check the result and how long it takes.
 
 | Provider | Address |

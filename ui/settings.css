@@ -337,6 +337,10 @@ textarea {
   resize: vertical;
 }
 
+#scene-settings {
+  border-top: 1px solid var(--line);
+}
+
 #glossary {
   max-height: 260px;
   padding: 8px 14px;
@@ -436,6 +440,11 @@ button {
 
 button:active {
   opacity: 0.7;
+}
+
+button.asking {
+  background: #a32929;
+  color: #fff;
 }
 
 button:disabled {

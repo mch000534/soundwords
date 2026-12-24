@@ -59,7 +59,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 ### Translation
 
-`llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::prompt`) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history that is sent as context, so old wording does not linger.
+`llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history that is sent as context, so old wording does not linger.
 
 Redirects are refused on purpose, since following one could send the API key elsewhere.
 

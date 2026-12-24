@@ -81,6 +81,15 @@ impl Default for Style {
     }
 }
 
+/// Instructions for the AI that the user switches on for one kind of occasion.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Scene {
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+}
+
 /// Where the middle of the captions' top edge sits, in screen points.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Position {
@@ -101,8 +110,12 @@ pub struct Settings {
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
     pub target: String,
-    /// The user's own additions to the translator's system prompt.
+    /// The user's own additions to every system prompt, whatever the scene.
     pub prompt: String,
+    /// `None` until the user first picks or changes one: the settings window has the ones to start with.
+    pub scenes: Option<Vec<Scene>>,
+    /// The `Scene::id` in use; empty for none.
+    pub scene: String,
     /// As typed in the settings window, so entries may still be incomplete.
     pub glossary: Vec<Term>,
     pub provider: Provider,
@@ -128,6 +141,8 @@ impl Default for Settings {
             display: Display::default(),
             target: "written".into(),
             prompt: String::new(),
+            scenes: None,
+            scene: String::new(),
             glossary: Vec::new(),
             provider: Provider::default(),
             save_audio: false,
@@ -163,6 +178,19 @@ impl Settings {
         Ok(fs::rename(draft, path)?)
     }
 
+    /// The user's instructions for everything the AI does: the general ones, then those of the scene in use.
+    pub fn instructions(&self) -> String {
+        let scene = self
+            .scenes
+            .iter()
+            .flatten()
+            .find(|scene| !self.scene.is_empty() && scene.id == self.scene)
+            .map_or("", |scene| scene.prompt.trim());
+        format!("{}\n\n{scene}", self.prompt.trim())
+            .trim()
+            .to_owned()
+    }
+
     /// The translator's instructions, leaving out dictionary entries that are not filled in yet.
     pub fn guide(&self) -> Guide {
         let glossary = self
@@ -176,7 +204,7 @@ impl Settings {
             .collect();
         Guide {
             target: self.target.clone(),
-            prompt: self.prompt.clone(),
+            prompt: self.instructions(),
             glossary,
         }
     }
@@ -250,6 +278,30 @@ mod tests {
         assert_eq!(settings.language, Language::Chinese);
         assert_eq!(settings.shortcuts, Shortcuts::default());
         assert!(!settings.dictation.enabled);
+    }
+
+    #[test]
+    fn only_the_scene_in_use_is_added_to_the_instructions() {
+        let scene = |id: &str, prompt: &str| Scene {
+            id: id.into(),
+            prompt: prompt.into(),
+            ..Default::default()
+        };
+        let mut settings = Settings {
+            scenes: Some(vec![
+                scene("a", " 會議 "),
+                scene("b", "閒談"),
+                scene("", "x"),
+            ]),
+            ..Default::default()
+        };
+        assert_eq!(settings.instructions(), "");
+        settings.scene = "a".into();
+        assert_eq!(settings.instructions(), "會議");
+        settings.prompt = "通用\n".into();
+        assert_eq!(settings.guide().prompt, "通用\n\n會議");
+        settings.scene = "deleted".into();
+        assert_eq!(settings.instructions(), "通用");
     }
 
     #[test]

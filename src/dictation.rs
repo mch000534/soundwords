@@ -841,7 +841,11 @@ async fn rewrite(app: &AppHandle, source: &str, material: &Material) -> Result<R
         "未設定 LLM，請在設定的「翻譯」填寫",
         "No LLM is set up. Add one under Translation in Settings.",
     ))?;
-    let system = instructions(&settings.guide().glossary, &settings.prompt, material);
+    let system = instructions(
+        &settings.guide().glossary,
+        &settings.instructions(),
+        material,
+    );
     let message = message(source, material);
     let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
     let reply = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {

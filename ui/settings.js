@@ -20,6 +20,39 @@ const AI_NOTES = {
   true: '停頓時，AI 會先理解你的意思再輸入：刪去贅字和重複，跟從你最後的決定。你也可以說「唔係，四點先啱」或「翻譯做英文」來修改剛輸入的文字；或者先選取一段文字，再說出要怎樣改。未設定 LLM 時會改用即時聽寫。',
   false: '即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。',
 };
+/** The scenes to start with, in the interface language until the user first picks or changes one. */
+const SCENES = [
+  {
+    id: 'meeting',
+    name: '工作會議',
+    prompt: '這是工作會議。用專業、簡潔的語氣。人名、日期、數字、金額和負責人必須準確，未決定的事不要寫成已決定。',
+  },
+  {
+    id: 'lecture',
+    name: '講座與課堂',
+    prompt: '這是講座或課堂。用清楚易明的語氣，同一個術語前後用同一個譯法。專有名詞要準確，已有通用譯法的就用通用譯法。',
+  },
+  {
+    id: 'chat',
+    name: '日常閒談',
+    prompt: '這是朋友之間的閒談。用自然、輕鬆的語氣，保留幽默和情緒。俗語和潮語譯出意思，不要逐字直譯。',
+  },
+  {
+    id: 'email',
+    name: '工作電郵',
+    prompt: '文字會用於工作電郵。用有禮、得體的語氣和完整的句子；中文要用書面語，不用口語。不要自行加上沒有說過的稱呼、問候或署名。',
+  },
+  {
+    id: 'technology',
+    name: '科技與編程',
+    prompt: '內容關於科技和編程。產品名稱、程式碼、指令和業界慣用的英文術語保留英文，並用正確的大小寫，例如 GitHub、API、JavaScript。',
+  },
+  {
+    id: 'film',
+    name: '影片與劇集',
+    prompt: '這是影片或劇集的對白。用口語化、簡短的句子，配合角色的語氣和情緒。笑話和俗語用相近的說法表達。',
+  },
+];
 const LISTENING_HINTS = {
   microphone: '對着咪高峰說話，字幕會即時出現。',
   system: '播放影片或聲音，字幕會即時出現。',
@@ -322,6 +355,50 @@ function showGlossary() {
   $('glossary').replaceChildren(...settings.glossary.map(termRow));
 }
 
+function scenes() {
+  return settings.scenes ?? SCENES.map(({ id, name, prompt }) => ({ id, name: t(name), prompt: t(prompt) }));
+}
+
+const currentScene = () => scenes().find(({ id }) => id === settings.scene);
+
+function sceneOption({ id, name }) {
+  return new Option(name.trim() || t('未命名情景'), id);
+}
+
+function showScenes() {
+  const list = scenes();
+  const scene = currentScene();
+  fillSelect($('scene'), [new Option(t('不使用'), ''), ...list.map(sceneOption)], scene?.id ?? '');
+  $('scene-settings').hidden = !scene;
+  $('scene-name').value = scene?.name ?? '';
+  $('scene-prompt').value = scene?.prompt ?? '';
+  $('scene-remove').hidden = !scene;
+  $('scene-restore').hidden = SCENES.every(({ id }) => list.some((other) => other.id === id));
+  $('scene-actions').hidden = $('scene-remove').hidden && $('scene-restore').hidden;
+  askToRemoveScene(false);
+}
+
+/** Deleting takes a second click, as what the user wrote cannot be brought back. */
+function askToRemoveScene(asking) {
+  $('scene-remove').classList.toggle('asking', asking);
+  setText($('scene-remove'), asking ? '確定刪除？' : '刪除這個情景');
+}
+
+function changeScenes(list, id) {
+  settings.scenes = list;
+  settings.scene = id;
+  showScenes();
+  save();
+}
+
+function editScene(property, value) {
+  settings.scenes = scenes();
+  const scene = currentScene();
+  scene[property] = value;
+  $('scene').selectedOptions[0].textContent = sceneOption(scene).textContent;
+  save();
+}
+
 /** Moves to the unused last row if there is one, instead of piling up empty rows. */
 function addTerm() {
   const last = settings.glossary.at(-1);
@@ -426,6 +503,7 @@ function showAll() {
   showDictation();
   showGlossary();
   $('prompt').value = settings.prompt;
+  showScenes();
   showRecording();
   showStyle();
   showEngine();
@@ -435,6 +513,7 @@ function showAll() {
 function showLanguage() {
   setLanguage(settings.language);
   showProvider();
+  showScenes();
   showRecent();
   loadMicrophones();
   loadFonts();
@@ -592,6 +671,26 @@ $('typing-open').addEventListener('click', () => invoke('open_typing_permission'
 window.addEventListener('focus', () => settings && showTypingPermission());
 
 $('term-add').addEventListener('click', addTerm);
+
+$('scene').addEventListener('change', (event) => changeScenes(scenes(), event.target.value));
+$('scene-add').addEventListener('click', () => {
+  const id = crypto.randomUUID();
+  changeScenes([...scenes(), { id, name: '', prompt: '' }], id);
+  $('scene-name').focus();
+});
+$('scene-name').addEventListener('input', (event) => editScene('name', event.target.value));
+$('scene-prompt').addEventListener('input', (event) => editScene('prompt', event.target.value));
+$('scene-remove').addEventListener('click', () => {
+  if (!$('scene-remove').classList.contains('asking')) return askToRemoveScene(true);
+  changeScenes(scenes().filter(({ id }) => id !== settings.scene), '');
+  $('scene').focus();
+});
+$('scene-remove').addEventListener('blur', () => askToRemoveScene(false));
+$('scene-restore').addEventListener('click', () => {
+  const list = scenes();
+  const missing = SCENES.filter(({ id }) => !list.some((other) => other.id === id));
+  changeScenes([...list, ...missing.map(({ id, name, prompt }) => ({ id, name: t(name), prompt: t(prompt) }))], settings.scene);
+});
 
 $('prompt').addEventListener('input', (event) => {
   settings.prompt = event.target.value;

@@ -17,20 +17,16 @@ pub struct Shortcuts {
     pub listen: Option<String>,
     pub display: Option<String>,
     pub unlock: Option<String>,
-    /// Voice input in the mode chosen in the settings.
     pub dictate: Option<String>,
-    pub dictate_original: Option<String>,
-    pub dictate_correct: Option<String>,
-    pub dictate_written: Option<String>,
-    pub dictate_translate: Option<String>,
-    pub dictate_custom: Option<String>,
+    /// Voice input in AI mode.
+    pub dictate_ai: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Action {
     /// A menu bar item.
     Menu(&'static str),
-    Dictate(Option<Mode>),
+    Dictate(Mode),
 }
 
 impl Default for Shortcuts {
@@ -42,11 +38,7 @@ impl Default for Shortcuts {
             display: keys("KeyD"),
             unlock: keys("KeyM"),
             dictate: keys("KeyV"),
-            dictate_original: None,
-            dictate_correct: None,
-            dictate_written: None,
-            dictate_translate: None,
-            dictate_custom: None,
+            dictate_ai: keys("KeyA"),
         }
     }
 }
@@ -54,17 +46,12 @@ impl Default for Shortcuts {
 impl Shortcuts {
     /// Pairs each combination with what it does.
     fn actions(&self) -> impl Iterator<Item = (Action, &str)> {
-        let dictate = |mode| Action::Dictate(Some(mode));
         [
             (Action::Menu("listen"), &self.listen),
             (Action::Menu("next-display"), &self.display),
             (Action::Menu("unlock"), &self.unlock),
-            (Action::Dictate(None), &self.dictate),
-            (dictate(Mode::Original), &self.dictate_original),
-            (dictate(Mode::Correct), &self.dictate_correct),
-            (dictate(Mode::Written), &self.dictate_written),
-            (dictate(Mode::Translate), &self.dictate_translate),
-            (dictate(Mode::Custom), &self.dictate_custom),
+            (Action::Dictate(Mode::Original), &self.dictate),
+            (Action::Dictate(Mode::Ai), &self.dictate_ai),
         ]
         .into_iter()
         .filter_map(|(action, keys)| Some((action, keys.as_deref()?)))
@@ -147,7 +134,7 @@ mod tests {
             .collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 4);
+        assert_eq!(ids.len(), 5);
     }
 
     #[test]
@@ -155,6 +142,6 @@ mod tests {
         let shortcuts: Shortcuts = serde_json::from_str(r#"{"listen":null}"#).unwrap();
         assert_eq!(shortcuts.listen, None);
         assert_eq!(shortcuts.display, Shortcuts::default().display);
-        assert_eq!(shortcuts.actions().count(), 3);
+        assert_eq!(shortcuts.actions().count(), 4);
     }
 }

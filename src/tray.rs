@@ -4,6 +4,7 @@ use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry, include_image};
 
 use crate::app::{self, Notice, State};
+use crate::dictation::Mode;
 use crate::language::t;
 use crate::recorder::RecordOptions;
 use crate::settings::Display;
@@ -13,6 +14,7 @@ struct Tray {
     icon: TrayIcon,
     listen: MenuItem<Wry>,
     dictate: MenuItem<Wry>,
+    dictate_ai: MenuItem<Wry>,
     display: Submenu<Wry>,
     displays: [(Display, CheckMenuItem<Wry>); 3],
     unlock: CheckMenuItem<Wry>,
@@ -27,7 +29,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
     let check = |id: &str| CheckMenuItem::with_id(app, id, "", true, false, None::<&str>);
 
     let listen = item("listen")?;
-    let dictate = item("dictate")?;
+    let (dictate, dictate_ai) = (item("dictate")?, item("dictate-ai")?);
     let displays = [
         (Display::Source, check("source")?),
         (Display::Translation, check("translation")?),
@@ -46,6 +48,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         &[
             &listen,
             &dictate,
+            &dictate_ai,
             &PredefinedMenuItem::separator(app)?,
             &display,
             &unlock,
@@ -69,6 +72,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         icon,
         listen,
         dictate,
+        dictate_ai,
         display,
         displays,
         unlock,
@@ -95,7 +99,8 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
     match id {
         "listen" if state.listening() => captions::stop(app),
         "listen" => captions::start(app),
-        "dictate" => dictation::press(app, None, false),
+        "dictate" => dictation::press(app, Mode::Original, false),
+        "dictate-ai" => dictation::press(app, Mode::Ai, false),
         "source" => show(Display::Source)?,
         "translation" => show(Display::Translation)?,
         "both" => show(Display::Both)?,
@@ -149,7 +154,12 @@ pub fn sync(app: &AppHandle) {
     } else {
         t("語音輸入", "Voice Input")
     });
-    let _ = tray.dictate.set_enabled(state.settings().dictation.enabled);
+    let _ = tray
+        .dictate_ai
+        .set_text(t("語音輸入（AI 模式）", "Voice Input (AI Mode)"));
+    let enabled = state.settings().dictation.enabled;
+    let _ = tray.dictate.set_enabled(enabled);
+    let _ = tray.dictate_ai.set_enabled(enabled && !dictating);
     let _ = tray
         .icon
         .set_tooltip(Some(t("即時字幕", "Cantonese Captions")));

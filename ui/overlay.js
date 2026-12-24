@@ -155,10 +155,7 @@ function onNotice({ kind, text }) {
 
 const MODES = {
   original: '語音輸入',
-  correct: '語音輸入：AI 修正',
-  written: '語音輸入：書面語',
-  translate: '語音輸入：翻譯',
-  custom: '語音輸入：自訂',
+  ai: '語音輸入：AI 模式',
 };
 const PHASES = {
   listening: '停頓時會自動輸入，再按快捷鍵結束',
@@ -173,8 +170,7 @@ function onDictation({ phase, mode, text }) {
   box.dataset.phase = phase;
   document.getElementById('dictation-title').textContent = t(MODES[mode]);
   document.getElementById('dictation-hint').textContent = t(
-    // This mode works on the whole text, so it types nothing before the end.
-    phase === 'listening' && mode === 'custom' ? '說完再按快捷鍵，Esc 取消' : PHASES[phase],
+    phase === 'listening' && mode === 'ai' ? '說完再按快捷鍵，AI 會整理後輸入' : PHASES[phase],
   );
   const words = document.createElement('span');
   words.textContent = text;

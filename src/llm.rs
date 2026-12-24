@@ -306,7 +306,7 @@ fn request_body(endpoint: &Endpoint, system: &str, history: &[Exchange], text: &
 }
 
 /// Describes one of the preset languages to the model; any other is as the user typed it.
-pub fn language_name(target: &str) -> &str {
+fn language_name(target: &str) -> &str {
     match target {
         "written" => {
             "standard written Chinese (書面語) in Traditional characters as used in Hong Kong. Replace every \

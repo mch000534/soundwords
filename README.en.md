@@ -11,7 +11,7 @@
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
-- **Voice input (optional)**: press a shortcut in any app and speak, and the text is typed at the cursor, first corrected, turned into written Chinese or translated by AI if you like.
+- **Voice input (optional)**: press a shortcut in any app and speak, and the text is typed at the cursor. AI mode works out what you mean, leaves out filler words and anything you took back, and translates or rewrites it if you say so.
 - **Global keyboard shortcuts**: start listening, switch what is shown or move the captions from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
@@ -68,9 +68,10 @@ From the menu bar icon you can start or stop listening, choose what to show, mov
 | Start or stop listening | ⌃⌥⌘L |
 | Switch what is shown (original → translation → both) | ⌃⌥⌘D |
 | Move captions, or finish moving | ⌃⌥⌘M |
-| Voice input (once turned on) | ⌃⌥⌘V |
+| Voice input: default mode (once turned on) | ⌃⌥⌘V |
+| Voice input: AI mode (once turned on) | ⌃⌥⌘A |
 
-These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
+These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** or **Voice Input** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
 
 ### Interface language
 
@@ -119,22 +120,24 @@ Until this is set up, the app only shows the original.
 ### Voice input
 
 1. In the settings, turn on **Voice Input › Turn on voice input**, and allow the app under System Settings › Privacy & Security › Accessibility when asked.
-2. Click a text field in any app, press ⌃⌥⌘V and speak.
-3. Each time you pause, what you just said is typed at the cursor, and the app keeps listening.
-4. Press the shortcut again when you are done. It also ends after 30 seconds without speech. Esc ends it at once and drops what has not been typed yet; text already typed stays.
+2. Click a text field in any app, press one of the shortcuts and speak.
+3. Press it again when you are done. It also ends after 30 seconds without speech. You can also hold the shortcut while you speak and let go to finish.
 
-You can also hold the shortcut while you speak, and everything is typed when you let go.
+| Mode | Shortcut | What is typed |
+|------|------|------|
+| Default | ⌃⌥⌘V | Live dictation: each time you pause, what you just said is typed, and the app keeps listening. No LLM is used |
+| AI mode | ⌃⌥⌘A | What an LLM makes of everything you said, once you are done |
 
-| Mode | What is typed |
+AI mode does not write down every word. It leaves out filler words and repetitions, corrects misheard words, and goes by what you decided last. You can also say how you want it:
+
+| You say | It types |
 |------|------|
-| Original (default) | The text as recognized, without an LLM |
-| AI correction | Misheard words corrected, punctuation added, filler words and repetitions removed |
-| Written Chinese | The text rewritten in written Chinese |
-| Translation | A translation into the language you choose |
-| Custom | Everything you said rewritten as you ask, such as “Turn it into a polite email”, so it is typed at the end |
+| “嗯聽日個會改咗去三點啦，唔係，四點先啱，記得帶份 report 呀，記得帶” | 聽日個會改咗去四點，記得帶份 report。 |
+| “同阿 Ken 講聲我今日唔返公司，我唔舒服，翻譯做英文” | Hi Ken, I won't be coming into the office today. I'm not feeling well. |
 
-Modes other than Original use the LLM set up under **Translation**. If it fails or takes too long, the original is typed instead. Each mode can have its own shortcut.
-
+- The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
+- How well it works depends on the model chosen under **Translation**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
+- Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
 - It uses the same speech engine and microphone as the captions. Captions that are running stop hearing the microphone meanwhile, and what you dictate is not in their recording. With Qwen3-ASR, the model is then loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.
 - It does not work in password fields. If you switch to another app before a phrase has been typed, or the cursor is not in a text field, voice input ends and you can copy the rest from **Recent**.
@@ -155,7 +158,7 @@ Modes other than Original use the LLM set up under **Translation**. If it fails 
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in any mode but Original sends the **text** you said and your dictionary to the LLM provider you chose, and in Custom mode your instructions as well.
+- Voice input in AI mode sends the **text** you said and your dictionary to the LLM provider you chose. The default mode stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 
@@ -188,7 +191,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
 | `src/huggingface.rs` | Downloads, checks and installs a linked model |
-| `src/dictation.rs` | Voice input: its steps, modes and AI instructions |
+| `src/dictation.rs`, `src/dictation.md` | Voice input, and the instructions for its AI mode |
 | `src/typing.rs`, `swift/TextInput.swift` | Pastes text into other apps and restores the clipboard |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
 | `src/shortcuts.rs` | Global keyboard shortcuts |

@@ -187,93 +187,34 @@
       <div class="panel" role="tabpanel" id="dictation" aria-labelledby="tab-dictation" hidden>
         <section>
           <label class="row"><span>啟用語音輸入</span><input id="dictation-enabled" type="checkbox" /></label>
-          <p class="note">在任何 App 的文字欄按一下快捷鍵，然後說話。每次停頓，剛說的一句就會輸入到游標位置，然後繼續聽。再按一下或 30 秒沒有說話就結束。也可以按住快捷鍵來說，放開後才輸入。按 Esc 結束，並放棄未輸入的文字。</p>
+          <p class="note">在任何 App 的文字欄按一下快捷鍵，然後說話；說完再按一下，或 30 秒沒有說話就結束。也可以按住快捷鍵來說，放開就結束。按 Esc 結束，並放棄未輸入的文字。</p>
           <div class="row" id="typing-permission" hidden>
             <span class="error">需要「輔助使用」權限才能輸入文字</span>
             <button id="typing-open">打開系統設定</button>
           </div>
         </section>
         <div id="dictation-settings">
-          <h2>輸入模式</h2>
+          <h2>模式和快捷鍵</h2>
           <section>
-            <label class="row">
+            <div class="row">
               <span>預設模式</span>
-              <select id="dictation-mode">
-                <option value="original">原文</option>
-                <option value="correct">AI 修正</option>
-                <option value="written">書面語</option>
-                <option value="translate">翻譯</option>
-                <option value="custom">自訂</option>
-              </select>
-            </label>
-            <p class="note" id="dictation-mode-note"></p>
-            <label class="row">
-              <span>翻譯模式的語言</span>
-              <select id="dictation-target">
-              <option value="written">書面語（繁體中文）</option>
-              <option value="mandarin">普通話（簡體中文）</option>
-              <option value="en">英文</option>
-              <option value="ja">日文</option>
-              <option value="ko">韓文</option>
-              <option value="other">其他語言…</option>
-              </select>
-            </label>
-            <label class="row" id="dictation-target-other-row" hidden>
-              <span>語言名稱</span>
-              <input id="dictation-target-other" type="text" placeholder="例如：法文、台灣國語、正式公文" />
-            </label>
-            <div class="row tall">
-              <label for="dictation-prompt">自訂模式的指示</label>
-              <textarea id="dictation-prompt" rows="3" spellcheck="false" placeholder="例如：改成禮貌的電郵。"></textarea>
+              <div class="group">
+                <button data-shortcut="dictate"></button>
+                <button data-remove="dictate">移除</button>
+              </div>
             </div>
+            <p class="note">即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。</p>
+            <div class="row">
+              <span>AI 模式</span>
+              <div class="group">
+                <button data-shortcut="dictate_ai"></button>
+                <button data-remove="dictate_ai">移除</button>
+              </div>
+            </div>
+            <p class="note">說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。</p>
             <p class="note" id="dictation-sharing"></p>
-          </section>
-          <h2>快捷鍵</h2>
-          <section>
-          <div class="row">
-            <span>預設模式</span>
-            <div class="group">
-              <button data-shortcut="dictate"></button>
-              <button data-remove="dictate">移除</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>原文</span>
-            <div class="group">
-              <button data-shortcut="dictate_original"></button>
-              <button data-remove="dictate_original">移除</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>AI 修正</span>
-            <div class="group">
-              <button data-shortcut="dictate_correct"></button>
-              <button data-remove="dictate_correct">移除</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>書面語</span>
-            <div class="group">
-              <button data-shortcut="dictate_written"></button>
-              <button data-remove="dictate_written">移除</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>翻譯</span>
-            <div class="group">
-              <button data-shortcut="dictate_translate"></button>
-              <button data-remove="dictate_translate">移除</button>
-            </div>
-          </div>
-          <div class="row">
-            <span>自訂</span>
-            <div class="group">
-              <button data-shortcut="dictate_custom"></button>
-              <button data-remove="dictate_custom">移除</button>
-            </div>
-          </div>
             <p class="note error shortcut-error" role="status"></p>
-            <p class="note">每個模式可以有自己的快捷鍵。按一下組合鍵再按新的組合，即可更改；按 Esc 取消。</p>
+            <p class="note">按一下組合鍵再按新的組合，即可更改；按 Esc 取消。</p>
           </section>
           <h2>最近輸入</h2>
           <section>

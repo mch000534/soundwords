@@ -16,13 +16,6 @@ const SOURCE_NOTES = {
   system: '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。',
   both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
 };
-const MODE_NOTES = {
-  original: '直接輸入辨識到的文字，完全在這部 Mac 處理。',
-  correct: '改正聽錯的字、加標點、刪去口頭語和重複，不改變意思。',
-  written: '把廣東話口語改成書面中文。',
-  translate: '輸入譯文。',
-  custom: '按你在下面寫的指示改寫整段文字，所以結束後才輸入。未寫指示時輸入原文。',
-};
 const LISTENING_HINTS = {
   microphone: '對着咪高峰說話，字幕會即時出現。',
   system: '播放影片或聲音，字幕會即時出現。',
@@ -153,26 +146,17 @@ async function showEngine() {
   }
 }
 
-/** Fills in a language list, or the text field next to it for any other language. */
-function showLanguageChoice(id, value) {
-  const preset = [...$(id).options].some((option) => option.value === value);
-  $(id).value = preset ? value : OTHER;
-  $(`${id}-other-row`).hidden = preset;
-  if (!preset) $(`${id}-other`).value = value;
-}
-
 function showTarget() {
-  showLanguageChoice('target', settings.target);
+  const preset = [...$('target').options].some((option) => option.value === settings.target);
+  $('target').value = preset ? settings.target : OTHER;
+  $('target-other-row').hidden = preset;
+  if (!preset) $('target-other').value = settings.target;
 }
 
 async function showDictation() {
   const { dictation } = settings;
   $('dictation-enabled').checked = dictation.enabled;
   $('dictation-settings').hidden = !dictation.enabled;
-  $('dictation-mode').value = dictation.mode;
-  setText($('dictation-mode-note'), MODE_NOTES[dictation.mode]);
-  showLanguageChoice('dictation-target', dictation.target);
-  $('dictation-prompt').value = dictation.prompt;
   $('keep-recent').checked = dictation.keep_recent;
   showTypingPermission();
 }
@@ -236,7 +220,7 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('除了「原文」，其他模式會把你說的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字和翻譯詞典傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「翻譯」分頁更改。錄音不會傳送。')}`,
   );
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
@@ -570,41 +554,27 @@ $('mlx-remove').addEventListener('click', async () => {
   }
 });
 
-for (const [id, choose] of [
-  ['target', (language) => (settings.target = language)],
-  ['dictation-target', (language) => (settings.dictation.target = language)],
-]) {
-  $(id).addEventListener('change', (event) => {
-    if (event.target.value === OTHER) {
-      $(`${id}-other-row`).hidden = false;
-      $(`${id}-other`).focus();
-      return;
-    }
-    choose(event.target.value);
-    showLanguageChoice(id, event.target.value);
-    save();
-  });
-  $(`${id}-other`).addEventListener('change', (event) => {
-    const language = event.target.value.trim();
-    if (!language) return;
-    choose(language);
-    save();
-  });
-}
+$('target').addEventListener('change', (event) => {
+  if (event.target.value === OTHER) {
+    $('target-other-row').hidden = false;
+    $('target-other').focus();
+    return;
+  }
+  settings.target = event.target.value;
+  showTarget();
+  save();
+});
+$('target-other').addEventListener('change', (event) => {
+  const language = event.target.value.trim();
+  if (!language) return;
+  settings.target = language;
+  save();
+});
 
 $('dictation-enabled').addEventListener('change', async (event) => {
   settings.dictation.enabled = event.target.checked;
   await saveNow();
   showDictation();
-});
-$('dictation-mode').addEventListener('change', (event) => {
-  settings.dictation.mode = event.target.value;
-  setText($('dictation-mode-note'), MODE_NOTES[event.target.value]);
-  save();
-});
-$('dictation-prompt').addEventListener('input', (event) => {
-  settings.dictation.prompt = event.target.value;
-  save();
 });
 $('keep-recent').addEventListener('change', (event) => {
   settings.dictation.keep_recent = event.target.checked;

@@ -145,25 +145,30 @@ body:has(#shortcut-error:not(:empty)) #tab-general::after {
 }
 
 footer {
-  display: grid;
-  justify-items: start;
-  gap: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0 10px;
   color: var(--dim);
   font-size: 11px;
 }
 
-button.link {
-  height: auto;
+#website {
+  display: grid;
+  place-items: center;
+  width: 28px;
   padding: 0;
   background: none;
-  color: var(--accent);
-  font-size: 11px;
-  text-align: left;
 }
 
-button.link:hover {
-  text-decoration: underline;
+#website:hover {
+  background: var(--control);
+  color: var(--text);
+}
+
+#website svg {
+  width: 16px;
+  fill: currentColor;
 }
 
 main {

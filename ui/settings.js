@@ -1075,7 +1075,6 @@ addEventListener('DOMContentLoaded', async () => {
   unlocked = state.unlocked;
   showLogin();
   $('version').textContent = state.version;
-  $('website').textContent = state.website.replace('https://', '');
   showListening();
   showUnlocked();
   showAll();

@@ -37,7 +37,6 @@ pub struct Snapshot {
     preview: bool,
     unlocked: bool,
     version: &'static str,
-    website: &'static str,
 }
 
 #[tauri::command]
@@ -49,7 +48,6 @@ pub fn snapshot(app: AppHandle) -> Snapshot {
         preview: state.preview(),
         unlocked: state.unlocked(),
         version: env!("CARGO_PKG_VERSION"),
-        website: WEBSITE,
     }
 }
 

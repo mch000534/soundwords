@@ -290,7 +290,7 @@ impl Capture {
             self.microphone = Some(Input::microphone(self.device.as_deref())?);
             return Ok(Vec::new());
         };
-        let mut samples = self.filter.apply(samples);
+        let mut samples = self.filter.apply(samples)?;
         let more = self.read_system(Duration::ZERO)?;
         self.backlog.samples.extend(more);
         self.backlog.mix_into(&mut samples);

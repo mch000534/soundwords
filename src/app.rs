@@ -54,7 +54,7 @@ impl State {
         let corrections = Corrections::default();
         corrections.set(&settings.guide().glossary);
         let sensitivity = Sensitivity::default();
-        sensitivity.set(settings.sensitivity);
+        sensitivity.set(settings.sensitivity, settings.isolate_voice);
         Ok(Self {
             corrections,
             sensitivity,
@@ -182,7 +182,9 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     if before.style.width != after.style.width {
         overlay::place(app)?;
     }
-    state.sensitivity.set(after.sensitivity);
+    state
+        .sensitivity
+        .set(after.sensitivity, after.isolate_voice);
     // Earlier translations would keep steering the model towards the old instructions.
     if before.guide() != after.guide() {
         state.history.lock().unwrap().clear();

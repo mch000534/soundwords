@@ -1,10 +1,12 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI32, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 
+use anyhow::Result;
 use serde::Serialize;
 
 use crate::engine::SAMPLE_RATE;
+use crate::voice_isolation::VoiceIsolation;
 
 /// Each step above 0 makes the microphone this much louder, in dB.
 const BOOST: f32 = 4.0;
@@ -25,7 +27,7 @@ const BEFORE: usize = 15 * BLOCK;
 /// Kept after it was last loud enough. Shorter than the pause that ends a caption.
 const AFTER: usize = 40 * BLOCK;
 
-/// How sensitive the microphone is, and how loud it is right now. Clones share both, so that changes
+/// How sensitive the microphone is, whether macOS isolates the voice in it, and how loud it is right now. Clones share all of it, so that changes
 /// reach recordings that are already running.
 ///
 /// Speech recognition copes well with quiet voices, so making them quieter would not keep out those in the
@@ -36,6 +38,7 @@ pub struct Sensitivity(Arc<Shared>);
 #[derive(Default)]
 struct Shared {
     step: AtomicI32,
+    isolate: AtomicBool,
     /// The bits of the loudest sample since the last time someone asked.
     peak: AtomicU32,
 }
@@ -49,7 +52,8 @@ pub struct Level {
 }
 
 impl Sensitivity {
-    pub fn set(&self, step: i32) {
+    pub fn set(&self, step: i32, isolate: bool) {
+        self.0.isolate.store(isolate, Ordering::Relaxed);
         self.0
             .step
             .store(step.clamp(LOWEST, HIGHEST), Ordering::Relaxed);
@@ -82,6 +86,7 @@ fn amplitude(decibels: f32) -> f32 {
 /// Applies the sensitivity to one recording.
 pub struct Filter {
     sensitivity: Sensitivity,
+    isolation: Option<VoiceIsolation>,
     /// Not decided about yet, because what follows may be loud enough. Only used below 0.
     waiting: VecDeque<f32>,
     /// How much more to let through.
@@ -92,12 +97,27 @@ impl Filter {
     pub fn new(sensitivity: Sensitivity) -> Self {
         Self {
             sensitivity,
+            isolation: None,
             waiting: VecDeque::new(),
             open: 0,
         }
     }
 
-    pub fn apply(&mut self, mut samples: Vec<f32>) -> Vec<f32> {
+    pub fn apply(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>> {
+        // First, as it makes the difference between near and distant voices larger.
+        if self.sensitivity.0.isolate.load(Ordering::Relaxed) {
+            let isolation = match &mut self.isolation {
+                Some(isolation) => isolation,
+                none => none.insert(VoiceIsolation::open()?),
+            };
+            samples = isolation.apply(&samples)?;
+        } else {
+            self.isolation = None;
+        }
+        Ok(self.adjust(samples))
+    }
+
+    fn adjust(&mut self, mut samples: Vec<f32>) -> Vec<f32> {
         let gain = self.sensitivity.gain();
         if gain != 1.0 {
             for sample in &mut samples {
@@ -147,7 +167,7 @@ mod tests {
 
     fn filter(step: i32) -> Filter {
         let sensitivity = Sensitivity::default();
-        sensitivity.set(step);
+        sensitivity.set(step, false);
         Filter::new(sensitivity)
     }
 
@@ -155,22 +175,22 @@ mod tests {
     fn run(filter: &mut Filter, samples: &[f32]) -> Vec<f32> {
         samples
             .chunks(777)
-            .flat_map(|chunk| filter.apply(chunk.to_vec()))
+            .flat_map(|chunk| filter.adjust(chunk.to_vec()))
             .collect()
     }
 
     #[test]
     fn nothing_changes_by_default() {
         let samples = vec![0.0001, -0.5, 1.0, 0.0];
-        assert_eq!(filter(0).apply(samples.clone()), samples);
+        assert_eq!(filter(0).adjust(samples.clone()), samples);
     }
 
     #[test]
     fn higher_is_louder_without_overflowing() {
-        let loud = filter(5).apply(vec![0.01, -0.01, 0.9]);
+        let loud = filter(5).adjust(vec![0.01, -0.01, 0.9]);
         assert!((loud[0] - 0.1).abs() < 1e-4 && (loud[1] + 0.1).abs() < 1e-4);
         assert_eq!(loud[2], 1.0);
-        assert_eq!(filter(99).apply(vec![0.01]), filter(5).apply(vec![0.01]));
+        assert_eq!(filter(99).adjust(vec![0.01]), filter(5).adjust(vec![0.01]));
     }
 
     #[test]
@@ -210,20 +230,33 @@ mod tests {
     #[test]
     fn changes_reach_a_running_recording_without_losing_sound() {
         let mut filter = filter(-5);
-        assert!(filter.apply(vec![0.9; 800]).is_empty());
-        filter.sensitivity.set(0);
-        assert_eq!(filter.apply(vec![0.5; 800]).len(), 1600);
-        assert_eq!(filter.apply(vec![0.5; 800]).len(), 800);
+        assert!(filter.adjust(vec![0.9; 800]).is_empty());
+        filter.sensitivity.set(0, false);
+        assert_eq!(filter.adjust(vec![0.5; 800]).len(), 1600);
+        assert_eq!(filter.adjust(vec![0.5; 800]).len(), 800);
     }
 
     #[test]
     fn the_meter_shows_the_loudest_sound_since_last_time() {
         let mut filter = filter(-1);
-        filter.apply(vec![0.1, -1.0]);
-        filter.apply(vec![0.2]);
+        filter.adjust(vec![0.1, -1.0]);
+        filter.adjust(vec![0.2]);
         let level = filter.sensitivity.level();
         assert_eq!(level.level, 1.0);
         assert!((level.floor.unwrap() - 1.0 / 6.0).abs() < 1e-4);
         assert_eq!(filter.sensitivity.level().level, 0.0);
+    }
+
+    #[test]
+    fn voice_isolation_can_be_switched_while_recording() {
+        let mut filter = filter(0);
+        let samples = vec![0.25; 800];
+        assert_eq!(filter.apply(samples.clone()).unwrap(), samples);
+        filter.sensitivity.set(0, true);
+        let isolated = filter.apply(samples.clone()).unwrap();
+        assert_eq!(isolated.len(), 800);
+        assert_ne!(isolated, samples);
+        filter.sensitivity.set(0, false);
+        assert_eq!(filter.apply(samples.clone()).unwrap(), samples);
     }
 }

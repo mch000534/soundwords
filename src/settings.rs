@@ -109,6 +109,8 @@ pub struct Settings {
     pub microphone: Option<String>,
     /// Steps above or below the microphone's own level; see `Sensitivity`.
     pub sensitivity: i32,
+    /// Whether macOS takes noise out of what the microphone hears.
+    pub isolate_voice: bool,
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
     pub target: String,
@@ -141,6 +143,7 @@ impl Default for Settings {
             source: Source::default(),
             microphone: None,
             sensitivity: 0,
+            isolate_voice: false,
             display: Display::default(),
             target: "written".into(),
             prompt: String::new(),

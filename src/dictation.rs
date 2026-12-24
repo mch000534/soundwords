@@ -30,7 +30,7 @@ const THOUGHT: Duration = Duration::from_secs(1);
 /// Characters of what was typed last that the LLM can see and change.
 const REACH: usize = 1000;
 /// Recorded after the user ends it, as people let go during their last syllable.
-const TAIL: Duration = Duration::from_millis(250);
+const TAIL: Duration = Duration::from_millis(300);
 /// Ends a recording that the user has forgotten about.
 const SILENCE: Duration = Duration::from_secs(30);
 /// How long the speech model may take to load, or to be downloaded by macOS.

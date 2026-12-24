@@ -569,6 +569,7 @@ function showAll() {
   $('microphone-row').hidden = settings.source === 'system';
   $('sensitivity-settings').hidden = settings.source === 'system';
   $('sensitivity').value = settings.sensitivity;
+  $('isolate-voice').checked = settings.isolate_voice;
   showSensitivity();
   $('source-note').hidden = settings.source === 'microphone';
   setText($('source-note'), SOURCE_NOTES[settings.source] ?? '');
@@ -749,6 +750,10 @@ $('typing-open').addEventListener('click', () => invoke('open_typing_permission'
 // The user comes back from System Settings.
 window.addEventListener('focus', () => settings && showTypingPermission());
 
+$('isolate-voice').addEventListener('change', (event) => {
+  settings.isolate_voice = event.target.checked;
+  save();
+});
 $('sensitivity').addEventListener('input', (event) => {
   settings.sensitivity = Number(event.target.value);
   showSensitivity();

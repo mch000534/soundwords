@@ -31,6 +31,9 @@ const ENGLISH = {
   '聲音': 'Sound',
   '咪高峰': 'Microphone',
   '聲音來源': 'Listen to',
+  '語音隔離': 'Voice isolation',
+  '由 macOS 清走雜音和回音，並減弱較遠的人聲。它不會分辨是誰在說話；要略過背景的人，請同時調低敏感度。':
+    'macOS removes noise and echo, and makes distant voices quieter. It does not tell people apart: to leave out others in the background, lower the sensitivity as well.',
   '咪高峰敏感度': 'Microphone sensitivity',
   '標準': 'Normal',
   '音量': 'Level',

@@ -87,6 +87,8 @@ Adjust it under **Sound › Microphone sensitivity**. Changes apply at once:
 
 While listening, the microphone's level is shown below. When lowered, only sound that passes the line is recognized, so put the line between the voices in the background and your own. It also affects saved recordings and voice input, but not computer audio.
 
+**Voice isolation** on the same page (off by default) has macOS remove noise and echo and make distant voices quieter, on your Mac. It does not tell people apart: on its own, others in the background are still recognized. Lower the sensitivity as well to leave them out.
+
 ### Speech engines
 
 | Engine | Notes |

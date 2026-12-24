@@ -26,5 +26,6 @@ pub mod splitter;
 mod system_audio;
 mod tray;
 pub mod typing;
+mod voice_isolation;
 
 pub use app::run;

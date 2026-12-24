@@ -16,6 +16,10 @@ const SOURCE_NOTES = {
   system: '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。',
   both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
 };
+const AI_NOTES = {
+  true: '說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。如果先選取一段文字，AI 會按你說的指令修改它，並取代原文。未設定 LLM 時會改用即時聽寫。',
+  false: '即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。',
+};
 const LISTENING_HINTS = {
   microphone: '對着咪高峰說話，字幕會即時出現。',
   system: '播放影片或聲音，字幕會即時出現。',
@@ -157,6 +161,9 @@ async function showDictation() {
   const { dictation } = settings;
   $('dictation-enabled').checked = dictation.enabled;
   $('dictation-settings').hidden = !dictation.enabled;
+  $('dictation-ai').checked = dictation.ai;
+  setText($('dictation-ai-note'), AI_NOTES[dictation.ai]);
+  $('dictation-sharing').hidden = !dictation.ai;
   $('keep-recent').checked = dictation.keep_recent;
   showTypingPermission();
 }
@@ -575,6 +582,11 @@ $('dictation-enabled').addEventListener('change', async (event) => {
   settings.dictation.enabled = event.target.checked;
   await saveNow();
   showDictation();
+});
+$('dictation-ai').addEventListener('change', (event) => {
+  settings.dictation.ai = event.target.checked;
+  showDictation();
+  save();
 });
 $('keep-recent').addEventListener('change', (event) => {
   settings.dictation.keep_recent = event.target.checked;

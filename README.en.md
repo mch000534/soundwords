@@ -68,8 +68,7 @@ From the menu bar icon you can start or stop listening, choose what to show, mov
 | Start or stop listening | ⌃⌥⌘L |
 | Switch what is shown (original → translation → both) | ⌃⌥⌘D |
 | Move captions, or finish moving | ⌃⌥⌘M |
-| Voice input: default mode (once turned on) | ⌃⌥⌘V |
-| Voice input: AI mode (once turned on) | ⌃⌥⌘A |
+| Voice input (once turned on) | ⌃⌥⌘V |
 
 These work in any app. Only voice input needs the Accessibility permission. To change one, click it under **General** or **Voice Input** in the settings and press the new keys. Press **Remove** to turn it off. If macOS or another app uses the same keys, the shortcut may not respond; choose a different one.
 
@@ -120,13 +119,15 @@ Until this is set up, the app only shows the original.
 ### Voice input
 
 1. In the settings, turn on **Voice Input › Turn on voice input**, and allow the app under System Settings › Privacy & Security › Accessibility when asked.
-2. Click a text field in any app, press one of the shortcuts and speak.
+2. Click a text field in any app, press ⌃⌥⌘V and speak.
 3. Press it again when you are done. It also ends after 30 seconds without speech. You can also hold the shortcut while you speak and let go to finish.
 
-| Mode | Shortcut | What is typed |
-|------|------|------|
-| Default | ⌃⌥⌘V | Live dictation: each time you pause, what you just said is typed, and the app keeps listening. No LLM is used |
-| AI mode | ⌃⌥⌘A | What an LLM makes of everything you said, once you are done |
+It works in two ways, which you choose with **AI mode** in the settings:
+
+| AI mode | What is typed |
+|------|------|
+| On (default) | What an LLM makes of everything you said, once you are done. Without an LLM set up, live dictation is used instead |
+| Off | Live dictation: each time you pause, what you just said is typed, and the app keeps listening. No LLM is used |
 
 AI mode does not write down every word. It leaves out filler words and repetitions, corrects misheard words, and goes by what you decided last. You can also say how you want it:
 
@@ -166,7 +167,7 @@ Good to know:
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with up to three earlier captions and their translations, your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
-- Voice input in AI mode sends the **text** you said, the text you selected and your dictionary to the LLM provider you chose. The default mode stays on your Mac.
+- Voice input in AI mode sends the **text** you said, the text you selected and your dictionary to the LLM provider you chose. With AI mode off, everything stays on your Mac.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 

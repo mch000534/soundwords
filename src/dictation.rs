@@ -51,6 +51,8 @@ pub enum Mode {
 #[serde(default)]
 pub struct Options {
     pub enabled: bool,
+    /// Whether to use `Mode::Ai`, once an LLM is set up.
+    pub ai: bool,
     pub keep_recent: bool,
 }
 
@@ -58,6 +60,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             enabled: false,
+            ai: true,
             keep_recent: true,
         }
     }
@@ -192,13 +195,13 @@ pub fn clear_recent(app: &AppHandle) {
 
 /// Starts, or ends the recording that is running.
 /// `key` tells that a key was pressed, for which `release` will be called.
-pub fn press(app: &AppHandle, mode: Mode, key: bool) {
+pub fn press(app: &AppHandle, key: bool) {
     let state = app.state::<State>();
     if let Some(active) = &*state.dictation.active.lock().unwrap() {
         active.stop.store(true, Ordering::Relaxed);
         return;
     }
-    if let Err(error) = start(app, mode, key) {
+    if let Err(error) = start(app, key) {
         app::notify_error(app, &error);
     }
 }
@@ -235,7 +238,7 @@ pub fn cancel(app: &AppHandle) {
     );
 }
 
-fn start(app: &AppHandle, mode: Mode, key: bool) -> Result<()> {
+fn start(app: &AppHandle, key: bool) -> Result<()> {
     let state = app.state::<State>();
     let settings = state.settings();
     ensure!(
@@ -247,6 +250,11 @@ fn start(app: &AppHandle, mode: Mode, key: bool) -> Result<()> {
     );
     ensure!(typing::allowed(true), typing::not_allowed());
     ensure!(!typing::secret(), typing::password_field());
+    let mode = if settings.dictation.ai && state.endpoint(&settings).is_some() {
+        Mode::Ai
+    } else {
+        Mode::Original
+    };
     let config = Config {
         source: Source::Microphone,
         record: Default::default(),

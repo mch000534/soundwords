@@ -197,21 +197,14 @@
           <h2>模式和快捷鍵</h2>
           <section>
             <div class="row">
-              <span>預設模式</span>
+              <span>快捷鍵</span>
               <div class="group">
                 <button data-shortcut="dictate"></button>
                 <button data-remove="dictate">移除</button>
               </div>
             </div>
-            <p class="note">即時聽寫：每次停頓，剛說的一句就會輸入，然後繼續聽。完全在這部 Mac 處理。</p>
-            <div class="row">
-              <span>AI 模式</span>
-              <div class="group">
-                <button data-shortcut="dictate_ai"></button>
-                <button data-remove="dictate_ai">移除</button>
-              </div>
-            </div>
-            <p class="note">說完後，AI 會理解整段話再輸入：刪去贅字和重複，跟從你最後的決定。你也可以直接說出要求，例如「翻譯做英文」或「寫得正式啲」。如果先選取一段文字，AI 會按你說的指令修改它，並取代原文。</p>
+            <label class="row"><span>AI 模式</span><input id="dictation-ai" type="checkbox" /></label>
+            <p class="note" id="dictation-ai-note"></p>
             <p class="note" id="dictation-sharing"></p>
             <p class="note error shortcut-error" role="status"></p>
             <p class="note">按一下組合鍵再按新的組合，即可更改；按 Esc 取消。</p>

@@ -227,10 +227,6 @@ const ENGLISH = {
   '完成移動': 'Finish Moving',
 
   // Caption window
-  '語音輸入：AI 模式': 'Voice input: AI mode',
-  '停頓時會自動輸入，按 Control 鍵結束': 'Types when you pause. Press Control to finish.',
-  '請說出要怎樣改選取的文字': 'Say how to change the selected text.',
-  '處理中…Esc 取消': 'Working… Esc cancels.',
   '字幕': 'Captions',
   '拖曳字幕到想放的位置': 'Drag the captions to where you want them',
   '完成': 'Done',

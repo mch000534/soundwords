@@ -69,8 +69,7 @@ impl Default for Options {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Phase {
     Listening,
     /// The recording is over, but not everything has been typed.
@@ -183,29 +182,30 @@ impl Dictation {
     }
 }
 
-#[derive(Clone, Serialize)]
-struct Status {
-    /// `None` once it is over.
-    phase: Option<Phase>,
-    mode: Mode,
-    selected: bool,
-    text: String,
-}
-
-/// Call this while holding the lock on `active`, so that the windows hear of changes in order.
-fn show(app: &AppHandle, active: &Active) {
-    let status = Status {
-        phase: Some(active.phase),
-        mode: active.mode,
-        selected: active.selected,
-        text: active.text(),
+/// Call this while holding the lock on `active`, so that changes are shown in order.
+fn show(active: &Active) {
+    let title = match active.mode {
+        Mode::Original => t("語音輸入", "Voice input"),
+        Mode::Ai => t("語音輸入：AI 模式", "Voice input: AI mode"),
     };
-    let _ = app.emit("dictation", status);
-    typing::show_badge(if active.thinking || active.phase == Phase::Processing {
+    let hint = match active.phase {
+        Phase::Processing => t("處理中…Esc 取消", "Working… Esc cancels."),
+        Phase::Listening if active.selected => t(
+            "請說出要怎樣改選取的文字",
+            "Say how to change the selected text.",
+        ),
+        Phase::Listening if active.held => t("放開 Control 鍵就會輸入", "Release Control to type."),
+        Phase::Listening => t(
+            "停頓時會自動輸入，按 Control 鍵結束",
+            "Types when you pause. Press Control to finish.",
+        ),
+    };
+    let badge = if active.thinking || active.phase == Phase::Processing {
         Badge::Thinking
     } else {
         Badge::Listening
-    });
+    };
+    typing::show_badge(badge, title, hint, &active.text());
 }
 
 pub fn clear_recent(app: &AppHandle) {
@@ -331,7 +331,7 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
     };
     {
         let mut current = state.dictation.active.lock().unwrap();
-        show(app, &active);
+        show(&active);
         *current = Some(active);
     }
     shortcuts::set_escape(app, true);
@@ -365,7 +365,7 @@ fn record(
                     let _ = phrases.send(Phrase { text, app });
                 }
             }
-            show(app, active);
+            show(active);
         });
     });
     drop(phrases);
@@ -373,7 +373,7 @@ fn record(
         active.phase = Phase::Processing;
         active.partial.clear();
         if !active.said.is_empty() {
-            show(app, active);
+            show(active);
         }
     });
     let typed = async_runtime::block_on(typist);
@@ -657,7 +657,7 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
         let selected = selected.await.unwrap_or_default();
         dictation.update(id, |active| {
             active.selected = selected;
-            show(&app, active);
+            show(active);
         });
     }
     while queue.wait().await {
@@ -673,7 +673,7 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
         let touched = dictation.update(id, |active| {
             active.watch();
             active.thinking = mode == Mode::Ai;
-            show(&app, active);
+            show(active);
             active.touched
         });
         if target != place || touched.flatten() > Some(finished) {
@@ -771,7 +771,7 @@ async fn type_phrases(app: AppHandle, id: u64, mode: Mode, mut queue: Queue) -> 
             if failure.is_some() {
                 active.stop.store(true, Ordering::Relaxed);
             }
-            show(&app, active);
+            show(active);
         });
         if failure.is_some() {
             typed.failure = failure;
@@ -936,14 +936,7 @@ fn end(app: &AppHandle, right: impl FnOnce(&Active) -> bool) -> Option<Active> {
     let ended = {
         let mut active = state.dictation.active.lock().unwrap();
         let ended = active.take_if(|active| right(active))?;
-        let status = Status {
-            phase: None,
-            mode: ended.mode,
-            selected: false,
-            text: String::new(),
-        };
-        let _ = app.emit("dictation", status);
-        typing::show_badge(Badge::Hidden);
+        typing::hide_badge();
         ended
     };
     shortcuts::set_escape(app, false);

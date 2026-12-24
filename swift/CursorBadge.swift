@@ -1,6 +1,7 @@
 import AppKit
 
-/// A small animated icon next to the text cursor, for as long as voice input is on.
+/// An animated icon next to the text cursor for as long as voice input is on, followed by its status and
+/// what is being said.
 private final class CursorBadge {
     enum State: Int32 {
         case hidden = 0
@@ -11,9 +12,15 @@ private final class CursorBadge {
 
     static let shared = CursorBadge()
     private static let size = 24.0
+    /// Between the icon and the edge.
+    private static let margin = 5.0
+    private static let widest = 440.0
 
     private let icon = NSImageView()
     private let face = NSView()
+    private let status = NSTextField(labelWithString: "")
+    private let speech = NSTextField(labelWithString: "")
+    private let pill = NSView()
     private let panel: NSPanel
     private let finder = DispatchQueue(label: "cursor-badge")
     private var timer: Timer?
@@ -22,6 +29,8 @@ private final class CursorBadge {
 
     private init() {
         let frame = NSRect(x: 0, y: 0, width: Self.size, height: Self.size)
+        // Voice input is on in someone else's app, whose appearance need not match.
+        let dark = NSColor(srgbRed: 0.08, green: 0.086, blue: 0.11, alpha: 0.94)
         panel = NSPanel(
             contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
@@ -38,10 +47,21 @@ private final class CursorBadge {
         icon.imageAlignment = .alignCenter
         icon.contentTintColor = .white
         face.addSubview(icon)
-        panel.contentView = face
+        speech.font = .systemFont(ofSize: 14, weight: .medium)
+        speech.textColor = .white
+        // What was said last is at the end.
+        speech.lineBreakMode = .byTruncatingHead
+        status.lineBreakMode = .byTruncatingTail
+        for label in [status, speech] { label.usesSingleLineMode = true }
+        pill.wantsLayer = true
+        pill.layer?.backgroundColor = dark.cgColor
+        pill.layer?.cornerRadius = Self.size / 2 + Self.margin
+        for view in [face, status, speech] { pill.addSubview(view) }
+        panel.contentView = pill
     }
 
-    func show(_ state: State) {
+    func show(_ state: State, title: String, hint: String, text: String) {
+        if state != .hidden { write(title: title, hint: hint, text: text) }
         guard state != self.state else { return }
         self.state = state
         guard state != .hidden else {
@@ -67,6 +87,40 @@ private final class CursorBadge {
             self.timer = timer
             follow()
         }
+    }
+
+    private func write(title: String, hint: String, text: String) {
+        let line = NSMutableAttributedString(
+            string: title,
+            attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white])
+        line.append(
+            NSAttributedString(
+                string: "  " + hint,
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.white.withAlphaComponent(0.65),
+                ]))
+        guard line != status.attributedStringValue || text != speech.stringValue else { return }
+        status.attributedStringValue = line
+        speech.stringValue = text
+        speech.isHidden = text.isEmpty
+
+        let (margin, size) = (Self.margin, Self.size)
+        let (first, second) = (status.intrinsicContentSize, speech.intrinsicContentSize)
+        // Labels wrap when they are exactly as wide as their text.
+        let longest: CGFloat = text.isEmpty ? first.width : max(first.width, second.width)
+        let width: CGFloat = min(longest.rounded(.up) + 4, Self.widest)
+        let below = text.isEmpty ? 0 : ceil(second.height) + 3
+        let left = margin + size + 7
+        let height = size + margin * 2 + below
+        face.setFrameOrigin(NSPoint(x: margin, y: height - margin - size))
+        status.frame = NSRect(
+            x: left, y: height - margin - (size + first.height) / 2, width: width, height: first.height)
+        speech.frame = NSRect(x: left, y: margin + 3, width: width, height: second.height)
+        // Grows downwards, away from the line being typed.
+        let top = panel.frame.maxY
+        panel.setFrame(
+            NSRect(x: panel.frame.minX, y: top - height, width: left + width + 10, height: height), display: true)
+        panel.invalidateShadow()
     }
 
     private func follow() {
@@ -96,16 +150,22 @@ private final class CursorBadge {
         let anchor = onScreen ?? NSRect(x: mouse.x + 10, y: mouse.y - 18, width: 0, height: 18)
         let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: anchor.midX, y: anchor.midY)) } ?? primary
         let area = screen.visibleFrame
-        var origin = NSPoint(x: anchor.maxX + 4, y: anchor.minY - Self.size - 2)
-        if origin.y < area.minY { origin.y = anchor.maxY + 2 }
-        origin.x = min(max(origin.x, area.minX), area.maxX - Self.size)
-        origin.y = min(max(origin.y, area.minY), area.maxY - Self.size)
+        let size = panel.frame.size
+        var origin = NSPoint(x: anchor.maxX + 4, y: anchor.minY - size.height - 4)
+        if origin.y < area.minY { origin.y = anchor.maxY + 4 }
+        origin.x = min(max(origin.x, area.minX), area.maxX - size.width)
+        origin.y = min(max(origin.y, area.minY), area.maxY - size.height)
         panel.setFrameOrigin(origin)
         panel.orderFrontRegardless()
     }
 }
 
 @_cdecl("cursor_badge_show")
-public func cursorBadgeShow(_ state: Int32) {
-    DispatchQueue.main.async { CursorBadge.shared.show(.init(rawValue: state) ?? .hidden) }
+public func cursorBadgeShow(
+    _ state: Int32, _ title: UnsafePointer<CChar>, _ hint: UnsafePointer<CChar>, _ text: UnsafePointer<CChar>
+) {
+    let (title, hint, text) = (String(cString: title), String(cString: hint), String(cString: text))
+    DispatchQueue.main.async {
+        CursorBadge.shared.show(.init(rawValue: state) ?? .hidden, title: title, hint: hint, text: text)
+    }
 }

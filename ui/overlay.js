@@ -153,30 +153,6 @@ function onNotice({ kind, text }) {
   }
 }
 
-const MODES = {
-  original: '語音輸入',
-  ai: '語音輸入：AI 模式',
-};
-const PHASES = {
-  listening: '停頓時會自動輸入，按 Control 鍵結束',
-  processing: '處理中…Esc 取消',
-};
-
-function onDictation({ phase, mode, selected, text }) {
-  const box = document.getElementById('dictation');
-  box.hidden = !phase;
-  if (!phase) return;
-  notice.hidden = true;
-  box.dataset.phase = phase;
-  document.getElementById('dictation-title').textContent = t(MODES[mode]);
-  document.getElementById('dictation-hint').textContent = t(
-    phase === 'listening' && selected ? '請說出要怎樣改選取的文字' : PHASES[phase],
-  );
-  const words = document.createElement('span');
-  words.textContent = text;
-  document.getElementById('dictation-text').replaceChildren(...(text ? [words] : []));
-}
-
 function setUnlocked(on) {
   unlocked = on;
   document.body.classList.toggle('moving', on);
@@ -198,7 +174,6 @@ listen('settings', ({ payload }) => {
 });
 listen('caption', ({ payload }) => onCaption(payload));
 listen('translation', ({ payload }) => onTranslation(payload));
-listen('dictation', ({ payload }) => onDictation(payload));
 listen('notice', ({ payload }) => onNotice(payload));
 listen('listening', ({ payload }) => {
   if (payload) clearCaptions();

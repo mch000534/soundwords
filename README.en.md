@@ -131,7 +131,7 @@ Until this is set up, the app only shows the original.
 ### Voice input
 
 1. In the settings, turn on **Voice Input › Turn on voice input**, and allow the app under System Settings › Privacy & Security › Accessibility when asked.
-2. Click a text field in any app and tap the Control key (⌃). Speak when an animated icon appears at the cursor.
+2. Click a text field in any app and tap the Control key (⌃). Speak when an animated icon and the status appear at the cursor. What is heard is shown live below the status.
 3. Each time you pause, the text is typed, and the app keeps listening. The icon turns purple while the AI is at work.
 4. Tap Control again when you are done. It also ends after 30 seconds without speech.
 

@@ -22,7 +22,12 @@ unsafe extern "C" {
     fn text_input_precedes(text: *const c_char, app: i32) -> bool;
     fn text_input_paste(text: *const c_char, app: i32, old: *const c_char) -> i32;
     fn control_key_watch(on: bool, report: extern "C" fn(i32));
-    fn cursor_badge_show(state: i32);
+    fn cursor_badge_show(
+        state: i32,
+        title: *const c_char,
+        hint: *const c_char,
+        text: *const c_char,
+    );
 }
 
 /// Held while the clipboard is borrowed. Otherwise, a second borrower would take the first one's text for
@@ -125,8 +130,14 @@ pub enum Badge {
     Thinking,
 }
 
-pub fn show_badge(badge: Badge) {
-    unsafe { cursor_badge_show(badge as i32) }
+/// Shows the icon followed by the status, and `text` below that.
+pub fn show_badge(badge: Badge, title: &str, hint: &str, text: &str) {
+    let [title, hint, text] = [title, hint, text].map(c_string);
+    unsafe { cursor_badge_show(badge as i32, title.as_ptr(), hint.as_ptr(), text.as_ptr()) }
+}
+
+pub fn hide_badge() {
+    show_badge(Badge::Hidden, "", "", "");
 }
 
 /// Whether the text is right before the cursor, where `replace` can change it.

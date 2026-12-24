@@ -102,6 +102,8 @@ The interface is in Traditional Chinese and English, independent of the caption 
 
 `fonts/heading.woff2` has only the characters of the headings (`h1`–`h3`, `strong`, `b`). After changing one, make it again from [Chiron GoRound TC](https://github.com/google/fonts/tree/main/ofl/chirongoroundtc) with `pyftsubset <font>.ttf --text=<characters> --flavor=woff2 --layout-features='*'`, or new characters fall back to the system font.
 
+The app icon is drawn in `icons/icon.svg`, and `icons/icon-small.svg` for 32 pixels and less. After changing them, render every size of `icons/icon.icns`, `icons/icon.png` (512 pixels) and `docs/icon.png` (256 pixels) again.
+
 ## Constraints
 
 - The app is signed with the hardened runtime. Any capability it restricts needs an entry in `entitlements.plist`.

@@ -272,6 +272,7 @@ pub fn run() {
             commands::try_translation,
             commands::model_installed,
             commands::install_model,
+            commands::downloaded_models,
             commands::remove_model,
             commands::open_model_folder,
             commands::cancel_install,

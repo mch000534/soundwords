@@ -210,7 +210,8 @@ section {
 .row:not(:first-child),
 .note,
 #mlx-settings,
-#sensitivity-settings {
+#sensitivity-settings,
+#downloaded {
   border-top: 1px solid var(--line);
 }
 
@@ -353,6 +354,41 @@ textarea {
   padding: 8px 14px;
   overflow-y: auto;
   border-top: 1px solid var(--line);
+}
+
+#downloaded-title {
+  margin: 0;
+  padding: 10px 14px 2px;
+  color: var(--dim);
+}
+
+#downloaded .row {
+  border-top: 0;
+}
+
+#downloaded label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#downloaded input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+#downloaded span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#downloaded small {
+  flex: none;
+  color: var(--dim);
 }
 
 #recent {

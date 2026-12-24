@@ -74,6 +74,26 @@ impl Repo {
         }
     }
 
+    /// The model in one of the folders that `folder` names. Hugging Face allows no `--` in names.
+    fn of_folder(name: &str) -> Option<Self> {
+        let (owner, name) = name.split_once("--")?;
+        Self::parse(&format!("{owner}/{name}")).ok()
+    }
+
+    /// What `parse` turns into this model, and the settings keep: empty for the default one.
+    pub fn link(&self) -> String {
+        let Self { owner, name } = self;
+        if format!("{owner}/{name}") == DEFAULT {
+            String::new()
+        } else {
+            format!("{SITE}/{owner}/{name}")
+        }
+    }
+
+    pub fn title(&self) -> String {
+        format!("{}/{}", self.owner, self.name)
+    }
+
     pub fn folder(&self, data: &Path) -> PathBuf {
         data.join("mlx")
             .join(format!("{}--{}", self.owner, self.name))
@@ -88,6 +108,23 @@ pub fn metal_library(model: &Path) -> PathBuf {
 /// The folder only appears once every file has been downloaded and verified.
 pub fn installed(model: &Path) -> bool {
     model.is_dir() && metal_library(model).is_file()
+}
+
+/// Every model that has been downloaded, by name.
+pub fn downloaded(data: &Path) -> Vec<Repo> {
+    let mut repos: Vec<Repo> = fs::read_dir(data.join("mlx"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| Repo::of_folder(entry.file_name().to_str()?))
+        // An unfinished download has a folder as well, but that keeps its version in a file.
+        .filter(|repo| {
+            let folder = repo.folder(data);
+            installed(&folder) && !folder.join("version").exists()
+        })
+        .collect();
+    repos.sort_by_key(Repo::title);
+    repos
 }
 
 #[derive(Deserialize)]

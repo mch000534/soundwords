@@ -241,3 +241,56 @@ fn the_chosen_model_is_shown_or_else_where_models_are_kept() {
     assert_eq!(model::shown_folder(&settings, &data), (qwen, true));
     fs::remove_dir_all(&data).unwrap();
 }
+
+#[test]
+fn downloaded_models_are_listed_and_can_be_removed() {
+    let data = workspace("listed");
+    let mut settings = Settings {
+        engine: EngineKind::Mlx,
+        ..Settings::default()
+    };
+    assert!(model::downloaded(&settings, &data).is_empty());
+    let custom = data.join("mlx");
+    let default = "AFewWordsFromLeo--Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit";
+    for folder in [default, "owner--name", "owner--other.download", "notes"] {
+        fs::create_dir_all(custom.join(folder)).unwrap();
+        fs::write(custom.join(folder).join("weights"), [0; 7]).unwrap();
+    }
+    fs::write(custom.join("owner--other.download/version"), "1").unwrap();
+    let metal = st_captions::huggingface::metal_library(&custom.join("owner--name"));
+    fs::write(metal, "").unwrap();
+    fs::create_dir_all(model::qwen_dir(&data).join("tokenizer")).unwrap();
+    fs::write(model::qwen_dir(&data).join("tokenizer/vocab"), [0; 5]).unwrap();
+
+    let list = |settings: &Settings| -> Vec<(EngineKind, String, u64, bool)> {
+        let models = model::downloaded(settings, &data).into_iter();
+        models
+            .map(|model| (model.engine, model.link, model.size, model.chosen))
+            .collect()
+    };
+    let link = "https://huggingface.co/owner/name";
+    let expected = |chosen: usize| {
+        vec![
+            (EngineKind::Qwen, String::new(), 5, chosen == 0),
+            (EngineKind::Mlx, String::new(), 7, chosen == 1),
+            (EngineKind::Mlx, link.into(), 7, chosen == 2),
+        ]
+    };
+    assert_eq!(list(&settings), expected(1), "an empty link is the default");
+    settings.mlx_model = "owner/name".into();
+    assert_eq!(list(&settings), expected(2));
+    settings.engine = EngineKind::Qwen;
+    assert_eq!(list(&settings), expected(0));
+    settings.engine = EngineKind::Apple;
+    assert_eq!(list(&settings), expected(9));
+
+    assert!(model::remove(EngineKind::Mlx, "../qwen3-asr", &data).is_err());
+    model::remove(EngineKind::Mlx, link, &data).unwrap();
+    model::remove(EngineKind::Qwen, "", &data).unwrap();
+    assert_eq!(
+        list(&settings),
+        [(EngineKind::Mlx, String::new(), 7, false)]
+    );
+    assert!(custom.join("notes").exists());
+    fs::remove_dir_all(&data).unwrap();
+}

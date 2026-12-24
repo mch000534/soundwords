@@ -61,6 +61,66 @@ pub fn folder(settings: &Settings, data: &Path) -> Result<PathBuf> {
     }
 }
 
+/// A model on this Mac that the user can switch to.
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Downloaded {
+    pub engine: EngineKind,
+    /// `Settings::mlx_model` for it, if it is one from Hugging Face.
+    pub link: String,
+    pub name: String,
+    /// In bytes.
+    pub size: u64,
+    pub chosen: bool,
+}
+
+pub fn downloaded(settings: &Settings, data: &Path) -> Vec<Downloaded> {
+    let chosen = folder(settings, data).ok();
+    let mut found = Vec::new();
+    let mut add = |engine, link, name: String, folder: PathBuf| {
+        found.push(Downloaded {
+            engine,
+            link,
+            name,
+            size: size(&folder),
+            chosen: engine == settings.engine && chosen.as_ref() == Some(&folder),
+        });
+    };
+    let qwen = qwen_dir(data);
+    if installed(EngineKind::Qwen, &qwen) {
+        let name = "Qwen3-ASR-0.6B (CPU)".into();
+        add(EngineKind::Qwen, String::new(), name, qwen);
+    }
+    for repo in huggingface::downloaded(data) {
+        add(
+            EngineKind::Mlx,
+            repo.link(),
+            repo.title(),
+            repo.folder(data),
+        );
+    }
+    found
+}
+
+fn size(folder: &Path) -> u64 {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    entries
+        .map(|entry| match entry.metadata() {
+            Ok(entry_data) if entry_data.is_dir() => size(&entry.path()),
+            Ok(entry_data) => entry_data.len(),
+            Err(_) => 0,
+        })
+        .sum()
+}
+
+/// Deletes one of the models that `downloaded` lists.
+pub fn remove(engine: EngineKind, link: &str, data: &Path) -> Result<()> {
+    match engine {
+        EngineKind::Apple => Ok(()),
+        EngineKind::Qwen => Ok(fs::remove_dir_all(qwen_dir(data))?),
+        EngineKind::Mlx => huggingface::remove(&Repo::parse(link)?, data),
+    }
+}
+
 /// What to open for the user to see the chosen model, and whether to select it in the folder it is in
 /// rather than show its contents.
 pub fn shown_folder(settings: &Settings, data: &Path) -> (PathBuf, bool) {

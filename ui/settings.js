@@ -171,20 +171,71 @@ async function showEngine() {
   const custom = settings.engine === 'mlx';
   $('mlx-settings').hidden = !custom;
   $('mlx-model').value = settings.mlx_model;
-  // macOS keeps Apple's own model to itself.
-  $('model-folder').hidden = settings.engine === 'apple';
   setText($('engine-error'), '');
   if (!installing) setText($('model-install'), custom ? '下載模型' : '下載模型（約 880 MB）');
   try {
     const installed = await invoke('model_installed');
     $('model-download').hidden = installed && !installing;
-    $('mlx-remove').hidden = !custom || !installed || installing;
   } catch (error) {
     // The link is not a model.
     $('model-download').hidden = !installing;
-    $('mlx-remove').hidden = true;
     setText($('engine-error'), error);
   }
+  showDownloaded();
+}
+
+/** Lists the models on this Mac, to switch between them or delete them. */
+async function showDownloaded() {
+  const list = await invoke('downloaded_models');
+  $('downloaded').hidden = !list.length;
+  // macOS keeps Apple's own model to itself.
+  $('model-folder').hidden = settings.engine === 'apple' && !list.length;
+  const focused = $('downloaded-list').contains(document.activeElement);
+  $('downloaded-list').replaceChildren(...list.map(downloadedRow));
+  if (focused) $('downloaded-list').querySelector('input:checked')?.focus();
+}
+
+function downloadedRow({ engine, link, name, size, chosen }) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const label = document.createElement('label');
+  const choice = document.createElement('input');
+  choice.type = 'radio';
+  choice.name = 'downloaded';
+  choice.checked = chosen;
+  choice.addEventListener('change', async () => {
+    settings.engine = engine;
+    if (engine === 'mlx') settings.mlx_model = link;
+    await saveNow();
+    showAll();
+  });
+  const title = document.createElement('span');
+  title.textContent = name;
+  title.title = name;
+  const space = document.createElement('small');
+  space.textContent = size < 1e9 ? `${Math.round(size / 1e6)} MB` : `${(size / 1e9).toFixed(1)} GB`;
+  label.append(choice, title, space);
+  const remove = document.createElement('button');
+  // Deleting takes a second click, as downloading it again takes long.
+  const ask = (asking) => {
+    remove.classList.toggle('asking', asking);
+    remove.textContent = t(asking ? '確定刪除？' : '刪除');
+  };
+  ask(false);
+  remove.setAttribute('aria-description', name);
+  remove.addEventListener('blur', () => ask(false));
+  remove.addEventListener('click', async () => {
+    if (!remove.classList.contains('asking')) return ask(true);
+    try {
+      await invoke('remove_model', { engine, link });
+      showEngine();
+    } catch (error) {
+      ask(false);
+      setText($('engine-error'), error);
+    }
+  });
+  row.append(label, remove);
+  return row;
 }
 
 function showTarget() {
@@ -718,15 +769,6 @@ $('model-open').addEventListener('click', async () => {
     setText($('engine-error'), error);
   }
 });
-$('mlx-remove').addEventListener('click', async () => {
-  try {
-    await invoke('remove_model');
-    showEngine();
-  } catch (error) {
-    setText($('engine-error'), error);
-  }
-});
-
 $('target').addEventListener('change', (event) => {
   if (event.target.value === OTHER) {
     $('target-other-row').hidden = false;

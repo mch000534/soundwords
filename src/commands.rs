@@ -15,6 +15,7 @@ use crate::glossary::{self, Import};
 use crate::huggingface::{self, Repo};
 use crate::language::t;
 use crate::llm::{Provider, Term};
+use crate::model::Downloaded;
 use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
@@ -203,17 +204,27 @@ pub fn open_model_folder(app: AppHandle) -> Reply<()> {
     }
 }
 
-/// Deletes the model the user picked on Hugging Face, as each takes gigabytes.
-#[tauri::command]
-pub fn remove_model(app: AppHandle) -> Reply<()> {
+#[tauri::command(async)]
+pub fn downloaded_models(app: AppHandle) -> Vec<Downloaded> {
     let state = app.state::<State>();
-    let settings = state.settings();
-    if (state.listening() || state.dictation.busy()) && settings.engine == EngineKind::Mlx {
-        return Err(t("請先停止收音", "Stop listening first").into());
+    model::downloaded(&state.settings(), &state.data)
+}
+
+/// Deletes one of the downloaded models, as each takes gigabytes.
+#[tauri::command(async)]
+pub fn remove_model(app: AppHandle, engine: EngineKind, link: String) -> Reply<()> {
+    let state = app.state::<State>();
+    let in_use = model::downloaded(&state.settings(), &state.data)
+        .iter()
+        .any(|model| model.chosen && model.engine == engine && model.link == link);
+    if in_use && (state.listening() || state.dictation.busy()) {
+        return Err(t(
+            "這個模型正在使用，請先停止收音",
+            "This model is in use. Stop listening first.",
+        )
+        .into());
     }
-    Repo::parse(&settings.mlx_model)
-        .and_then(|repo| huggingface::remove(&repo, &state.data))
-        .map_err(explain)
+    model::remove(engine, &link, &state.data).map_err(explain)
 }
 
 #[tauri::command]

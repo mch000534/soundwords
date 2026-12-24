@@ -23,7 +23,9 @@ use crate::relay::Relay;
 use crate::sensitivity::Sensitivity;
 use crate::session::EngineKind;
 use crate::settings::{self, Settings};
-use crate::{captions, commands, dictation, language, model, overlay, shortcuts, tray, typing};
+use crate::{
+    captions, commands, dictation, language, model, overlay, quit, shortcuts, tray, typing,
+};
 
 /// Translations in progress at the same time; later captions wait their turn.
 const TRANSLATIONS: usize = 3;
@@ -315,6 +317,7 @@ pub fn run() {
             overlay::create(app.handle())?;
             tray::create(app.handle())?;
             open_settings(app.handle())?;
+            quit::watch(app.handle());
             // The settings window applies them again once it can show an error.
             let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings());
             Ok(())
@@ -341,14 +344,9 @@ pub fn run() {
             RunEvent::Reopen { .. } => {
                 let _ = open_settings(app);
             }
-            // Covers the menu bar Quit item, Cmd-Q and system-initiated quits.
-            RunEvent::ExitRequested { .. } => {
-                dictation::cancel(app);
-                captions::stop_and_wait(app, std::time::Duration::from_secs(4));
-                app.state::<State>()
-                    .jobs
-                    .stop_and_wait(std::time::Duration::from_secs(4));
-            }
+            // The menu bar item causes the first and then the second, macOS (Cmd-Q, logging out) only the
+            // second.
+            RunEvent::ExitRequested { .. } | RunEvent::Exit => quit::finish(app),
             _ => {}
         });
 }

@@ -68,7 +68,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - **Apple** has a session of its own for files (`swift/FileSpeech.swift`) that gives the time of every word. It pushes back when it has enough audio, so a long file is never in memory at once.
 - **Qwen** decodes what lies between two pauses (`Qwen::next_spoken`), whose times `Splitter::span` knows. `subtitles::spread` estimates those of the words in between.
 
-`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does.
+`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
 
 ### Translation
 

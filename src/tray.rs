@@ -7,7 +7,7 @@ use crate::app::{self, Notice, State};
 use crate::language::t;
 use crate::recorder::RecordOptions;
 use crate::settings::Display;
-use crate::{captions, dictation, overlay};
+use crate::{captions, dictation, overlay, quit};
 
 struct Tray {
     icon: TrayIcon,
@@ -112,7 +112,7 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
         "unlock" => overlay::set_unlocked(app, !state.unlocked())?,
         "reset" => overlay::reset_position(app)?,
         "settings" => app::open_settings(app)?,
-        "quit" => captions::quit(app),
+        "quit" => quit::quit(app),
         _ => {}
     }
     sync(app);

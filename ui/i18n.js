@@ -278,8 +278,8 @@ const ENGLISH = {
   '不需要': 'None',
   '原文和譯文': 'Original and translation',
   '總結（.md）': 'Summary (.md)',
-  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商，聲音不會傳送。譯文語言跟「翻譯」的設定，總結用介面語言。':
-    'Translation and summary send the text of the transcript, your dictionary and your system prompt to the provider chosen under LLM. The sound is never sent. The language of translations is set under Translation; summaries are in the interface language.',
+  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商，聲音不會傳送。處理其他人的說話前，請先取得對方同意。譯文語言跟「翻譯」的設定，總結用介面語言。':
+    'Translation and summary send the text of the transcript, your dictionary and your system prompt to the provider chosen under LLM. The sound is never sent. Get people’s consent before you do this with what they say. The language of translations is set under Translation; summaries are in the interface language.',
   '檔案語言': 'Spoken language',
   '廣東話': 'Cantonese',
   '國語（繁體）': 'Mandarin (Traditional)',

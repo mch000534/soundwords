@@ -163,7 +163,14 @@ function letters(element) {
       span.textContent = letter;
       return span;
     });
-    text.replaceWith(...spans);
+    // Screen readers get the text in one piece.
+    const seen = document.createElement('span');
+    seen.setAttribute('aria-hidden', 'true');
+    seen.append(...spans);
+    const heard = document.createElement('span');
+    heard.className = 'heard';
+    heard.textContent = text.data;
+    text.replaceWith(seen, heard);
     found.push(...spans);
   }
   return found;

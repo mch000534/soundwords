@@ -67,12 +67,20 @@ pub fn import(current: Vec<Term>, path: &Path) -> Result<Import> {
 }
 
 /// Starts with a byte order mark, without which Excel garbles Chinese.
+/// Whether a spreadsheet would run the field as a formula, not counting the marks that prevent it.
+fn formula(field: &str) -> bool {
+    field
+        .trim_start_matches('\'')
+        .starts_with(['=', '+', '-', '@', '\t', '\r'])
+}
+
 fn write(terms: &[Term]) -> String {
     let quote = |field: &str| {
+        let mark = if formula(field) { "'" } else { "" };
         if field.contains([',', '"', '\n', '\r']) {
-            format!("\"{}\"", field.replace('"', "\"\""))
+            format!("\"{mark}{}\"", field.replace('"', "\"\""))
         } else {
-            field.to_owned()
+            format!("{mark}{field}")
         }
     };
     let header = t("原文,譯法", "Original,Translation");
@@ -92,6 +100,10 @@ fn read(text: &str) -> Result<(Vec<Term>, usize)> {
         let row: Vec<String> = row
             .iter()
             .map(|field| field.replace(['\r', '\n'], " ").trim().to_owned())
+            .map(|field| match field.strip_prefix('\'') {
+                Some(rest) if formula(rest) => rest.to_owned(),
+                _ => field,
+            })
             .collect();
         if index == 0
             && HEADERS
@@ -244,13 +256,18 @@ mod tests {
             ("一詞", "two"),
             ("一詞", "meanings"),
             ("=1+1", "2; 3\t4"),
+            ("-5度", "@home, \"+1\""),
+            ("'=1", "'quoted'"),
         ]);
+        for row in write(&original).lines() {
+            assert!(!row.starts_with(['=', '-', '@']), "{row}");
+        }
         let path = std::env::temp_dir().join(format!("st-terms-{}.csv", std::process::id()));
         export(&original, &path).unwrap();
         let import = import(Vec::new(), &path).unwrap();
         fs::remove_file(path).unwrap();
         assert_eq!(import.glossary, original);
-        assert_eq!((import.added, import.skipped), (7, 0));
+        assert_eq!((import.added, import.skipped), (9, 0));
         assert!(import.conflicts.is_empty());
     }
 

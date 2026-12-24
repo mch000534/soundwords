@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SoundWords: speech to text for Cantonese</title>
     <meta name="description" content="You speak, it writes. A macOS app made for Cantonese: live captions, voice input and file transcription, all recognized on your Mac, with translation into any language by your own LLM." />
@@ -73,7 +74,7 @@
           <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b lang="yue-Hant-HK">市</b><small>market</small></button></li>
           <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b lang="yue-Hant-HK">事</b><small>matter</small></button></li>
         </ol>
-        <p class="model">So the right model matters. The author uses <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo’s Hong Kong Cantonese model</a> every day, with excellent results. Choose “Custom model” in the app and leave the link empty to get it, a download of about 2.5 GB.</p>
+        <p class="model">So the right model matters. The author uses <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo’s Hong Kong Cantonese model</a>, with excellent results. Choose “Custom model” in the app and leave the link empty to get it, a download of about 2.5 GB.</p>
       </section>
 
       <div class="wrap" id="features">
@@ -109,7 +110,7 @@
           <div>
             <h3>Drop in a file, get a transcript</h3>
             <p>Recordings and videos both work. You get a transcript and SRT subtitles, and your LLM can translate and summarize them.</p>
-            <p class="fine">With Apple’s engine, an hour of audio takes a minute or two.</p>
+            <p class="fine">With Apple’s engine, an hour of audio takes a minute or two on an M-series Mac.</p>
           </div>
           <figure class="demo srt" lang="yue-Hant-HK" aria-label="Example of SRT subtitles" tabindex="0">1
 <i>00:00:00,000 --&gt; 00:00:03,680</i>
@@ -124,7 +125,7 @@
       <section class="translate" id="translate">
         <div class="wrap">
           <h2>Cantonese in, any language out.</h2>
-          <p>Type the name of the language you want. Even Classical Chinese has worked. Or skip translation and just read the original.</p>
+          <p>Type the name of the language you want. Even Classical Chinese has worked. How good it is depends on the LLM you choose; the lines below are illustrations, not output of the app. Or skip translation and just read the original.</p>
           <dl aria-label="Example of translations">
             <div class="said"><dt>You say</dt><dd lang="yue-Hant-HK">佢哋話聽日先至得閒，不如我哋而家去食嘢先啦</dd></div>
             <div><dt>Classical</dt><dd lang="lzh">彼云明日方暇，吾儕盍先往食乎？</dd></div>

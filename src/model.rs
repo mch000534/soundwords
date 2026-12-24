@@ -259,6 +259,15 @@ pub(crate) async fn fetch(
             !cancel.load(Ordering::Relaxed),
             t("已暫停下載", "Download paused")
         );
+        if received + chunk.len() as u64 > total {
+            // Whatever this is, it is not the model, and could fill the disk.
+            drop(file);
+            fs::remove_file(path)?;
+            bail!(t(
+                "下載的檔案比預期大，已停止下載",
+                "The download is larger than expected and was stopped"
+            ));
+        }
         file.write_all(&chunk).context(t(
             "無法寫入模型檔案，可能是磁碟空間不足",
             "Could not write the model file. The disk may be full.",

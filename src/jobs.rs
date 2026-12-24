@@ -7,6 +7,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, ensure};
+use objc2::MainThreadMarker;
+use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+use objc2_foundation::{NSString, NSURL};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -146,13 +149,21 @@ impl Jobs {
         for job in &mut self.0.lock().unwrap().jobs {
             job.cancel.store(true, Ordering::Relaxed);
             if job.shown.stage == Stage::Queued {
-                job.shown.stage = Stage::Added;
+                job.rest();
             }
         }
         let deadline = Instant::now() + timeout;
         while self.0.lock().unwrap().working && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(20));
         }
+    }
+
+    /// Whether there are results that only exist here, finished or not.
+    pub fn would_lose(&self) -> bool {
+        let list = self.0.lock().unwrap();
+        list.jobs
+            .iter()
+            .any(|job| !job.lines.is_empty() && !job.shown.saved)
     }
 
     /// The first file, for where to save by default, and whether there is anything to save.
@@ -210,7 +221,13 @@ impl Job {
             files.push((label, "srt", srt(&self.lines, content)));
         }
         if options.summary && self.shown.summarized {
-            files.push((t(" 總結", " summary"), "md", format!("{}\n", self.summary)));
+            // Others may get to read it without knowing where it comes from.
+            let origin = t(
+                "由 AI 根據自動轉錄產生，可能有錯。",
+                "Written by AI from an automatic transcript. It may contain mistakes.",
+            );
+            let text = format!("{}\n\n---\n\n{origin}\n", self.summary.trim_end());
+            files.push((t(" 總結", " summary"), "md", text));
         }
         Output { files }
     }
@@ -326,8 +343,33 @@ pub fn edit(app: &AppHandle, id: u64, index: Option<usize>, original: bool, text
     changed(app);
 }
 
+/// Asks for a folder and saves everything that is new there. Returns how many recordings that were.
+/// Only on the main thread.
+pub fn choose_and_save(app: &AppHandle) -> Result<usize> {
+    let Some(first) = app.state::<State>().jobs.unsaved() else {
+        return Ok(0);
+    };
+    let mtm = MainThreadMarker::new().expect("panels are only shown on the main thread");
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setCanChooseFiles(false);
+    panel.setCanChooseDirectories(true);
+    panel.setCanCreateDirectories(true);
+    panel.setPrompt(Some(&NSString::from_str(t("儲存到這裡", "Save Here"))));
+    if let Some(folder) = first.parent() {
+        let folder = NSString::from_str(&folder.to_string_lossy());
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&folder)));
+    }
+    if panel.runModal() != NSModalResponseOK {
+        return Ok(0);
+    }
+    match panel.URL().and_then(|url| url.to_file_path()) {
+        Some(folder) => save(app, &folder),
+        None => Ok(0),
+    }
+}
+
 /// Saves everything that is new, and returns how many recordings that were.
-pub fn save(app: &AppHandle, folder: &Path) -> Result<usize> {
+fn save(app: &AppHandle, folder: &Path) -> Result<usize> {
     let state = app.state::<State>();
     let options = state.settings().files;
     let mut count = 0;

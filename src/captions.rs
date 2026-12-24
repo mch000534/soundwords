@@ -12,11 +12,11 @@ use crate::audio::Source;
 use crate::engine::Event;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
+use crate::model;
 use crate::recorder::{self, RecordOptions};
 use crate::relay::Relay;
 use crate::session::{self, Config, EngineKind};
 use crate::settings::{Display, Settings};
-use crate::{dictation, model};
 
 #[derive(Clone, Serialize)]
 struct Caption<'a> {
@@ -122,13 +122,6 @@ pub fn stop_and_wait(app: &AppHandle, timeout: Duration) {
     while state.listening() && Instant::now() < deadline {
         thread::sleep(Duration::from_millis(20));
     }
-}
-
-/// Exits only after the session has finished, so recordings and transcripts are complete.
-pub fn quit(app: &AppHandle) {
-    dictation::cancel(app);
-    stop_and_wait(app, Duration::from_secs(4));
-    app.exit(0);
 }
 
 pub fn stop(app: &AppHandle) {

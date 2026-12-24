@@ -77,6 +77,9 @@ function fileRow(file) {
   } else {
     actions.append(button('取消', () => invoke('cancel_file', { id: file.id })));
   }
+  // Tells the buttons of one file from those of another.
+  name.id = `file-${file.id}`;
+  for (const action of actions.children) action.setAttribute('aria-describedby', name.id);
   row.append(text, actions);
   if (file.stage !== 'queued' && !RESTING.includes(file.stage)) {
     const progress = document.createElement('progress');

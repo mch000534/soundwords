@@ -2,6 +2,7 @@
 <html lang="yue-Hant-HK">
   <head>
     <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>有聲有字：廣東話語音轉文字</title>
     <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部喺你部 Mac 度做，仲可以用你自己嘅 LLM 譯做任何語言。" />
@@ -73,7 +74,7 @@
           <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42C44 42 58 36 78 30" /></svg><b>市</b></button></li>
           <li><button type="button"><svg viewBox="0 0 100 60" aria-hidden="true"><path class="levels" d="M0 6h100M0 18h100M0 30h100M0 42h100M0 54h100" /><path class="pitch" pathLength="1" d="M22 42H78" /></svg><b>事</b></button></li>
         </ol>
-        <p class="model">所以揀啱模型好緊要。作者自己日日用緊 <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo 嘅香港廣東話模型</a>，效果非常好。喺 App 度揀「自選模型」，連結留空就係佢，下載大約 2.5 GB。</p>
+        <p class="model">所以揀啱模型好緊要。作者自己用緊 <a href="https://huggingface.co/AFewWordsFromLeo/Qwen3-ASR-1.7B-Cantonese-HK-MLX-8bit">AFewWordsFromLeo 嘅香港廣東話模型</a>，效果非常好。喺 App 度揀「自選模型」，連結留空就係佢，下載大約 2.5 GB。</p>
       </section>
 
       <div class="wrap" id="features">
@@ -109,7 +110,7 @@
           <div>
             <h3>成個檔案掟入去，出返份稿</h3>
             <p>錄音同影片都食得落。出逐字稿同 SRT 字幕，仲可以叫 LLM 幫手翻譯同做總結。</p>
-            <p class="fine">用 Apple 引擎，一個鐘嘅錄音大約一兩分鐘搞掂。</p>
+            <p class="fine">用 Apple 引擎，喺 M 系列 Mac 上面，一個鐘嘅錄音大約一兩分鐘搞掂。</p>
           </div>
           <figure class="demo srt" aria-label="SRT 字幕示範" tabindex="0">1
 <i>00:00:00,000 --&gt; 00:00:03,680</i>
@@ -124,7 +125,7 @@
       <section class="translate" id="translate">
         <div class="wrap">
           <h2>講廣東話，出咩文都得。</h2>
-          <p>想譯做咩語言，打個名就得，連古漢語都試過得。唔想譯，淨係睇原文都冇問題。</p>
+          <p>想譯做咩語言，打個名就得，連古漢語都試過得。譯得好唔好，就要睇你揀邊個 LLM；下面係示意，唔係 App 嘅實際輸出。唔想譯，淨係睇原文都冇問題。</p>
           <dl aria-label="翻譯示範">
             <div class="said"><dt>你講</dt><dd>佢哋話聽日先至得閒，不如我哋而家去食嘢先啦</dd></div>
             <div><dt>古漢語</dt><dd>彼云明日方暇，吾儕盍先往食乎？</dd></div>

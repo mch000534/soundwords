@@ -294,3 +294,22 @@ fn downloaded_models_are_listed_and_can_be_removed() {
     assert!(custom.join("notes").exists());
     fs::remove_dir_all(&data).unwrap();
 }
+
+#[tokio::test]
+async fn a_download_that_is_too_large_is_stopped() {
+    let work = workspace("endless");
+    let (url, _) = serve(Arc::new(vec![7; 1_000_000])).await;
+    let archive = Archive {
+        url: &url,
+        sha256: "",
+        size: 50_000,
+    };
+    let target = work.join("installed");
+    let error = model::install(&archive, &target, &AtomicBool::new(false), |_| {})
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("比預期大"), "{error:#}");
+    assert!(!target.exists());
+    assert!(!target.with_extension("download").exists());
+    fs::remove_dir_all(work).unwrap();
+}

@@ -461,27 +461,7 @@ pub fn edit_file(app: AppHandle, id: u64, index: Option<usize>, original: bool, 
     jobs::edit(&app, id, index, original, text);
 }
 
-/// Asks for a folder and saves everything that is new there. Returns how many recordings that were.
 #[tauri::command]
 pub fn save_files(app: AppHandle) -> Reply<usize> {
-    let Some(first) = app.state::<State>().jobs.unsaved() else {
-        return Ok(0);
-    };
-    let mtm = MainThreadMarker::new().expect("synchronous commands run on the main thread");
-    let panel = NSOpenPanel::openPanel(mtm);
-    panel.setCanChooseFiles(false);
-    panel.setCanChooseDirectories(true);
-    panel.setCanCreateDirectories(true);
-    panel.setPrompt(Some(&NSString::from_str(t("儲存到這裡", "Save Here"))));
-    if let Some(folder) = first.parent() {
-        let folder = NSString::from_str(&folder.to_string_lossy());
-        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&folder)));
-    }
-    if panel.runModal() != NSModalResponseOK {
-        return Ok(0);
-    }
-    let Some(folder) = panel.URL().and_then(|url| url.to_file_path()) else {
-        return Ok(0);
-    };
-    jobs::save(&app, &folder).map_err(explain)
+    jobs::choose_and_save(&app).map_err(explain)
 }

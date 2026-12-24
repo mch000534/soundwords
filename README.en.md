@@ -208,7 +208,7 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 - **Speed**: with Apple's engine on an M-series Mac, an hour of audio takes about one or two minutes. Qwen3-ASR is slower but writes more punctuation.
 - **Language**: with Apple's engine, choose what is spoken in the file. Qwen3-ASR detects it.
 - **While listening**: transcription pauses during captions and voice input, then goes on by itself.
-- **Unsaved results** are only kept in memory, and are lost when you quit the app.
+- **Unsaved results** are only kept in memory. The app asks whether to save them before it quits, and they are lost if you do not.
 - If the translation or summary fails, you can still save the transcript and subtitles, or press **Try Again** to do only what is missing.
 - It does not tell speakers apart.
 

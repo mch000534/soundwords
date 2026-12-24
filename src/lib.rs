@@ -20,6 +20,7 @@ pub mod media;
 mod mlx;
 pub mod model;
 mod overlay;
+mod quit;
 pub mod qwen;
 pub mod recorder;
 pub mod relay;

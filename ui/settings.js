@@ -65,6 +65,9 @@ const UNITS = {
   backgroundOpacity: (v) => (v ? `${Math.round(v * 100)}%` : t('全透明')),
   width: (v) => `${Math.round(v * 100)}%`,
   captions: (v) => `${v}${t(' 句')}`,
+  sideWidth: (v) => `${Math.round(v * 100)}%`,
+  sideCaptions: (v) => `${v}${t(' 句')}`,
+  sideScale: (v) => `${Math.round(v * 100)}%`,
   clearAfter: (v) => (v ? `${v}${t(' 秒')}` : t('不清除')),
 };
 UNITS.translationSize = UNITS.size;
@@ -623,6 +626,9 @@ function showAll() {
     group.querySelector(`[value="${value}"]`).checked = true;
   }
   $('translation-settings').hidden = settings.display === 'source';
+  const column = settings.place === 'left' || settings.place === 'right';
+  $('column-settings').hidden = !column;
+  $('edge-settings').hidden = column;
   $('microphone').value = settings.microphone ?? '';
   $('microphone-row').hidden = settings.source === 'system';
   $('sensitivity-settings').hidden = settings.source === 'system';
@@ -701,6 +707,7 @@ for (const group of document.querySelectorAll('.segments')) {
   group.addEventListener('change', async (event) => {
     settings[group.dataset.setting] = event.target.value;
     if (group.dataset.setting === 'language') showLanguage();
+    if (group.dataset.setting === 'place') pulsePreview();
     // The app has to know the engine before it can tell whether its model is there.
     await saveNow();
     showAll();
@@ -988,7 +995,7 @@ listen('model-progress', ({ payload }) => {
 listen('listening', ({ payload }) => {
   listening = payload;
   showListening();
-  showHint(listening ? LISTENING_HINTS[settings.source] : '按「開始收音」，字幕會出現在螢幕頂部。');
+  showHint(listening ? LISTENING_HINTS[settings.source] : '按「開始收音」，字幕會浮在螢幕上。');
 });
 listen('notice', ({ payload }) => {
   if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');

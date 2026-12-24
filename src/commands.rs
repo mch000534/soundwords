@@ -71,8 +71,9 @@ pub fn microphones() -> Vec<Microphone> {
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: Settings) -> Reply<()> {
     app::change_settings(&app, |current| {
-        // The settings window does not know about captions dragged since it last looked.
-        let position = current.position;
+        // The settings window does not know about captions dragged since it last looked. Moving them to
+        // another edge undoes that.
+        let position = current.position.filter(|_| current.place == settings.place);
         *current = Settings {
             position,
             ..settings

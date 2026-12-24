@@ -9,7 +9,7 @@
     <header>
       <div>
         <strong id="status">未開始</strong>
-        <p id="hint" role="status">按「開始收音」，字幕會出現在螢幕頂部。</p>
+        <p id="hint" role="status">按「開始收音」，字幕會浮在螢幕上。</p>
       </div>
       <button id="listen" class="primary">開始收音</button>
     </header>
@@ -356,18 +356,35 @@
         </section>
         <h2>背景和位置</h2>
         <section>
-          <label class="row"><span>背景顏色</span><input type="color" data-style="backgroundColor" /></label>
-          <label class="row"><span>背景不透明度</span><input type="range" data-style="backgroundOpacity" min="0" max="1" step="0.05" /><output></output></label>
-          <label class="row"><span>最大闊度</span><input type="range" data-style="width" min="0.3" max="1" step="0.05" /><output></output></label>
-          <label class="row"><span>同時顯示句數</span><input type="range" data-style="captions" min="1" max="6" step="1" /><output></output></label>
-          <label class="row"><span>停頓後清除</span><input type="range" data-style="clearAfter" min="0" max="30" step="1" /><output></output></label>
           <div class="row">
             <span>字幕位置</span>
+            <div class="segments" data-setting="place" role="radiogroup" aria-label="字幕位置">
+              <label><input type="radio" name="place" value="top" />頂部</label>
+              <label><input type="radio" name="place" value="bottom" />底部</label>
+              <label><input type="radio" name="place" value="left" />左邊</label>
+              <label><input type="radio" name="place" value="right" />右邊</label>
+            </div>
+          </div>
+          <div class="row">
+            <span>自行拖曳</span>
             <div class="group">
-              <button id="reset">回到螢幕頂部</button>
+              <button id="reset">還原位置</button>
               <button id="move">移動字幕</button>
             </div>
           </div>
+          <div id="column-settings" hidden>
+            <p class="note">在螢幕一邊直排顯示之前的字幕，最新一句在最底。收音期間不會因停頓而清除；停止收音後，才按「停頓後清除」的時間消失。</p>
+            <label class="row"><span>闊度</span><input type="range" data-style="sideWidth" min="0.15" max="0.5" step="0.01" /><output></output></label>
+            <label class="row"><span>歷史句數</span><input type="range" data-style="sideCaptions" min="2" max="40" step="1" /><output></output></label>
+            <label class="row"><span>文字比例</span><input type="range" data-style="sideScale" min="0.3" max="1" step="0.05" /><output></output></label>
+          </div>
+          <div id="edge-settings">
+            <label class="row"><span>最大闊度</span><input type="range" data-style="width" min="0.3" max="1" step="0.05" /><output></output></label>
+            <label class="row"><span>同時顯示句數</span><input type="range" data-style="captions" min="1" max="6" step="1" /><output></output></label>
+          </div>
+          <label class="row"><span>背景顏色</span><input type="color" data-style="backgroundColor" /></label>
+          <label class="row"><span>背景不透明度</span><input type="range" data-style="backgroundOpacity" min="0" max="1" step="0.05" /><output></output></label>
+          <label class="row"><span>停頓後清除</span><input type="range" data-style="clearAfter" min="0" max="30" step="1" /><output></output></label>
         </section>
       </div>
 

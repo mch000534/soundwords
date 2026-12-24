@@ -1,6 +1,8 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 
+/** How many sample captions show what a column looks like. */
+const SAMPLES = 3;
 const SAMPLE = '這裡是字幕樣式預覽。';
 const SAMPLE_TRANSLATIONS = {
   written: '這裡是字幕樣式預覽。',
@@ -24,28 +26,34 @@ const captions = new Map();
 let settings;
 let preview = false;
 let unlocked = false;
+let listening = false;
 let trimTimer;
 let clearTimer;
 let noticeTimer;
 
+/** Whether the captions are a column at a side of the screen, which keeps what was said before. */
+const isColumn = () => settings.place === 'left' || settings.place === 'right';
+
 function applyStyle() {
-  const { style, display } = settings;
+  const { style, display, place } = settings;
+  const scale = isColumn() ? style.sideScale : 1;
   const alpha = Math.round(style.backgroundOpacity * 255).toString(16).padStart(2, '0');
   const root = document.documentElement.style;
   root.setProperty('--font', JSON.stringify(style.font));
-  root.setProperty('--size', `${style.size}px`);
+  root.setProperty('--size', `${style.size * scale}px`);
   root.setProperty('--weight', style.weight);
   root.setProperty('--color', style.color);
-  root.setProperty('--outline', `${style.outlineWidth}px`);
+  root.setProperty('--outline', `${style.outlineWidth * scale}px`);
   root.setProperty('--outline-color', style.outlineColor);
   root.setProperty('--translation-font', JSON.stringify(style.translationFont));
-  root.setProperty('--translation-size', `${style.translationSize}px`);
+  root.setProperty('--translation-size', `${style.translationSize * scale}px`);
   root.setProperty('--translation-weight', style.translationWeight);
   root.setProperty('--translation-color', style.translationColor);
-  root.setProperty('--translation-outline', `${style.translationOutlineWidth}px`);
+  root.setProperty('--translation-outline', `${style.translationOutlineWidth * scale}px`);
   root.setProperty('--translation-outline-color', style.translationOutlineColor);
   root.setProperty('--background', style.backgroundColor + alpha);
   stage.dataset.display = display;
+  document.body.dataset.place = place;
 }
 
 function addCaption(id) {
@@ -75,20 +83,33 @@ function showSample() {
   if (captions.size || !settings) return;
   stage.replaceChildren();
   if (!preview && !unlocked) return;
-  const { source, translation } = addCaption('sample');
-  captions.delete('sample');
-  source.textContent = SAMPLE;
-  translation.textContent = settings.display === 'source' ? '' : (SAMPLE_TRANSLATIONS[settings.target] ?? SAMPLE);
-  if (translation.textContent) source.parentElement.classList.add('has-translation');
+  for (let count = isColumn() ? SAMPLES : 1; count > 0; count--) {
+    const { source, translation } = addCaption('sample');
+    captions.delete('sample');
+    source.textContent = SAMPLE;
+    translation.textContent = settings.display === 'source' ? '' : (SAMPLE_TRANSLATIONS[settings.target] ?? SAMPLE);
+    if (translation.textContent) source.parentElement.classList.add('has-translation');
+  }
 }
 
 const isVisible = ({ element }) => element.offsetHeight > 0;
+
+/** Drops the oldest captions of a column that is higher than the screen. */
+function fit() {
+  if (!isColumn()) return;
+  for (const [id, caption] of [...captions].slice(0, -1)) {
+    if (stage.parentElement.offsetHeight <= innerHeight) return;
+    caption.element.remove();
+    captions.delete(id);
+  }
+}
 
 /** Drops the oldest captions beyond the limit once they have been readable for a moment. */
 function trim() {
   if (!settings) return;
   clearTimeout(trimTimer);
-  const limit = settings.style.captions;
+  fit();
+  const limit = isColumn() ? settings.style.sideCaptions : settings.style.captions;
   const shown = [...captions].filter(([, caption]) => isVisible(caption));
   for (const [index, [id, caption]] of shown.entries()) {
     const surplus = shown.length - index - limit;
@@ -108,7 +129,8 @@ function touched() {
   stage.classList.remove('leaving');
   clearTimeout(clearTimer);
   const { clearAfter } = settings.style;
-  if (clearAfter > 0) {
+  // A column stays for as long as the conversation may go on.
+  if (clearAfter > 0 && !(listening && isColumn())) {
     const waiting = [...captions.values()].some((caption) => !caption.settled);
     clearTimer = setTimeout(
       () => {
@@ -170,14 +192,16 @@ listen('settings', ({ payload }) => {
   setLanguage(settings.language);
   applyStyle();
   showSample();
-  trim();
+  if (captions.size) touched();
 });
 listen('caption', ({ payload }) => onCaption(payload));
 listen('translation', ({ payload }) => onTranslation(payload));
 listen('notice', ({ payload }) => onNotice(payload));
 listen('listening', ({ payload }) => {
-  if (payload) clearCaptions();
-  else if (notice.dataset.kind === 'busy') notice.hidden = true;
+  listening = payload;
+  if (payload) return clearCaptions();
+  if (notice.dataset.kind === 'busy') notice.hidden = true;
+  if (captions.size) touched();
 });
 listen('preview', ({ payload }) => {
   preview = payload;
@@ -189,6 +213,7 @@ invoke('snapshot').then((state) => {
   settings = state.settings;
   setLanguage(settings.language);
   preview = state.preview;
+  listening = state.listening;
   applyStyle();
   setUnlocked(state.unlocked);
 });

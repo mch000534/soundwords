@@ -211,7 +211,9 @@ section {
 .note,
 #mlx-settings,
 #sensitivity-settings,
-#downloaded {
+#downloaded,
+#column-settings,
+#edge-settings {
   border-top: 1px solid var(--line);
 }
 
@@ -354,6 +356,10 @@ textarea {
   padding: 8px 14px;
   overflow-y: auto;
   border-top: 1px solid var(--line);
+}
+
+#column-settings > .note {
+  border-top: 0;
 }
 
 #downloaded-title {

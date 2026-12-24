@@ -6,7 +6,7 @@ const ENGLISH = {
   '正在收音': 'Listening',
   '開始收音': 'Start Listening',
   '停止收音': 'Stop Listening',
-  '按「開始收音」，字幕會出現在螢幕頂部。': 'Press Start Listening and captions will appear at the top of the screen.',
+  '按「開始收音」，字幕會浮在螢幕上。': 'Press Start Listening and captions will float over the screen.',
   '對着咪高峰說話，字幕會即時出現。': 'Speak into the microphone and captions will appear live.',
 
   '設定': 'Settings',
@@ -247,7 +247,17 @@ const ENGLISH = {
   ' 秒': ' s',
   '不清除': 'Never',
   '字幕位置': 'Caption position',
-  '回到螢幕頂部': 'Reset to Top',
+  '頂部': 'Top',
+  '底部': 'Bottom',
+  '左邊': 'Left',
+  '右邊': 'Right',
+  '自行拖曳': 'Drag them yourself',
+  '還原位置': 'Reset Position',
+  '在螢幕一邊直排顯示之前的字幕，最新一句在最底。收音期間不會因停頓而清除；停止收音後，才按「停頓後清除」的時間消失。':
+    'Shows earlier captions in a column at the side of the screen, with the latest at the bottom. Silence does not clear them while listening. Once you stop, they disappear after the time set for Clear after silence.',
+  '闊度': 'Width',
+  '歷史句數': 'Captions kept',
+  '文字比例': 'Text scale',
   '移動字幕': 'Move Captions',
   '完成移動': 'Finish Moving',
 

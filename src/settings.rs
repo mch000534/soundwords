@@ -53,6 +53,11 @@ pub struct Style {
     pub width: f64,
     /// How many captions stay on screen.
     pub captions: u8,
+    /// The same for captions at a side of the screen.
+    pub side_width: f64,
+    pub side_captions: u8,
+    /// Size of the text there, as a fraction of `size` and `translation_size`.
+    pub side_scale: f64,
     /// Seconds of silence before the captions disappear.
     pub clear_after: f64,
 }
@@ -76,6 +81,9 @@ impl Default for Style {
             background_opacity: 0.0,
             width: 0.8,
             captions: 2,
+            side_width: 0.25,
+            side_captions: 12,
+            side_scale: 0.6,
             clear_after: 8.0,
         }
     }
@@ -90,7 +98,26 @@ pub struct Scene {
     pub prompt: String,
 }
 
-/// Where the middle of the captions' top edge sits, in screen points.
+/// Which edge of the screen the captions are at. At the sides, they are a column with more of what was
+/// said before.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Place {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
+impl Place {
+    pub fn side(self) -> bool {
+        matches!(self, Self::Left | Self::Right)
+    }
+}
+
+/// Where the user has dragged the captions, in screen points: the middle of their top edge, or of the
+/// bottom one for `Place::Bottom`.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Position {
     pub x: f64,
@@ -132,6 +159,8 @@ pub struct Settings {
     pub accounts: HashMap<Provider, Account>,
     pub dictation: dictation::Options,
     pub style: Style,
+    pub place: Place,
+    /// `None` until the user drags them away from `place`.
     pub position: Option<Position>,
 }
 
@@ -160,6 +189,7 @@ impl Default for Settings {
             accounts: HashMap::new(),
             dictation: dictation::Options::default(),
             style: Style::default(),
+            place: Place::default(),
             position: None,
         }
     }

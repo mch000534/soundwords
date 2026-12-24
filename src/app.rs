@@ -189,7 +189,10 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     {
         window.set_title(title())?;
     }
-    if before.style.width != after.style.width {
+    if before.place != after.place
+        || before.style.width != after.style.width
+        || before.style.side_width != after.style.side_width
+    {
         overlay::place(app)?;
     }
     state

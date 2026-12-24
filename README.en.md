@@ -55,11 +55,20 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 
 1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on. The version and a GitHub link are at the bottom left of the settings window.
 2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
-3. Speak, and captions appear at the top of the screen.
+3. Speak, and captions appear at the top of the screen. You can [move them](#caption-position).
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
 
-From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset them to the top of the screen, open the settings and quit.
+From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset their position, open the settings and quit.
+
+### Caption position
+
+Under **Caption Style › Background and Position**, choose:
+
+- **Top** (default) or **Bottom**: shows the last few captions, and clears them after a silence.
+- **Left** or **Right**: a column of earlier captions with the latest at the bottom, for meetings and lectures. You can set its width, the number of captions (2 to 40) and the text scale. When the screen is full, the oldest go first. Silence does not clear them while listening, so when sharing your screen, keep in mind that earlier captions stay visible.
+
+**Move Captions** lets you drag them anywhere, and **Reset Position** puts them back at the side you chose.
 
 ### Keyboard shortcuts
 
@@ -298,7 +307,7 @@ Switch to a faster model, and compare times with **Test Translation**.
 Check the server address, and make sure the app is allowed in System Settings › Privacy & Security › Local Network.
 
 **The captions cover something**
-Choose **Move Captions** from the menu bar icon and drag them. To undo this, choose **Reset Captions to Top**.
+Choose another side under **Caption Style › Caption position**, or choose **Move Captions** from the menu bar icon and drag them. To undo that, choose **Reset Caption Position**.
 
 ## Limitations
 

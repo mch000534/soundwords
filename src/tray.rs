@@ -157,7 +157,7 @@ pub fn sync(app: &AppHandle) {
     let _ = tray.unlock.set_text(t("移動字幕", "Move Captions"));
     let _ = tray
         .reset
-        .set_text(t("字幕回到螢幕頂部", "Reset Captions to Top"));
+        .set_text(t("還原字幕位置", "Reset Caption Position"));
     let _ = tray.settings.set_text(t("設定…", "Settings…"));
     let _ = tray.quit.set_text(t("結束", "Quit"));
     let _ = tray.unlock.set_checked(state.unlocked());

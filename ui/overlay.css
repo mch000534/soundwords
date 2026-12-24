@@ -36,6 +36,34 @@ body {
   transition: opacity 0.4s;
 }
 
+/* Grows upwards from the bottom of the screen. */
+body:is([data-place="bottom"], [data-place="left"], [data-place="right"]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+body[data-place] #stage {
+  flex: none;
+}
+
+[data-place="bottom"] :is(#notice, #mover) {
+  order: -1;
+}
+
+:is([data-place="left"], [data-place="right"]) #captions {
+  width: 100%;
+  text-align: start;
+}
+
+:is([data-place="left"], [data-place="right"]) .caption + .caption {
+  margin-top: 0.5em;
+}
+
+:is([data-place="left"], [data-place="right"]) .caption:not(:last-child) {
+  opacity: 0.75;
+}
+
 #captions:empty,
 .caption div:empty {
   display: none;

@@ -70,6 +70,7 @@ Redirects are refused on purpose, since following one could send the API key els
 
 - `app::State` holds everything shared. Change settings through `app::change_settings`, which saves them, emits `settings` to both windows and applies side effects such as restarting the session. `State::update` only saves.
 - The two windows are `ui/settings.*` and `ui/overlay.*`. The settings window sends its whole settings object to `save_settings`; `position` is the exception, because only the overlay changes it.
+- `Settings::place` is the edge of the screen the captions are at, and `position` where the user dragged them from there, which choosing another edge undoes. At the left and right they are a column that keeps earlier captions (`isColumn` in `overlay.js`), with its own `side_*` styles.
 - The settings are split into panels, one per tab in the sidebar. An error can be in a panel that is not showing, so give it a dot on its tab in `settings.css`.
 - A new Tauri command goes in `commands.rs` and must be registered in the `invoke_handler` in `app.rs`.
 - `Settings` uses `#[serde(default)]`, so new fields need a default but no migration. An unreadable file is renamed to `settings.corrupt.json`.

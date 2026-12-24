@@ -10,8 +10,11 @@ use crate::engine::SAMPLE_RATE;
 const BOOST: f32 = 4.0;
 /// At -1, anything quieter than this is ignored, in dB below full scale. Each further step adds `RISE`.
 const FLOOR: f32 = -50.0;
-const RISE: f32 = 6.0;
-const STEPS: i32 = 5;
+const RISE: f32 = 5.0;
+/// The lowest leaves only a voice right at the microphone: others in the room easily reach -25 dB when the
+/// Mac's input volume is high.
+const LOWEST: i32 = -10;
+const HIGHEST: i32 = 5;
 
 /// The quietest sound that the level meter shows, in dB.
 const QUIETEST: f32 = -60.0;
@@ -49,7 +52,7 @@ impl Sensitivity {
     pub fn set(&self, step: i32) {
         self.0
             .step
-            .store(step.clamp(-STEPS, STEPS), Ordering::Relaxed);
+            .store(step.clamp(LOWEST, HIGHEST), Ordering::Relaxed);
     }
 
     /// The loudest it has been since the last call.
@@ -189,6 +192,19 @@ mod tests {
                 .iter()
                 .all(|&s| s == 0.005)
         );
+    }
+
+    #[test]
+    fn the_lowest_leaves_only_a_voice_at_the_microphone() {
+        let (background, voice) = (vec![0.3; 8000], vec![0.7; 8000]);
+        let heard = |step, samples: &[f32]| {
+            run(&mut filter(step), samples)
+                .iter()
+                .any(|&sample| sample != 0.0)
+        };
+        assert!(heard(-5, &background));
+        assert!(!heard(-10, &background) && heard(-10, &voice));
+        assert!(!heard(-99, &background) && heard(-99, &voice));
     }
 
     #[test]

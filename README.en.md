@@ -85,7 +85,7 @@ Adjust it under **Sound › Microphone sensitivity**. Changes apply at once:
 - **Higher** makes the sound louder, for quiet voices or ones far from the microphone.
 - **Lower** ignores sound under a certain level, for places where others are talking in the background.
 
-While listening, the microphone's level is shown below. When lowered, only sound that passes the line is recognized. It also affects saved recordings and voice input, but not computer audio.
+While listening, the microphone's level is shown below. When lowered, only sound that passes the line is recognized, so put the line between the voices in the background and your own. It also affects saved recordings and voice input, but not computer audio.
 
 ### Speech engines
 

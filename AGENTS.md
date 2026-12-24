@@ -39,7 +39,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 ### Custom models (MLX)
 
-`swift/mlx` is a Swift package that implements Qwen3-ASR on `mlx-swift`; `build.rs` builds it into `target/mlx` and `src/mlx.rs` calls it. The model's size and quantization come from its `config.json`.
+`swift/mlx` is a Swift package that implements Qwen3-ASR on `mlx-swift`; `build.rs` builds it into `target/mlx` and `src/mlx.rs` calls it. The finished library is kept in `target/mlx/kept` with a record of what it was made from, and only rebuilt when that differs; the release workflow caches that folder. The model's size and quantization come from its `config.json`.
 
 - `build.rs` uses SwiftPM's `native` build system, because the default one compiles MLX's Metal code, which needs a toolchain that is not part of Xcode.
 - `src/huggingface.rs` therefore downloads the compiled Metal code (225 MB unpacked) with the first model. It must be the MLX version inside the pinned `mlx-swift` (`Source/Cmlx/mlx/mlx/version.h`), so when changing that version, update `METAL` and `METAL_FILE` as well.

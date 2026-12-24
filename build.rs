@@ -1,4 +1,5 @@
 use std::env;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -44,7 +45,7 @@ fn main() {
         .unwrap();
     assert!(status.success(), "swiftc failed");
 
-    build_mlx(&out);
+    build_mlx();
 
     println!("cargo:rerun-if-changed=swift/AppleSpeech.swift");
     println!("cargo:rerun-if-changed=swift/SystemAudio.swift");
@@ -61,15 +62,11 @@ fn main() {
 }
 
 /// Builds `swift/mlx` with Swift's own package manager, which also fetches MLX.
-fn build_mlx(out: &Path) {
-    let package = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap()).join("swift/mlx");
-    // target/mlx is shared by all profiles, as MLX takes minutes to build.
-    let scratch = out
-        .ancestors()
-        .find(|folder| folder.ends_with("build"))
-        .and_then(|build| build.ancestors().nth(2))
-        .unwrap()
-        .join("mlx");
+fn build_mlx() {
+    let project = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let package = project.join("swift/mlx");
+    // Shared by all profiles and by package.sh, as MLX takes minutes to build.
+    let scratch = project.join("target/mlx");
     // Keeps the folders of whoever builds it out of the app.
     let home = env::var("HOME").unwrap();
     let mut command = Command::new("xcrun");
@@ -93,16 +90,33 @@ fn build_mlx(out: &Path) {
         command.args(["-Xswiftc", "-file-prefix-map", "-Xswiftc"]);
         command.arg(format!("{from}={to}"));
     }
-    let status = command.status().unwrap();
-    assert!(status.success(), "swift build failed");
-
     for file in ["Package.swift", "Package.resolved", "Sources"] {
         println!("cargo:rerun-if-changed=swift/mlx/{file}");
     }
-    println!(
-        "cargo:rustc-link-search=native={}",
-        scratch.join("release").display()
-    );
+
+    // The release workflow keeps this folder between runs. Swift itself would build everything
+    // again there, as it goes by the files' dates.
+    let kept = scratch.join("kept");
+    let library = kept.join("libQwenMLX.a");
+    let origin = kept.join("origin.txt");
+    let version = Command::new("xcrun")
+        .args(["swift", "--version"])
+        .output()
+        .unwrap();
+    let mut made_from = format!("{}{command:?}\n", String::from_utf8_lossy(&version.stdout));
+    describe(&package.join("Package.swift"), &mut made_from);
+    describe(&package.join("Package.resolved"), &mut made_from);
+    describe(&package.join("Sources"), &mut made_from);
+    if !library.exists() || fs::read_to_string(&origin).ok().as_ref() != Some(&made_from) {
+        let status = command.status().unwrap();
+        assert!(status.success(), "swift build failed");
+        fs::create_dir_all(&kept).unwrap();
+        // Written last, so that an interrupted copy is not taken for a finished one.
+        let _ = fs::remove_file(&origin);
+        fs::copy(scratch.join("release/libQwenMLX.a"), &library).unwrap();
+        fs::write(&origin, made_from).unwrap();
+    }
+    println!("cargo:rustc-link-search=native={}", kept.display());
     // Parts of MLX's dependencies ask for compatibility libraries that only the toolchain has.
     let swiftc = Command::new("xcrun")
         .args(["--find", "swiftc"])
@@ -122,5 +136,22 @@ fn build_mlx(out: &Path) {
     println!("cargo:rustc-link-lib=c++");
     for framework in ["Metal", "Foundation", "Accelerate", "QuartzCore"] {
         println!("cargo:rustc-link-lib=framework={framework}");
+    }
+}
+
+/// Appends the names and contents of a file, or of all files in a folder.
+fn describe(path: &Path, text: &mut String) {
+    if path.is_dir() {
+        let mut files: Vec<_> = fs::read_dir(path)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        files.sort();
+        for file in files {
+            describe(&file, text);
+        }
+    } else {
+        text.push_str(&format!("{}\n", path.display()));
+        text.push_str(&String::from_utf8_lossy(&fs::read(path).unwrap()));
     }
 }

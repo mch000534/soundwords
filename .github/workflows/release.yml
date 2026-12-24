@@ -1,9 +1,15 @@
 name: Release
 
-# A version tag publishes a release. A manual run only tests and builds.
+# A version tag publishes a release. Other runs only test and build.
 on:
   push:
     tags: ["v*"]
+    # Tags can only use what a run on main has kept, so build MLX there when it changes.
+    branches: [main]
+    paths: [build.rs, "swift/mlx/**", .github/workflows/release.yml]
+  # GitHub deletes what has not been used for a week.
+  schedule:
+    - cron: "17 20 */5 * *"
   workflow_dispatch:
 
 permissions:
@@ -21,6 +27,13 @@ jobs:
       - name: Check that the tag matches the version
         if: github.ref_type == 'tag'
         run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - id: swift
+        run: echo "version=$(xcrun swift --version 2>/dev/null | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
+      # Building MLX takes most of the time. build.rs checks that it still matches.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/mlx/kept
+          key: mlx-${{ steps.swift.outputs.version }}-${{ hashFiles('build.rs', 'swift/mlx/**') }}
       - run: cargo test --locked
       - run: ./package.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

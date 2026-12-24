@@ -15,3 +15,12 @@ pub fn create_private(path: &Path) -> io::Result<File> {
     let _ = file.set_permissions(Permissions::from_mode(0o600));
     Ok(file)
 }
+
+/// Like `create_private`, but fails if the file exists.
+pub fn create_new_private(path: &Path) -> io::Result<File> {
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+}

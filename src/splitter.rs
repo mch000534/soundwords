@@ -10,6 +10,8 @@ const SECOND: usize = SAMPLE_RATE as usize;
 const WINDOW: usize = 512;
 /// Audio kept from before speech is detected, so first syllables are not clipped.
 const PRE_ROLL: usize = SECOND / 2;
+/// How long the detector takes to notice a voice.
+const DELAY: usize = SECOND * 15 / 100;
 /// Silence that ends a caption.
 const PAUSE: usize = SECOND * 6 / 10;
 /// Nonstop speech is split once it runs this long.
@@ -22,6 +24,10 @@ pub struct Splitter {
     audio: Vec<f32>,
     /// End of the last voice heard in `audio`; 0 before anyone speaks.
     voiced: usize,
+    /// Where in `audio` that voice began, about.
+    began: usize,
+    /// Samples that came before `audio`.
+    passed: usize,
 }
 
 impl Splitter {
@@ -45,6 +51,8 @@ impl Splitter {
             pending: Vec::new(),
             audio: Vec::new(),
             voiced: 0,
+            began: 0,
+            passed: 0,
         })
     }
 
@@ -58,9 +66,12 @@ impl Splitter {
             }
             self.audio.extend_from_slice(&window);
             if self.vad.detected() {
+                if self.voiced == 0 {
+                    self.began = self.audio.len().saturating_sub(DELAY);
+                }
                 self.voiced = self.audio.len();
             } else if self.voiced == 0 && self.audio.len() > PRE_ROLL {
-                self.audio.drain(..self.audio.len() - PRE_ROLL);
+                self.drop_audio(self.audio.len() - PRE_ROLL);
             }
         }
     }
@@ -109,14 +120,26 @@ impl Splitter {
     /// Starts the next caption at this offset into `audio`.
     pub fn split(&mut self, offset: usize) {
         self.voiced = self.voiced.saturating_sub(offset);
-        self.audio.drain(..offset);
+        self.began = self.began.saturating_sub(offset);
+        self.drop_audio(offset);
+    }
+
+    fn drop_audio(&mut self, count: usize) {
+        self.audio.drain(..count);
+        self.passed += count;
+    }
+
+    /// When the voice in `audio` up to `end` began and ended, in samples since the start.
+    pub fn span(&self, end: usize) -> (usize, usize) {
+        let voiced = self.voiced.min(end);
+        (self.passed + self.began.min(voiced), self.passed + voiced)
     }
 
     /// Forgets sounds that turned out not to contain any words.
     pub fn discard_noise(&mut self) {
         if self.voiced > 0 && (self.silence() > SECOND || self.audio.len() > LONGEST) {
             self.voiced = 0;
-            self.audio.drain(..self.audio.len() - PRE_ROLL);
+            self.drop_audio(self.audio.len() - PRE_ROLL);
         }
     }
 }

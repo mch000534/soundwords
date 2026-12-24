@@ -190,6 +190,7 @@ async function showEngine() {
 /** Lists the models on this Mac, to switch between them or delete them. */
 async function showDownloaded() {
   const list = await invoke('downloaded_models');
+  showFileEngines(list);
   $('downloaded').hidden = !list.length;
   // macOS keeps Apple's own model to itself.
   $('model-folder').hidden = settings.engine === 'apple' && !list.length;
@@ -648,6 +649,7 @@ function showAll() {
   showRecording();
   showStyle();
   showEngine();
+  showFileOptions();
 }
 
 /** Redraws the texts that `setLanguage` cannot reach because they are not fixed. */
@@ -657,6 +659,7 @@ function showLanguage() {
   showScenes();
   showConflicts();
   showRecent();
+  showFiles();
   loadMicrophones();
   loadFonts();
 }
@@ -1035,7 +1038,9 @@ async function loadFonts() {
   fillSelect($('translation-font'), fontGroups(fonts), settings.style.translationFont);
 }
 
-invoke('snapshot').then(async (state) => {
+// Not before files.js is there as well.
+addEventListener('DOMContentLoaded', async () => {
+  const state = await invoke('snapshot');
   settings = state.settings;
   setLanguage(settings.language);
   listening = state.listening;
@@ -1047,5 +1052,5 @@ invoke('snapshot').then(async (state) => {
   showAll();
   pauseShortcuts(false);
   showLevel();
-  await Promise.all([showRecent(), loadMicrophones(), loadFonts(), loadProvider()]);
+  await Promise.all([showRecent(), loadFiles(), loadMicrophones(), loadFonts(), loadProvider()]);
 });

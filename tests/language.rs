@@ -27,8 +27,13 @@ fn every_text_in_the_windows_has_an_english_version() {
             texts.extend(tag.split('"').skip(1).step_by(2));
         }
     }
-    for line in include_str!("../ui/settings.js").lines() {
-        texts.extend(line.split('\'').skip(1).step_by(2));
+    for script in [
+        include_str!("../ui/settings.js"),
+        include_str!("../ui/files.js"),
+    ] {
+        for line in script.lines() {
+            texts.extend(line.split('\'').skip(1).step_by(2));
+        }
     }
     let missing: Vec<&str> = texts
         .into_iter()

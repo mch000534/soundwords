@@ -55,10 +55,7 @@ pub fn qwen_dir(data: &Path) -> PathBuf {
 
 /// Where the model of the chosen engine is, or would be.
 pub fn folder(settings: &Settings, data: &Path) -> Result<PathBuf> {
-    match settings.engine {
-        EngineKind::Mlx => Ok(Repo::parse(&settings.mlx_model)?.folder(data)),
-        _ => Ok(qwen_dir(data)),
-    }
+    folder_of(settings.engine, &settings.mlx_model, data)
 }
 
 /// A model on this Mac that the user can switch to.
@@ -110,6 +107,14 @@ fn size(folder: &Path) -> u64 {
             Err(_) => 0,
         })
         .sum()
+}
+
+/// The folder of one of the models that `downloaded` lists.
+pub fn folder_of(engine: EngineKind, link: &str, data: &Path) -> Result<PathBuf> {
+    match engine {
+        EngineKind::Mlx => Ok(Repo::parse(link)?.folder(data)),
+        _ => Ok(qwen_dir(data)),
+    }
 }
 
 /// Deletes one of the models that `downloaded` lists.

@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::audio::Source;
 use crate::dictation;
 use crate::files::create_private;
+use crate::jobs;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
 use crate::session::EngineKind;
@@ -158,6 +159,8 @@ pub struct Settings {
     pub recordings_dir: Option<String>,
     pub accounts: HashMap<Provider, Account>,
     pub dictation: dictation::Options,
+    /// For transcribing files.
+    pub files: jobs::Options,
     pub style: Style,
     pub place: Place,
     /// `None` until the user drags them away from `place`.
@@ -188,6 +191,7 @@ impl Default for Settings {
             recordings_dir: None,
             accounts: HashMap::new(),
             dictation: dictation::Options::default(),
+            files: jobs::Options::default(),
             style: Style::default(),
             place: Place::default(),
             position: None,

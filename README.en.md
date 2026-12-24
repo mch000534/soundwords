@@ -8,6 +8,7 @@
 
 - **On-device speech recognition**: choose Apple's built-in recognition, Qwen3-ASR, or any Qwen3-ASR model you link to on Hugging Face. Audio never leaves your Mac.
 - **Live translation (optional)**: use your own LLM account or self-hosted server to translate into written Chinese, Mandarin, English, Japanese, Korean or any language you type in.
+- **File transcription**: turn a recording or video into a transcript and SRT subtitles, and have your LLM add translated subtitles and a summary.
 - **Dictionary (optional)**: set how names, places and terms are translated, so translations stay consistent.
 - **Floating captions**: show the original, the translation or both, each with its own font, size, color and outline.
 - **Choice of source**: the microphone, computer audio (such as videos and video calls), or both together.
@@ -193,6 +194,22 @@ Good to know:
 - The text is pasted through the clipboard, which is then put back as it was.
 - It does not work in password fields. If you switch to another app before a phrase has been typed, or the cursor is not in a text field, voice input ends and you can copy the rest from **Recent**.
 
+### Transcribing files
+
+1. Add recordings or videos under **Transcribe Files** in the settings, or drop them on the settings window. You can add several at once.
+2. Choose what to save: a transcript (`.txt`), original subtitles (`.srt`), translated subtitles (`.srt`, on their own or with the original) and a summary (`.md`). The last two need [an LLM](#setting-up-the-llm).
+3. Press **Transcribe**. Files are done one after another, and you can cancel at any time.
+4. When one is done, look through the text and change it if needed, then press **Save…** and choose a folder. Existing files are never replaced; new ones get a number instead.
+
+Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. MKV, WebM and copy-protected files are not. If a video has several audio tracks, only the first is used.
+
+- **Speed**: with Apple's engine on an M-series Mac, an hour of audio takes about one or two minutes. Qwen3-ASR is slower but writes more punctuation.
+- **Language**: with Apple's engine, choose what is spoken in the file. Qwen3-ASR detects it.
+- **While listening**: transcription pauses during captions and voice input, then goes on by itself.
+- **Unsaved results** are only kept in memory, and are lost when you quit the app.
+- If the translation or summary fails, you can still save the transcript and subtitles, or press **Try Again** to do only what is missing.
+- It does not tell speakers apart.
+
 ## Data and privacy
 
 | Data | Location |
@@ -210,7 +227,8 @@ Good to know:
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with as many earlier captions and their translations as you chose under **Conversation History** (3 by default), your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
 - Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac: even with caption translation on, captions show only the original while you dictate and are not sent. What others say in that time is not translated either.
-- Get people's consent before translating what they say, as it is sent to the LLM provider.
+- Files are transcribed on your Mac. Only if you choose translated subtitles or a summary is the **text** of the transcript sent to the LLM provider you chose, with your dictionary and your system prompt. The file and its sound are never sent.
+- Get people's consent before translating or summarizing what they say, as it is sent to the LLM provider.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - Transcripts hold only the original text, not translations.
 
@@ -243,7 +261,9 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/engine.rs`, `apple.rs`, `qwen.rs` | The engine interface and its two implementations |
 | `src/mlx.rs`, `swift/mlx/` | Runs Qwen3-ASR on the GPU with Apple's MLX |
 | `src/huggingface.rs` | Downloads, checks and installs a linked model |
-| `src/dictation.rs`, `src/prompts/` | Voice input, and the instructions for its AI mode |
+| `src/dictation.rs`, `src/prompts/` | Voice input, and the instructions for the LLM |
+| `src/jobs.rs`, `transcribe.rs`, `media.rs` | The list of files to transcribe, recognizing them, reading audio and video |
+| `src/subtitles.rs`, `digest.rs` | Dividing and saving subtitles, translating and summarizing them |
 | `src/typing.rs`, `swift/TextInput.swift` | Reads the selection, pastes text into other apps and restores the clipboard |
 | `swift/ControlKey.swift`, `swift/CursorBadge.swift` | Notices the Control key pressed alone, and the icon at the cursor |
 | `src/hongkong.rs` | Converts Qwen's output to Hong Kong Traditional characters and restores 「係」 |
@@ -252,7 +272,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |
 | `src/recorder.rs`, `settings.rs`, `fonts.rs` | Saving the original, settings and Keychain, font list |
-| `swift/AppleSpeech.swift` | Bridge to Apple's Speech framework, compiled by `build.rs` |
+| `swift/AppleSpeech.swift`, `FileSpeech.swift`, `MediaFile.swift` | Bridges to Apple's Speech framework and AVFoundation, compiled by `build.rs` |
 | `ui/` | Settings and caption windows (HTML, CSS and JavaScript, with no build step) |
 | `tests/`, `examples/` | Integration tests, developer tools |
 
@@ -264,6 +284,9 @@ cargo run --example devices
 
 # Feed a WAV to an engine in real time and see when captions appear
 cargo run --release --example replay -- apple recording.wav
+
+# Transcribe a file and print its SRT
+cargo run --release --example transcribe -- apple recording.m4a
 
 # Measure the character error rate
 cargo run --release --example score -- apple test-folder
@@ -311,7 +334,7 @@ Choose another side under **Caption Style › Caption position**, or choose **Mo
 
 ## Limitations
 
-Captions and translations are generated automatically and can be wrong. Do not rely on them alone for medical, legal or other important decisions.
+Captions, translations and summaries are generated automatically and can be wrong. Do not rely on them alone for medical, legal or other important decisions.
 
 ## License
 

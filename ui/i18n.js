@@ -261,6 +261,52 @@ const ENGLISH = {
   '移動字幕': 'Move Captions',
   '完成移動': 'Finish Moving',
 
+  // Files
+  '檔案轉錄': 'Transcribe Files',
+  '把語音或影片檔拖到這裡，或按「加入檔案…」。': 'Drop audio or video files here, or press Add Files…',
+  '加入檔案…': 'Add Files…',
+  '開始轉錄': 'Transcribe',
+  '儲存…': 'Save…',
+  '支援 WAV、MP3、M4A、MP4、MOV 等 macOS 能播放的格式，不支援 MKV 和 WebM。轉錄在這部 Mac 進行；收音或語音輸入期間會暫停。結果在儲存前只留在記憶體，結束 App 就會消失。':
+    'Works with formats that macOS can play, such as WAV, MP3, M4A, MP4 and MOV, but not MKV or WebM. Transcription happens on this Mac, and pauses while you use captions or voice input. Until you save them, results are only kept in memory and are lost when you quit the app.',
+  '總結': 'Summary',
+  '按一下文字就可以修改，修改後要再儲存。': 'Click any text to change it, then save again.',
+  '輸出項目': 'What to Save',
+  '逐字稿（.txt）': 'Transcript (.txt)',
+  '原文字幕（.srt）': 'Original subtitles (.srt)',
+  '翻譯字幕（.srt）': 'Translated subtitles (.srt)',
+  '不需要': 'None',
+  '原文和譯文': 'Original and translation',
+  '總結（.md）': 'Summary (.md)',
+  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商，聲音不會傳送。譯文語言跟「翻譯」的設定，總結用介面語言。':
+    'Translation and summary send the text of the transcript, your dictionary and your system prompt to the provider chosen under LLM. The sound is never sent. The language of translations is set under Translation; summaries are in the interface language.',
+  '檔案語言': 'Spoken language',
+  '廣東話': 'Cantonese',
+  '國語（繁體）': 'Mandarin (Traditional)',
+  '普通話（簡體）': 'Mandarin (Simplified)',
+  '輪候中': 'Waiting',
+  '準備中…': 'Preparing…',
+  '正在下載 Apple 的語音模型…': 'Downloading Apple’s speech model…',
+  '轉錄中': 'Transcribing',
+  '暫停：正在收音': 'Paused while listening',
+  '翻譯中': 'Translating',
+  '總結中': 'Summarizing',
+  '無法轉錄': 'Could not transcribe',
+  '已儲存': 'Saved',
+  '重試': 'Try Again',
+  '加上翻譯／總結': 'Add Translation/Summary',
+  '查看': 'View',
+  '未儲存，確定移除？': 'Not saved. Remove?',
+  '取消': 'Cancel',
+  '和字幕一樣': 'Same as captions',
+  '（已刪除的模型）': '(deleted model)',
+  'Apple 內置的速度最快，時間最準確，但標點較少。第一次使用其他語言時，macOS 會先下載該語言的模型。':
+    'Apple’s own is the fastest with the most accurate times, but has little punctuation. The first time you use another language, macOS downloads its model.',
+  'Qwen3-ASR 會自動分辨語言。每句的時間準確，句子中間分成兩條字幕時，分界的時間是估算的。':
+    'Qwen3-ASR detects the language by itself. The times of sentences are accurate; where one is divided into two subtitles, the time in between is an estimate.',
+  '已儲存到所選的資料夾。同名的檔案不會被覆寫，新檔案會加上編號。':
+    'Saved to the folder you chose. Existing files are never replaced; new ones get a number instead.',
+
   // Caption window
   '字幕': 'Captions',
   '拖曳字幕到想放的位置': 'Drag the captions to where you want them',

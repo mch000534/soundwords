@@ -358,6 +358,136 @@ textarea {
   border-top: 1px solid var(--line);
 }
 
+#file-section.dropping {
+  outline: 2px solid var(--accent);
+}
+
+#file-empty {
+  margin: 0;
+  padding: 34px 14px;
+  color: var(--dim);
+  text-align: center;
+}
+
+.file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 14px;
+}
+
+.file + .file,
+#file-list:not(:empty) + #file-empty + .row {
+  border-top: 1px solid var(--line);
+}
+
+.file > :first-child {
+  display: grid;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.file > .group {
+  flex: none;
+  max-width: none;
+}
+
+#file-add {
+  flex: none;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.file strong {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file small {
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+
+.file small.error {
+  color: var(--danger);
+}
+
+.file.opened {
+  background: var(--control);
+}
+
+.file progress {
+  flex: 0 0 100%;
+}
+
+#file-name {
+  overflow-wrap: anywhere;
+}
+
+#file-summary-row {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+#file-summary {
+  width: 100%;
+  max-width: none;
+  min-height: 180px;
+}
+
+#file-lines {
+  max-height: 420px;
+  padding: 6px 0;
+  overflow-y: auto;
+}
+
+.line {
+  display: flex;
+  gap: 10px;
+  padding: 2px 14px;
+  /* An hour has more than a thousand of these. */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 34px;
+}
+
+.line time {
+  flex: 0 0 62px;
+  padding-top: 5px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.line div {
+  flex: 1;
+  min-width: 0;
+}
+
+.line textarea {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  padding: 4px 6px;
+  border-color: transparent;
+  background: none;
+  field-sizing: content;
+  resize: none;
+}
+
+.line textarea:hover {
+  background: var(--control);
+}
+
+.line textarea + textarea {
+  color: var(--dim);
+}
+
 #column-settings > .note {
   border-top: 0;
 }

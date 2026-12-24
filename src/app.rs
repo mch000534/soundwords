@@ -7,14 +7,15 @@ use std::sync::{Arc, Mutex};
 use anyhow::Result;
 use serde::Serialize;
 use tauri::{
-    ActivationPolicy, AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent,
+    ActivationPolicy, AppHandle, DragDropEvent, Emitter, Manager, RunEvent, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent,
 };
 use tokio::sync::Semaphore;
 
 use crate::corrections::Corrections;
 use crate::dictation::Dictation;
 use crate::history::History;
+use crate::jobs::{self, Jobs};
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Provider};
 use crate::recorder::RecordOptions;
@@ -40,6 +41,7 @@ pub struct State {
     /// Limits how many captions are translated at once.
     pub translating: Semaphore,
     pub dictation: Dictation,
+    pub jobs: Jobs,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
     /// Where to join the captions that were started last.
@@ -72,6 +74,7 @@ impl State {
             translating: Semaphore::new(TRANSLATIONS),
             download: Mutex::default(),
             dictation: Dictation::default(),
+            jobs: Jobs::default(),
             keys: Mutex::default(),
             next_caption: AtomicU64::new(1),
             preview: AtomicBool::new(false),
@@ -294,6 +297,14 @@ pub fn run() {
             commands::choose_recordings_directory,
             commands::export_glossary,
             commands::import_glossary,
+            commands::files,
+            commands::choose_files,
+            commands::start_files,
+            commands::cancel_file,
+            commands::remove_file,
+            commands::file_outcome,
+            commands::edit_file,
+            commands::save_files,
         ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
@@ -309,12 +320,19 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && window.label() == "settings"
-            {
-                api.prevent_close();
-                let _ = window.hide();
-                set_preview(window.app_handle(), false);
+            if window.label() != "settings" {
+                return;
+            }
+            match event {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    set_preview(window.app_handle(), false);
+                }
+                WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) => {
+                    jobs::add(window.app_handle(), paths.clone());
+                }
+                _ => {}
             }
         })
         .build(tauri::generate_context!())
@@ -327,6 +345,9 @@ pub fn run() {
             RunEvent::ExitRequested { .. } => {
                 dictation::cancel(app);
                 captions::stop_and_wait(app, std::time::Duration::from_secs(4));
+                app.state::<State>()
+                    .jobs
+                    .stop_and_wait(std::time::Duration::from_secs(4));
             }
             _ => {}
         });

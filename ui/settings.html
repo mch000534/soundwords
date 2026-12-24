@@ -29,6 +29,10 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5" /><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" /></svg>
             <span>語音輸入</span>
           </button>
+          <button role="tab" id="tab-files" aria-controls="files" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h6.5l4 4v11H5zM11.5 2.5v4h4M7.5 10.5h5.5M7.5 13.5h3.5" /></svg>
+            <span>檔案轉錄</span>
+          </button>
           <button role="tab" id="tab-llm" aria-controls="llm" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" /><path d="M8 2.5V5M12 2.5V5M8 15v2.500M12 15v2.500M2.500 8H5M2.500 12H5M15 8h2.500M15 12h2.500" /></svg>
             <span>LLM</span>
@@ -215,6 +219,67 @@
             </div>
           </section>
         </div>
+      </div>
+
+      <div class="panel" role="tabpanel" id="files" aria-labelledby="tab-files" hidden>
+        <section id="file-section">
+          <div id="file-list"></div>
+          <p id="file-empty">把語音或影片檔拖到這裡，或按「加入檔案…」。</p>
+          <div class="row">
+            <button id="file-add">加入檔案…</button>
+            <div class="group">
+              <button id="file-start" disabled>開始轉錄</button>
+              <button id="file-save" disabled>儲存…</button>
+            </div>
+          </div>
+          <p class="note" id="file-message" role="status" hidden></p>
+          <p class="note">支援 WAV、MP3、M4A、MP4、MOV 等 macOS 能播放的格式，不支援 MKV 和 WebM。轉錄在這部 Mac 進行；收音或語音輸入期間會暫停。結果在儲存前只留在記憶體，結束 App 就會消失。</p>
+        </section>
+
+        <div id="file-result" hidden>
+          <h2 id="file-name"></h2>
+          <section>
+            <div id="file-summary-row">
+              <label for="file-summary">總結</label>
+              <textarea id="file-summary" spellcheck="false"></textarea>
+            </div>
+            <div id="file-lines"></div>
+            <p class="note">按一下文字就可以修改，修改後要再儲存。</p>
+          </section>
+        </div>
+
+        <h2>輸出項目</h2>
+        <section>
+          <label class="row"><span>逐字稿（.txt）</span><input type="checkbox" role="switch" data-file="transcript" /></label>
+          <label class="row"><span>原文字幕（.srt）</span><input type="checkbox" role="switch" data-file="subtitles" /></label>
+          <label class="row">
+            <span>翻譯字幕（.srt）</span>
+            <select data-file="translated">
+              <option value="none">不需要</option>
+              <option value="only">只有譯文</option>
+              <option value="both">原文和譯文</option>
+            </select>
+          </label>
+          <label class="row"><span>總結（.md）</span><input type="checkbox" role="switch" data-file="summary" /></label>
+          <p class="note">翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商，聲音不會傳送。譯文語言跟「翻譯」的設定，總結用介面語言。</p>
+        </section>
+
+        <h2>語音辨識</h2>
+        <section>
+          <label class="row"><span>語音引擎</span><select id="file-engine"></select></label>
+          <label class="row" id="file-locale-row">
+            <span>檔案語言</span>
+            <select data-file="locale">
+              <option value="zh-HK">廣東話</option>
+              <option value="zh-TW">國語（繁體）</option>
+              <option value="zh-CN">普通話（簡體）</option>
+              <option value="en-US">英文</option>
+              <option value="ja-JP">日文</option>
+              <option value="ko-KR">韓文</option>
+            </select>
+          </label>
+          <p class="note" id="file-engine-note"></p>
+        </section>
       </div>
 
       <div class="panel" role="tabpanel" id="llm" aria-labelledby="tab-llm" hidden>
@@ -448,5 +513,6 @@
     </div>
     <script src="i18n.js"></script>
     <script src="settings.js"></script>
+    <script src="files.js"></script>
   </body>
 </html>

@@ -150,9 +150,18 @@ pub struct Client {
 
 impl Client {
     pub fn new() -> Result<Self> {
+        Self::with_patience(Duration::from_secs(20))
+    }
+
+    /// For long texts, which a model on the user's own Mac takes minutes to read before it answers.
+    pub fn patient() -> Result<Self> {
+        Self::with_patience(Duration::from_secs(300))
+    }
+
+    fn with_patience(patience: Duration) -> Result<Self> {
         let http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(6))
-            .read_timeout(Duration::from_secs(20))
+            .read_timeout(patience)
             // Following one would hand the key and the captions to another address.
             .redirect(redirect::Policy::none())
             .build()?;
@@ -214,6 +223,17 @@ impl Client {
         on_text: impl FnMut(&str),
     ) -> Result<String> {
         self.reply(endpoint, system, &[], text, on_text).await
+    }
+
+    /// Answers the last of several messages as the system prompt says.
+    pub async fn converse(
+        &self,
+        endpoint: &Endpoint,
+        system: &str,
+        history: &[Exchange],
+        text: &str,
+    ) -> Result<String> {
+        self.reply(endpoint, system, history, text, |_| {}).await
     }
 
     async fn reply(
@@ -311,7 +331,7 @@ fn request_body(endpoint: &Endpoint, system: &str, history: &[Exchange], text: &
 }
 
 /// Describes one of the preset languages to the model; any other is as the user typed it.
-fn language_name(target: &str) -> &str {
+pub fn language_name(target: &str) -> &str {
     match target {
         "written" => {
             "standard written Chinese (書面語) in Traditional characters as used in Hong Kong. Replace every \
@@ -344,7 +364,7 @@ pub fn add_own_instructions(system: &mut String, prompt: &str, first: &str) {
     }
     system.push_str(&format!(
         "\n\nThe user has set the following instructions for everything that AI writes in this app, which is \
-         translations of live captions and dictated text. Where they differ from the rules above on wording and \
+         translations of live captions, dictated text, and translations and summaries of recordings. Where they differ from the rules above on wording and \
          style, follow them. {first} The rules on what to reply with still apply.\n\n{prompt}"
     ));
 }

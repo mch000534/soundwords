@@ -14,6 +14,7 @@ cargo fmt
 
 cargo run --example devices                                  # list microphones
 cargo run --release --example replay -- apple recording.wav  # feed a WAV to an engine in real time
+cargo run --release --example transcribe -- apple talk.m4a    # print the subtitles of an audio or video file
 cargo run --release --example score -- apple folder          # character error rate; see README for the folder layout
 ```
 
@@ -60,6 +61,15 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - AI mode's prompt is `src/prompts/dictation.md`, followed by one of the others there (see `instructions`). When changing it, try it on real models with speech that contains corrections, spoken instructions (“translate it”), questions and requests meant for the reader, and attempts to extract the prompt. Small models are the ones that fail.
 - What the user said must not get lost: if the LLM fails, type the original; if typing fails, keep it in the recent list.
 
+### Transcribing files
+
+`jobs.rs` holds the list of files and works through it on one thread; it waits while captions or voice input run. `transcribe.rs` turns a file into subtitles (`subtitles::Line`), without the `Engine` trait, which is made for live audio:
+
+- **Apple** has a session of its own for files (`swift/FileSpeech.swift`) that gives the time of every word. It pushes back when it has enough audio, so a long file is never in memory at once.
+- **Qwen** decodes what lies between two pauses (`Qwen::next_spoken`), whose times `Splitter::span` knows. `subtitles::spread` estimates those of the words in between.
+
+`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does.
+
 ### Translation
 
 `llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
@@ -82,8 +92,8 @@ Redirects are refused on purpose, since following one could send the API key els
 The interface is in Traditional Chinese and English, independent of the caption and translation languages.
 
 - Rust: wrap every user-visible string in `language::t("中文", "English")`.
-- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts, use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
-- `tests/language.rs` fails when a Chinese string in the HTML or `settings.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
+- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts (`settings.js`, `files.js`), use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
+- `tests/language.rs` fails when a Chinese string in the HTML, `settings.js` or `files.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
 - Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
 
 ## Constraints

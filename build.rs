@@ -47,6 +47,8 @@ fn main() {
             "swift/ControlKey.swift",
             "swift/CursorBadge.swift",
             "swift/VoiceIsolation.swift",
+            "swift/MediaFile.swift",
+            "swift/FileSpeech.swift",
         ])
         .status()
         .unwrap();
@@ -60,6 +62,8 @@ fn main() {
     println!("cargo:rerun-if-changed=swift/ControlKey.swift");
     println!("cargo:rerun-if-changed=swift/CursorBadge.swift");
     println!("cargo:rerun-if-changed=swift/VoiceIsolation.swift");
+    println!("cargo:rerun-if-changed=swift/MediaFile.swift");
+    println!("cargo:rerun-if-changed=swift/FileSpeech.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=apple_speech");

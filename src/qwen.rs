@@ -22,6 +22,14 @@ pub fn worker_threads() -> i32 {
         .map_or(1, |count| count.get())
         .clamp(1, MAX_THREADS) as i32
 }
+
+/// What was said between two moments, in samples since the start.
+pub struct Spoken {
+    pub text: String,
+    pub start: usize,
+    pub end: usize,
+}
+
 /// Silence after which the speaker has probably finished, so decoding can start early.
 const SETTLED: usize = SECOND / 5;
 /// New speech that makes a preview worthwhile.
@@ -143,6 +151,29 @@ impl Qwen {
             emit(Event::Final(text));
         }
         Ok(())
+    }
+
+    /// For recordings: the next caption that has ended in the audio so far, without previews. With `last`,
+    /// there is no more audio to come.
+    pub fn next_spoken(&mut self, last: bool) -> Result<Option<Spoken>> {
+        while self.splitter.voiced() > 0 {
+            let end = match self.splitter.overrun() {
+                Some(offset) => offset,
+                None if last || self.splitter.paused() => self.splitter.audio().len(),
+                None => break,
+            };
+            let (start, stop) = self.splitter.span(end);
+            let text = self.decode(end)?;
+            self.splitter.split(end);
+            if !text.is_empty() {
+                return Ok(Some(Spoken {
+                    text,
+                    start,
+                    end: stop,
+                }));
+            }
+        }
+        Ok(None)
     }
 
     fn preview(&mut self, emit: Emit) -> Result<()> {

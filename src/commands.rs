@@ -13,6 +13,7 @@ use crate::audio::{self, Microphone};
 use crate::fonts::{self, Font};
 use crate::glossary::{self, Import};
 use crate::huggingface::{self, Repo};
+use crate::jobs::{self, Outcome};
 use crate::language::t;
 use crate::llm::{Provider, Term};
 use crate::model::Downloaded;
@@ -218,10 +219,12 @@ pub fn remove_model(app: AppHandle, engine: EngineKind, link: String) -> Reply<(
     let in_use = model::downloaded(&state.settings(), &state.data)
         .iter()
         .any(|model| model.chosen && model.engine == engine && model.link == link);
-    if in_use && (state.listening() || state.dictation.busy()) {
+    let transcribing =
+        model::folder_of(engine, &link, &state.data).is_ok_and(|folder| state.jobs.using(&folder));
+    if transcribing || in_use && (state.listening() || state.dictation.busy()) {
         return Err(t(
-            "這個模型正在使用，請先停止收音",
-            "This model is in use. Stop listening first.",
+            "這個模型正在使用，請先停止收音或檔案轉錄",
+            "This model is in use. Stop listening or transcribing first.",
         )
         .into());
     }
@@ -410,4 +413,75 @@ pub fn choose_recordings_directory(app: AppHandle) -> Reply<Option<String>> {
     })
     .map_err(explain)?;
     Ok(Some(path))
+}
+
+#[tauri::command]
+pub fn files(app: AppHandle) -> Vec<jobs::Summary> {
+    app.state::<State>().jobs.list()
+}
+
+/// Asks for audio and video files to add to the list. Those dropped on the window arrive in `app.rs`.
+#[tauri::command]
+pub fn choose_files(app: AppHandle) {
+    let mtm = MainThreadMarker::new().expect("synchronous commands run on the main thread");
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setAllowsMultipleSelection(true);
+    panel.setPrompt(Some(&NSString::from_str(t("加入", "Add"))));
+    if panel.runModal() == NSModalResponseOK {
+        let urls = panel.URLs();
+        let paths = urls.iter().filter_map(|url| url.to_file_path());
+        jobs::add(&app, paths.collect());
+    }
+}
+
+/// Starts one file, or all that have not been started.
+#[tauri::command]
+pub fn start_files(app: AppHandle, id: Option<u64>) {
+    jobs::start(&app, id);
+}
+
+#[tauri::command]
+pub fn cancel_file(app: AppHandle, id: u64) {
+    jobs::cancel(&app, id);
+}
+
+#[tauri::command]
+pub fn remove_file(app: AppHandle, id: u64) {
+    jobs::remove(&app, id);
+}
+
+#[tauri::command]
+pub fn file_outcome(app: AppHandle, id: u64) -> Option<Outcome> {
+    app.state::<State>().jobs.outcome(id)
+}
+
+/// Changes the original or the translation of a line, or without `index`, the summary.
+#[tauri::command]
+pub fn edit_file(app: AppHandle, id: u64, index: Option<usize>, original: bool, text: String) {
+    jobs::edit(&app, id, index, original, text);
+}
+
+/// Asks for a folder and saves everything that is new there. Returns how many recordings that were.
+#[tauri::command]
+pub fn save_files(app: AppHandle) -> Reply<usize> {
+    let Some(first) = app.state::<State>().jobs.unsaved() else {
+        return Ok(0);
+    };
+    let mtm = MainThreadMarker::new().expect("synchronous commands run on the main thread");
+    let panel = NSOpenPanel::openPanel(mtm);
+    panel.setCanChooseFiles(false);
+    panel.setCanChooseDirectories(true);
+    panel.setCanCreateDirectories(true);
+    panel.setPrompt(Some(&NSString::from_str(t("儲存到這裡", "Save Here"))));
+    if let Some(folder) = first.parent() {
+        let folder = NSString::from_str(&folder.to_string_lossy());
+        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&folder)));
+    }
+    if panel.runModal() != NSModalResponseOK {
+        return Ok(0);
+    }
+    let Some(folder) = panel.URL().and_then(|url| url.to_file_path()) else {
+        return Ok(0);
+    };
+    jobs::save(&app, &folder).map_err(explain)
 }

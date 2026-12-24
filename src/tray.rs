@@ -95,7 +95,7 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
     match id {
         "listen" if state.listening() => captions::stop(app),
         "listen" => captions::start(app),
-        "dictate" => dictation::press(app, None),
+        "dictate" => dictation::press(app, None, false),
         "source" => show(Display::Source)?,
         "translation" => show(Display::Translation)?,
         "both" => show(Display::Both)?,

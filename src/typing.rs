@@ -1,6 +1,8 @@
 //! Puts text at the cursor of whichever app the user is in, through `swift/TextInput.swift`.
 
 use std::ffi::{CString, c_char};
+use std::sync::Mutex;
+use std::time::Duration;
 
 use anyhow::{Result, bail};
 
@@ -10,6 +12,7 @@ unsafe extern "C" {
     fn text_input_allowed(ask: bool) -> bool;
     fn text_input_secret() -> bool;
     fn text_input_app() -> i32;
+    fn text_input_untouched() -> f64;
     fn text_input_copy(text: *const c_char);
     fn text_input_paste(text: *const c_char, app: i32) -> i32;
 }
@@ -27,6 +30,11 @@ pub fn secret() -> bool {
 /// Process of the app the user is in.
 pub fn current_app() -> i32 {
     unsafe { text_input_app() }
+}
+
+/// How long ago the user last pressed a key or clicked.
+pub fn untouched() -> Duration {
+    Duration::try_from_secs_f64(unsafe { text_input_untouched() }).unwrap_or(Duration::MAX)
 }
 
 fn c_string(text: &str) -> CString {
@@ -54,6 +62,9 @@ pub fn password_field() -> &'static str {
 /// Pastes the text and restores the clipboard. Takes up to a few seconds, during which the main
 /// thread has to be free.
 pub fn insert(text: &str, app: i32) -> Result<()> {
+    // A second one at the same time would take the first one's text for the user's clipboard.
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _guard = ONE_AT_A_TIME.lock().unwrap();
     match unsafe { text_input_paste(c_string(text).as_ptr(), app) } {
         0 => Ok(()),
         1 => bail!(not_allowed()),

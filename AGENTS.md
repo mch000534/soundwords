@@ -47,10 +47,10 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 ### Voice input
 
-`dictation.rs` records, optionally rewrites with the LLM, and types into the app the user is in. It has its own session (`listen`) next to the captions', which hear silence meanwhile (`Dictation::muted`).
+`dictation.rs` types into the app the user is in, one phrase at each pause, optionally rewritten by the LLM. `record` hears the phrases on its own thread and queues them for `type_phrases`, so that a slow LLM does not hold up the recording. While the shortcut is held, and in `Mode::Custom`, they are typed together at the end. It has its own session (`listen`) next to the captions', which hear silence meanwhile (`Dictation::muted`).
 
-- `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so check with `advance` before doing anything the user could have cancelled.
-- Do not hold its lock while registering shortcuts or pasting: both wait for the main thread, which may want the lock.
+- `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so go through `update` before doing anything the user could have cancelled.
+- Tell the windows about it while holding its lock, or they may hear of changes in the wrong order. Do not hold it while registering shortcuts or pasting: both wait for the main thread, which may want the lock.
 - `typing.rs` pastes rather than types, since input methods intercept typed characters. The clipboard's text is handed out on demand, which shows whether any app took it.
 - What the user said must not get lost: if the LLM fails, type the original; if typing fails, keep it in the recent list.
 

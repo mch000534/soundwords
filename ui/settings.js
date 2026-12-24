@@ -21,7 +21,7 @@ const MODE_NOTES = {
   correct: '改正聽錯的字、加標點、刪去口頭語和重複，不改變意思。',
   written: '把廣東話口語改成書面中文。',
   translate: '輸入譯文。',
-  custom: '按你在下面寫的指示改寫。未寫指示時輸入原文。',
+  custom: '按你在下面寫的指示改寫整段文字，所以結束後才輸入。未寫指示時輸入原文。',
 };
 const LISTENING_HINTS = {
   microphone: '對着咪高峰說話，字幕會即時出現。',

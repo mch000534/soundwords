@@ -29,6 +29,14 @@ public func textInputApp() -> Int32 {
     NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
 }
 
+/// Seconds since the user last pressed a key or clicked. Keys that are sent by apps do not count.
+@_cdecl("text_input_untouched")
+public func textInputUntouched() -> Double {
+    [CGEventType.keyDown, .leftMouseDown]
+        .map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
+        .min()!
+}
+
 @_cdecl("text_input_copy")
 public func textInputCopy(_ text: UnsafePointer<CChar>) {
     NSPasteboard.general.clearContents()

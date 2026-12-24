@@ -120,7 +120,10 @@ Until this is set up, the app only shows the original.
 
 1. In the settings, turn on **Voice Input › Turn on voice input**, and allow the app under System Settings › Privacy & Security › Accessibility when asked.
 2. Click a text field in any app, press ⌃⌥⌘V and speak.
-3. Press it again when you are done. You can also hold the shortcut while you speak and let go to finish. Press Esc to cancel without typing anything.
+3. Each time you pause, what you just said is typed at the cursor, and the app keeps listening.
+4. Press the shortcut again when you are done. It also ends after 30 seconds without speech. Esc ends it at once and drops what has not been typed yet; text already typed stays.
+
+You can also hold the shortcut while you speak, and everything is typed when you let go.
 
 | Mode | What is typed |
 |------|------|
@@ -128,13 +131,13 @@ Until this is set up, the app only shows the original.
 | AI correction | Misheard words corrected, punctuation added, filler words and repetitions removed |
 | Written Chinese | The text rewritten in written Chinese |
 | Translation | A translation into the language you choose |
-| Custom | The text rewritten as you ask, such as “Turn it into a polite email” |
+| Custom | Everything you said rewritten as you ask, such as “Turn it into a polite email”, so it is typed at the end |
 
 Modes other than Original use the LLM set up under **Translation**. If it fails or takes too long, the original is typed instead. Each mode can have its own shortcut.
 
-- It uses the same speech engine and microphone as the captions, for up to 5 minutes at a time. Captions that are running stop hearing the microphone meanwhile, and what you dictate is not in their recording. With Qwen3-ASR, the model is then loaded twice and needs twice the memory.
+- It uses the same speech engine and microphone as the captions. Captions that are running stop hearing the microphone meanwhile, and what you dictate is not in their recording. With Qwen3-ASR, the model is then loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.
-- It does not work in password fields. If you switch to another app while it is working, or the cursor is not in a text field, nothing is typed and you can copy the text from **Recent**.
+- It does not work in password fields. If you switch to another app before a phrase has been typed, or the cursor is not in a text field, voice input ends and you can copy the rest from **Recent**.
 
 ## Data and privacy
 

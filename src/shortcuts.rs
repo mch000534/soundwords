@@ -78,7 +78,7 @@ fn run(app: &AppHandle, action: Action, state: ShortcutState) {
                 app::notify_error(app, &error);
             }
         }
-        (Action::Dictate(mode), ShortcutState::Pressed) => dictation::press(app, mode),
+        (Action::Dictate(mode), ShortcutState::Pressed) => dictation::press(app, mode, true),
         (Action::Dictate(_), ShortcutState::Released) => dictation::release(app),
         (Action::Menu(_), ShortcutState::Released) => {}
     }

@@ -161,9 +161,8 @@ const MODES = {
   custom: '語音輸入：自訂',
 };
 const PHASES = {
-  listening: '請說話，再按快捷鍵完成，Esc 取消',
+  listening: '停頓時會自動輸入，再按快捷鍵結束',
   processing: '處理中…Esc 取消',
-  typing: '輸入中…',
 };
 
 function onDictation({ phase, mode, text }) {
@@ -173,7 +172,10 @@ function onDictation({ phase, mode, text }) {
   notice.hidden = true;
   box.dataset.phase = phase;
   document.getElementById('dictation-title').textContent = t(MODES[mode]);
-  document.getElementById('dictation-hint').textContent = t(PHASES[phase]);
+  document.getElementById('dictation-hint').textContent = t(
+    // This mode works on the whole text, so it types nothing before the end.
+    phase === 'listening' && mode === 'custom' ? '說完再按快捷鍵，Esc 取消' : PHASES[phase],
+  );
   const words = document.createElement('span');
   words.textContent = text;
   document.getElementById('dictation-text').replaceChildren(...(text ? [words] : []));

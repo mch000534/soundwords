@@ -40,6 +40,8 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 `Capture` reads the microphone through `cpal` and applies the user's `Sensitivity` to it, after macOS's voice isolation if that is on (`voice_isolation.rs`), the Mac's own audio through a Core Audio process tap (`system_audio.rs`, `swift/SystemAudio.swift`), or mixes both. Without permission a tap reports no error and delivers only zeros, hence `Event::Inaudible`. It may also deliver nothing while nothing plays, so `Capture` fills in the silence that captions need to end.
 
+`State::session` is empty as soon as a session is told to stop, while it still has its last caption and the recording files to finish. To wait for that, use `State::unfinished` (`captions::stop_and_wait`).
+
 ### Custom models (MLX)
 
 `swift/mlx` is a Swift package that implements Qwen3-ASR on `mlx-swift`; `build.rs` builds it into `target/mlx` and `src/mlx.rs` calls it. The finished library is kept in `target/mlx/kept` with a record of what it was made from, and only rebuilt when that differs; the release workflow caches that folder. The model's size and quantization come from its `config.json`.

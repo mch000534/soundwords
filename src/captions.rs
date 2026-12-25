@@ -76,6 +76,7 @@ pub fn start(app: &AppHandle) {
         }
         *session = Some(stop.clone());
     }
+    let unfinished = state.unfinished.add();
     // The last conversation may have been about something else.
     state.history.clear();
     *state.record.lock().unwrap() = config.record;
@@ -102,6 +103,8 @@ pub fn start(app: &AppHandle) {
         if let Err(error) = result {
             app::notify_error(&app, &error);
         }
+        // Before anything that needs the main thread, which may be waiting for this.
+        drop(unfinished);
         let mut session = state.session.lock().unwrap();
         if session
             .as_ref()
@@ -117,11 +120,7 @@ pub fn start(app: &AppHandle) {
 /// Stops the microphone and waits for the last caption and the recording files to be written.
 pub fn stop_and_wait(app: &AppHandle, timeout: Duration) {
     stop(app);
-    let state = app.state::<State>();
-    let deadline = Instant::now() + timeout;
-    while state.listening() && Instant::now() < deadline {
-        thread::sleep(Duration::from_millis(20));
-    }
+    app.state::<State>().unfinished.wait(timeout);
 }
 
 pub fn stop(app: &AppHandle) {

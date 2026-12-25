@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, ensure};
@@ -60,6 +61,37 @@ pub fn engine(config: &Config) -> Result<Box<dyn Engine>> {
         engine,
         corrections: config.corrections.clone(),
     }))
+}
+
+/// Counts the sessions that still have captions or files to finish.
+#[derive(Clone, Default)]
+pub struct Unfinished(Arc<(Mutex<usize>, Condvar)>);
+
+/// One of them, until it is dropped.
+pub struct Running(Unfinished);
+
+impl Unfinished {
+    pub fn add(&self) -> Running {
+        *self.0.0.lock().unwrap() += 1;
+        Running(self.clone())
+    }
+
+    /// Returns whether all of them finished in time.
+    pub fn wait(&self, timeout: Duration) -> bool {
+        let count = self.0.0.lock().unwrap();
+        let waited = self
+            .0
+            .1
+            .wait_timeout_while(count, timeout, |count| *count > 0);
+        !waited.unwrap().1.timed_out()
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        *self.0.0.0.lock().unwrap() -= 1;
+        self.0.0.1.notify_all();
+    }
 }
 
 /// Listens until `stop` is set. Blocks, so run it on its own thread.
@@ -127,4 +159,28 @@ fn forward(recorder: &mut Recorder, event: Event, started: Instant, emit: Emit) 
     }
     emit(event);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+
+    use super::*;
+
+    #[test]
+    fn waits_until_every_session_has_finished() {
+        let unfinished = Unfinished::default();
+        assert!(unfinished.wait(Duration::ZERO));
+        let first = unfinished.add();
+        let second = unfinished.add();
+        drop(first);
+        assert!(!unfinished.wait(Duration::from_millis(20)));
+        let began = Instant::now();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            drop(second);
+        });
+        assert!(unfinished.wait(Duration::from_secs(10)));
+        assert!(began.elapsed() >= Duration::from_millis(100));
+    }
 }

@@ -21,7 +21,7 @@ use crate::llm::{Client, Endpoint, Provider};
 use crate::recorder::RecordOptions;
 use crate::relay::Relay;
 use crate::sensitivity::Sensitivity;
-use crate::session::EngineKind;
+use crate::session::{EngineKind, Unfinished};
 use crate::settings::{self, Settings};
 use crate::{
     captions, commands, dictation, language, login, model, overlay, quit, shortcuts, tray, typing,
@@ -35,6 +35,8 @@ pub struct State {
     pub llm: Client,
     /// Stop flag of the running session.
     pub session: Mutex<Option<Arc<AtomicBool>>>,
+    /// Sessions that have not finished yet, which includes one that was told to stop.
+    pub unfinished: Unfinished,
     pub history: History,
     /// Cancel flag of the running model download.
     pub download: Mutex<Option<Arc<AtomicBool>>>,
@@ -71,6 +73,7 @@ impl State {
             data,
             llm: Client::new()?,
             session: Mutex::default(),
+            unfinished: Unfinished::default(),
             history: History::default(),
             record: Mutex::default(),
             translating: Semaphore::new(TRANSLATIONS),

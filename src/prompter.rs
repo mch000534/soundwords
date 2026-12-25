@@ -47,6 +47,17 @@ pub enum Subtitles {
     Both,
 }
 
+/// What the teleprompter is drawn in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Colors {
+    /// The app's own dark green.
+    #[default]
+    Green,
+    /// Black, white and gray only, for a beam splitter that would throw any color into the camera.
+    Mono,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Options {
@@ -61,6 +72,7 @@ pub struct Options {
     pub margin: f64,
     /// Whether the lines are centred, rather than start at the left.
     pub centered: bool,
+    pub colors: Colors,
     /// Marks the line to read.
     pub guide: bool,
     /// How far down the window that line is, as a percentage of its height, before any mirroring.
@@ -94,6 +106,7 @@ impl Default for Options {
             size: 56.0,
             margin: 10.0,
             centered: false,
+            colors: Colors::default(),
             guide: true,
             guide_at: 35.0,
             flip_vertical: false,
@@ -544,7 +557,9 @@ pub fn preview(app: &AppHandle, on: bool) -> Result<()> {
 
 fn show_preview(app: &AppHandle, always: bool) {
     let state = app.state::<State>();
-    let on = always || state.settings().prompter.preview;
+    let options = state.settings().prompter;
+    // The camera picture is in color, so in black and white it is only there to set the camera up.
+    let on = always || options.preview && options.colors != Colors::Mono;
     if let Some(open) = &*state.prompter.camera.lock().unwrap() {
         open.camera.show(on);
     }

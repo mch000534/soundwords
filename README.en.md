@@ -234,7 +234,7 @@ This is separate from **Save the original**, which puts recordings and TXT files
 3. Choose how it scrolls and press **Start**:
    - **Follow my voice** listens to you, and keeps the sentence you are reading at the guide.
    - **Fixed speed** scrolls by a number of characters a minute, also backwards, and does not use the microphone.
-4. To read higher or lower on the screen, drag the guide up or down. Its place is remembered. The text size, side margins and centered text are under **Display & Recording**.
+4. To read higher or lower on the screen, drag the guide up or down. Its place is remembered. The colors, text size, side margins and centered text are under **Display & Recording**.
 
 While following your voice, it deals with differences from the script like this:
 
@@ -260,7 +260,7 @@ When it is unsure, it does not move. You can scroll or click a sentence at any t
 - The sound of the video comes straight from the microphone, without microphone sensitivity or voice isolation.
 - If the app ends unexpectedly, the video lacks a few seconds at most.
 
-**Beam splitters**: the text can be flipped vertically and horizontally.
+**Beam splitters**: the text can be flipped vertically and horizontally. Choose **Black, white and gray** under Colors to use no color at all, so that none is reflected into the camera. The camera picture is then hidden while you read (filming goes on). The buttons in the window’s title bar keep their colors; full screen hides them.
 
 | Key | Action |
 |-----|--------|

@@ -562,6 +562,7 @@ function showOptions() {
   const root = document.documentElement.style;
   root.setProperty('--size', `${options.size}px`);
   root.setProperty('--margin', `${options.margin}%`);
+  document.body.dataset.colors = options.colors;
   $('script').classList.toggle('centered', options.centered);
   $('guide').hidden = !options.guide;
   placeGuide();

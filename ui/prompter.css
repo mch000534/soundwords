@@ -17,6 +17,26 @@
   --added: #9db8ff;
 }
 
+/* No color anywhere: a beam splitter throws it into the camera. The marks still differ by their lines and
+   brackets. The filter catches what is not drawn with these, such as emoji. */
+body[data-colors="mono"] {
+  --page: #000;
+  --card: #1c1c1c;
+  --line: #3d3d3d;
+  --text: #d4d4d4;
+  --dim: #a8a8a8;
+  --control: rgb(255 255 255 / 0.14);
+  --accent: #e6e6e6;
+  --fill: #e6e6e6;
+  --on-fill: #000;
+  --danger: #fff;
+  --now: #fff;
+  --skipped: #a8a8a8;
+  --reworded: #d4d4d4;
+  --added: #bcbcbc;
+  filter: grayscale(1);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -101,6 +121,11 @@ body {
   -webkit-text-stroke: 0.028em currentColor;
   text-decoration: underline solid 0.05em;
   text-underline-offset: 0.2em;
+}
+
+/* Without yellow, the line to read is the only pure white one, and the only one with a thick line. */
+body[data-colors="mono"] :is(.current .rest, #legend .current) {
+  text-decoration-thickness: 0.1em;
 }
 
 .skipped {
@@ -452,4 +477,14 @@ button.asking {
   #bar {
     transition: none;
   }
+}
+
+/* What is red elsewhere: it says so in words as well. */
+body[data-colors="mono"] :is(#message.error, #state > #recording:not(.waiting), button.asking) {
+  background: #e6e6e6;
+  color: #000;
+}
+
+body[data-colors="mono"].taping #stage::after {
+  border-color: #8a8a8a;
 }

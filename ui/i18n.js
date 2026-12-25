@@ -406,6 +406,11 @@ const ENGLISH = {
   '開始前倒數 3 秒': 'Count down 3 seconds',
   '上下反轉': 'Flip vertically',
   '左右反轉': 'Flip horizontally',
+  '配色': 'Colors',
+  '墨綠': 'Dark green',
+  '黑白灰': 'Black, white and gray',
+  '「黑白灰」不使用任何彩色，避免分光鏡把顏色反射入鏡頭。朗讀時亦不顯示鏡頭畫面。':
+    'Black, white and gray uses no color at all, so that a beam splitter throws none into the camera. The camera picture is also hidden while you read.',
   '保持在其他視窗上面': 'Keep on top of other windows',
   '顯示加插的內容': 'Show what I add',
   '已講': 'Read',

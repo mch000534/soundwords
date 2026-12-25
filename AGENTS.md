@@ -119,7 +119,7 @@ The interface is in Traditional Chinese and English, independent of the caption 
 
 ### Looks
 
-The windows use the landing page's colors, defined in `ui/theme.css` (the teleprompter is always dark and has its own values in `prompter.css`). `ui/fonts/hand.woff2` is 辰宇落雁體 for the panel titles and the status in the settings window, with only the printable ASCII characters and theirs in Chinese. A new title or status needs it made again, as described for the landing page's copy below. Never embolden it. Solid red means recording or destroying; `--tone` is only for decoration.
+The windows use the landing page's colors, defined in `ui/theme.css` (the teleprompter is always dark and has its own values in `prompter.css`; its `mono` colors must stay free of any color, for use in front of a camera). `ui/fonts/hand.woff2` is 辰宇落雁體 for the panel titles and the status in the settings window, with only the printable ASCII characters and theirs in Chinese. A new title or status needs it made again, as described for the landing page's copy below. Never embolden it. Solid red means recording or destroying; `--tone` is only for decoration.
 
 ## Landing page
 

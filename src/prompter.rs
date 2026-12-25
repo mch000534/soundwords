@@ -59,6 +59,8 @@ pub struct Options {
     pub size: f64,
     /// At each side, as a percentage of the window's width.
     pub margin: f64,
+    /// Whether the lines are centred, rather than start at the left.
+    pub centered: bool,
     /// Marks the line to read.
     pub guide: bool,
     /// How far down the window that line is, as a percentage of its height, before any mirroring.
@@ -91,6 +93,7 @@ impl Default for Options {
             countdown: true,
             size: 56.0,
             margin: 10.0,
+            centered: false,
             guide: true,
             guide_at: 35.0,
             flip_vertical: false,
@@ -657,6 +660,8 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
             )?;
             let mut result = Ok(());
             let mut rolling = false;
+            // Samples still to come from before the film.
+            let mut early = 0;
             while !stop.load(Ordering::Relaxed) && result.is_ok() {
                 for order in inbox.try_iter() {
                     match order {
@@ -671,11 +676,15 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
                         let first = take.recorder.is_none();
                         roll(&app, rolling, take.begin()?)?;
                         if first {
-                            // The film begins only now, and what was heard meanwhile is not in it.
+                            // The film begins only now, and what was heard until then is not in it.
                             capture.read()?;
+                            early = capture.delay();
                         }
                     }
-                    take.push(&capture.read()?)?;
+                    let samples = capture.read()?;
+                    let skipped = early.min(samples.len());
+                    early -= skipped;
+                    take.push(&samples[skipped..])?;
                     take.poll()
                 })();
                 if take.changed() {

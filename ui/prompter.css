@@ -68,6 +68,10 @@ body {
   will-change: transform;
 }
 
+#script.centered {
+  text-align: center;
+}
+
 #script p {
   margin: 0 0 0.6em;
 }

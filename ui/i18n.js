@@ -399,6 +399,7 @@ const ENGLISH = {
   '離開全螢幕': 'Leave Full Screen',
   '字體大小': 'Text size',
   '左右邊距': 'Side margins',
+  '文字靠中對齊': 'Center the text',
   '視線引導線': 'Reading guide',
   '引導線高度': 'Height of the guide',
   '上下拖曳引導線，就可以調整它的高度。': 'Drag the guide up or down to change its height.',

@@ -562,6 +562,7 @@ function showOptions() {
   const root = document.documentElement.style;
   root.setProperty('--size', `${options.size}px`);
   root.setProperty('--margin', `${options.margin}%`);
+  $('script').classList.toggle('centered', options.centered);
   $('guide').hidden = !options.guide;
   placeGuide();
   $('mirror').classList.toggle('vertical', options.flip_vertical);

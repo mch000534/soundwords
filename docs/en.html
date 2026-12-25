@@ -5,7 +5,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SoundWords: speech to text for Cantonese</title>
-    <meta name="description" content="You speak, it writes. A macOS app made for Cantonese: live captions, voice input and file transcription, all recognized on your Mac, with translation into any language by your own LLM." />
+    <meta name="description" content="You speak, it writes. A macOS app made for Cantonese: live captions, voice input, file transcription and a teleprompter, all recognized on your Mac, with translation into any language by your own LLM." />
     <meta property="og:title" content="SoundWords (有聲有字)" />
     <meta property="og:description" content="You speak, it writes. A speech-to-text app for macOS, made for Cantonese." />
     <link rel="icon" href="icon.png" />
@@ -50,7 +50,7 @@
         </h1>
 
         <div class="intro">
-          <p><strong>You speak, it writes.</strong>SoundWords (<span lang="yue-Hant-HK">有聲有字</span>, “with sound, with words”) is a speech-to-text app for macOS, made for Cantonese. It does live captions, voice input and file transcription on your Mac, and your own LLM can translate them into any language.</p>
+          <p><strong>You speak, it writes.</strong>SoundWords (<span lang="yue-Hant-HK">有聲有字</span>, “with sound, with words”) is a speech-to-text app for macOS, made for Cantonese. It does live captions, voice input and file transcription, and has a teleprompter, all on your Mac, and your own LLM can translate them into any language.</p>
           <div class="get">
             <button class="hear" id="hear" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>Hear the name
@@ -120,6 +120,27 @@
 <i>00:00:05,130 --&gt; 00:00:08,810</i>
 第一，字幕可以放喺左邊或者右邊</figure>
         </section>
+
+        <section class="feature">
+          <div>
+            <h3>A teleprompter that follows you</h3>
+            <p>Your script scrolls along as you speak. Reword a line, add something, skip ahead or say it again, and it finds its place.</p>
+            <p class="fine">What you say never leaves your Mac. It can record at the same time and write SRT subtitles.</p>
+          </div>
+          <figure class="demo prompter" aria-label="Example of the teleprompter">
+            <dl>
+              <dt>Read: “Thank you all for coming.”</dt>
+              <dd lang="yue-Hant-HK">多謝大家今日嚟到。</dd>
+              <dt>Skipped: “First, meet our team.”</dt>
+              <dd lang="yue-Hant-HK" class="skipped">首先介紹下我哋嘅團隊。</dd>
+              <dt>Reading now: “Today we introduce three new features.”</dt>
+              <dd lang="yue-Hant-HK" class="now">今日會介紹三個新功能。</dd>
+              <dt>Next: “The first is the teleprompter.”</dt>
+              <dd lang="yue-Hant-HK">第一個，就係提詞器。</dd>
+            </dl>
+            <p>You say: “Today I’ll tell you about three new features” <span lang="yue-Hant-HK">（今日會同大家講三個新功能）</span></p>
+          </figure>
+        </section>
       </div>
 
       <section class="translate" id="translate">
@@ -176,6 +197,14 @@
           <div>
             <dt>A tone for every occasion</dt>
             <dd>Meetings, emails and films each have their own prompt. Change them, or add your own.</dd>
+          </div>
+          <div>
+            <dt>History</dt>
+            <dd>Want to keep earlier captions? Turn it on to search, edit, summarize or export them. It is off by default, and old records are deleted automatically.</dd>
+          </div>
+          <div>
+            <dt>Global keyboard shortcuts</dt>
+            <dd>Start listening or switch what is shown from any app, with keys you can change.</dd>
           </div>
         </dl>
       </section>

@@ -5,7 +5,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>有聲有字：廣東話語音轉文字</title>
-    <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄，語音辨識全部喺你部 Mac 度做，仲可以用你自己嘅 LLM 譯做任何語言。" />
+    <meta name="description" content="你講，佢寫。專為廣東話而設嘅 macOS App：即時字幕、語音輸入、檔案轉錄、提詞器，語音辨識全部喺你部 Mac 度做，仲可以用你自己嘅 LLM 譯做任何語言。" />
     <meta property="og:title" content="有聲有字" />
     <meta property="og:description" content="你講，佢寫。專為廣東話而設嘅 macOS 語音轉文字 App。" />
     <link rel="icon" href="icon.png" />
@@ -50,7 +50,7 @@
         </h1>
 
         <div class="intro">
-          <p><strong>你講，佢寫。</strong>專為廣東話而設嘅 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄，都喺你部 Mac 度聽。仲可以接你自己嘅 LLM，想譯做咩語言都得。</p>
+          <p><strong>你講，佢寫。</strong>專為廣東話而設嘅 macOS 語音轉文字 App。即時字幕、語音輸入、檔案轉錄、提詞器，都喺你部 Mac 度聽。仲可以接你自己嘅 LLM，想譯做咩語言都得。</p>
           <div class="get">
             <button class="hear" id="hear" type="button" hidden>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>聽下點讀
@@ -120,6 +120,27 @@
 <i>00:00:05,130 --&gt; 00:00:08,810</i>
 第一，字幕可以放喺左邊或者右邊</figure>
         </section>
+
+        <section class="feature">
+          <div>
+            <h3>照稿講，畫面會跟住你</h3>
+            <p>開咗提詞器，你講到邊，份稿就捲到邊。用咗第二個字眼、加多兩句、跳過或者返轉頭再講，佢都跟得返。</p>
+            <p class="fine">你講嘅嘢唔會離開部 Mac。可以一路講一路錄音，順手出埋 SRT 字幕。</p>
+          </div>
+          <figure class="demo prompter" aria-label="提詞器示範">
+            <dl>
+              <dt>講咗</dt>
+              <dd>多謝大家今日嚟到。</dd>
+              <dt>跳過咗</dt>
+              <dd class="skipped">首先介紹下我哋嘅團隊。</dd>
+              <dt>講緊</dt>
+              <dd class="now">今日會介紹三個新功能。</dd>
+              <dt>跟住</dt>
+              <dd>第一個，就係提詞器。</dd>
+            </dl>
+            <p>你講：「今日會同大家講三個新功能」</p>
+          </figure>
+        </section>
       </div>
 
       <section class="translate" id="translate">
@@ -176,6 +197,14 @@
           <div>
             <dt>唔同場合，唔同語氣</dt>
             <dd>開會、寫電郵、睇戲，各有各嘅提示詞，自己加減都得。</dd>
+          </div>
+          <div>
+            <dt>收音紀錄</dt>
+            <dd>想留低之前嘅字幕？開咗之後可以搵返、執字、做總結，或者匯出。預設係熄咗，過期會自動刪除。</dd>
+          </div>
+          <div>
+            <dt>全域快捷鍵</dt>
+            <dd>喺邊個 App 都可以一撳就開始收音、轉顯示內容，組合鍵任你改。</dd>
           </div>
         </dl>
       </section>

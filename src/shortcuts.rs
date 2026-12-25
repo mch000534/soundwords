@@ -17,6 +17,7 @@ pub struct Shortcuts {
     pub display: Option<String>,
     pub unlock: Option<String>,
     pub settings: Option<String>,
+    pub prompter: Option<String>,
 }
 
 impl Default for Shortcuts {
@@ -28,6 +29,7 @@ impl Default for Shortcuts {
             display: keys("KeyD"),
             unlock: keys("KeyM"),
             settings: keys("KeyS"),
+            prompter: keys("KeyP"),
         }
     }
 }
@@ -40,6 +42,7 @@ impl Shortcuts {
             ("next-display", &self.display),
             ("unlock", &self.unlock),
             ("settings", &self.settings),
+            ("prompter", &self.prompter),
         ]
         .into_iter()
         .filter_map(|(action, keys)| Some((action, keys.as_deref()?)))
@@ -113,7 +116,7 @@ mod tests {
             .collect();
         ids.sort();
         ids.dedup();
-        assert_eq!(ids.len(), 4);
+        assert_eq!(ids.len(), 5);
     }
 
     #[test]
@@ -121,6 +124,6 @@ mod tests {
         let shortcuts: Shortcuts = serde_json::from_str(r#"{"listen":null}"#).unwrap();
         assert_eq!(shortcuts.listen, None);
         assert_eq!(shortcuts.display, Shortcuts::default().display);
-        assert_eq!(shortcuts.actions().count(), 3);
+        assert_eq!(shortcuts.actions().count(), 4);
     }
 }

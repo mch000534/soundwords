@@ -360,7 +360,7 @@ nav div a:hover {
   overflow: visible;
 }
 
-/* The three things it does. */
+/* What it does. */
 .feature {
   display: grid;
   grid-template-columns: 5fr 7fr;
@@ -449,6 +449,44 @@ nav div a:hover {
 .srt i {
   color: var(--green);
   font-style: normal;
+}
+
+.prompter {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.prompter dl {
+  margin: 0;
+}
+
+.prompter dt {
+  color: #a9c4b8;
+  font-size: 14px;
+}
+
+.prompter dd {
+  margin: 0 0 14px;
+  font-size: clamp(18px, 2.2vw, 23px);
+  line-height: 1.45;
+}
+
+.prompter .skipped {
+  color: #ffb27d;
+  text-decoration: line-through;
+}
+
+.prompter .now {
+  font-size: clamp(23px, 3.2vw, 34px);
+  font-weight: 700;
+}
+
+.prompter p {
+  margin-top: 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgb(255 255 255 / 0.2);
+  color: #ffe08a;
+  font-size: 16px;
 }
 
 /* One sentence in many languages */

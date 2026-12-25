@@ -20,8 +20,12 @@ unsafe extern "C" {
     fn microphone_access() -> bool;
 }
 
-/// Silence that lets the recognizer finalize; without further audio it would wait forever.
+/// Silence that lets the recognizer finalize; without further audio it would wait forever. How much it
+/// needs varies.
 const FLUSH: [i16; SAMPLE_RATE as usize / 2] = [0; SAMPLE_RATE as usize / 2];
+
+/// How long to wait for the recognizer to finalize before giving it more of `FLUSH`.
+const NUDGE: Duration = Duration::from_millis(250);
 
 /// Ends a caption in noise that the voice detector mistakes for speech.
 const STALE: Duration = Duration::from_millis(1500);
@@ -66,6 +70,8 @@ extern "C" fn on_event(context: *mut c_void, kind: i32, text: *const c_char) {
 struct Request {
     split: usize,
     made: Instant,
+    /// When it was last given `FLUSH`.
+    flushed: Instant,
     /// Made for `Engine::cut`.
     cut: bool,
     /// Audio recorded since. The recognizer drops a word it is halfway through when it
@@ -138,6 +144,7 @@ impl Apple {
         self.request = Some(Request {
             split: self.splitter.audio().len(),
             made: Instant::now(),
+            flushed: Instant::now(),
             cut,
             held: Vec::new(),
         });
@@ -217,9 +224,12 @@ impl Engine for Apple {
                 return;
             }
         }
-        if let Some(request) = &self.request {
+        if let Some(request) = &mut self.request {
             if request.made.elapsed() > STALE {
                 self.answer_request(emit);
+            } else if request.flushed.elapsed() > NUDGE {
+                request.flushed = Instant::now();
+                self.send(&FLUSH);
             }
             return;
         }

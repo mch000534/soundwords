@@ -160,6 +160,7 @@ function showListening() {
 }
 
 function showRecording() {
+  showRecordOptions();
   $('save-audio').checked = settings.save_audio;
   $('save-text').checked = settings.save_text;
   setText($('recordings-path'), settings.recordings_dir || '預設（應用程式資料夾）');
@@ -697,6 +698,8 @@ function showLanguage() {
   showConflicts();
   showRecent();
   showFiles();
+  resetRecordDelete();
+  loadRecords();
   loadMicrophones();
   loadFonts();
 }
@@ -1121,7 +1124,7 @@ async function loadFonts() {
   fillSelect($('translation-font'), fontGroups(fonts), settings.style.translationFont);
 }
 
-// Not before files.js is there as well.
+// Not before the other scripts are there as well.
 addEventListener('DOMContentLoaded', async () => {
   const state = await invoke('snapshot');
   settings = state.settings;
@@ -1136,5 +1139,5 @@ addEventListener('DOMContentLoaded', async () => {
   showAll();
   pauseShortcuts(false);
   showLevel();
-  await Promise.all([showRecent(), loadFiles(), loadMicrophones(), loadFonts(), loadProvider()]);
+  await Promise.all([showRecent(), loadFiles(), loadRecords(), loadMicrophones(), loadFonts(), loadProvider()]);
 });

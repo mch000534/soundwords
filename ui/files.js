@@ -104,18 +104,31 @@ function showFiles() {
   }
 }
 
-function lineCell(id, index, original, text) {
+/** `command` saves what the user changes. */
+function lineCell(command, id, index, original, text) {
   const cell = document.createElement('textarea');
   cell.rows = 1;
   cell.value = text;
   cell.spellcheck = false;
   cell.setAttribute('aria-label', t(original ? '原文' : '譯文'));
-  cell.addEventListener('change', () => invoke('edit_file', { id, index, original, text: cell.value }));
+  cell.addEventListener('change', () => invoke(command, { id, index, original, text: cell.value }));
   return cell;
 }
 
 const clock = (seconds) =>
   [seconds / 3600, (seconds / 60) % 60, seconds % 60].map((part) => String(Math.floor(part)).padStart(2, '0')).join(':');
+
+function lineRow(command, id, index, line, translated) {
+  const row = document.createElement('div');
+  row.className = 'line';
+  const time = document.createElement('time');
+  time.textContent = clock(line.start);
+  const cells = document.createElement('div');
+  cells.append(lineCell(command, id, index, true, line.text));
+  if (translated) cells.append(lineCell(command, id, index, false, line.translation));
+  row.append(time, cells);
+  return row;
+}
 
 async function openFile(id) {
   const outcome = await invoke('file_outcome', { id });
@@ -128,17 +141,7 @@ async function openFile(id) {
   $('file-summary').value = outcome.summary;
   const translated = outcome.lines.some((line) => line.translation);
   $('file-lines').replaceChildren(
-    ...outcome.lines.map((line, index) => {
-      const row = document.createElement('div');
-      row.className = 'line';
-      const time = document.createElement('time');
-      time.textContent = clock(line.start);
-      const cells = document.createElement('div');
-      cells.append(lineCell(id, index, true, line.text));
-      if (translated) cells.append(lineCell(id, index, false, line.translation));
-      row.append(time, cells);
-      return row;
-    }),
+    ...outcome.lines.map((line, index) => lineRow('edit_file', id, index, line, translated)),
   );
   $('file-result').hidden = false;
   showFiles();

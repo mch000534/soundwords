@@ -144,10 +144,12 @@ impl Qwen {
         } else {
             self.decode(end)?
         };
+        let (start, stop) = self.splitter.span(end);
         self.splitter.split(end);
         self.decoded = 0;
         self.text.clear();
         if !text.is_empty() {
+            emit(Event::Span(start, stop));
             emit(Event::Final(text));
         }
         Ok(())

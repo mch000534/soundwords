@@ -151,6 +151,7 @@ pub fn sync(app: &AppHandle) {
         _ if dictating => t("語音輸入中", "Voice input"),
         (true, RecordOptions { audio: true, .. }) => t("錄音中", "Recording"),
         (true, RecordOptions { text: true, .. }) => t("記錄中", "Saving text"),
+        (true, _) if state.settings().records.keep => t("記錄中", "Saving text"),
         _ => "",
     }));
     let _ = tray.listen.set_text(if listening {

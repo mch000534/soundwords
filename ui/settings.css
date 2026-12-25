@@ -378,7 +378,8 @@ textarea {
   outline: 2px solid var(--accent);
 }
 
-#file-empty {
+#file-empty,
+#record-empty {
   margin: 0;
   padding: 34px 14px;
   color: var(--dim);
@@ -428,6 +429,34 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.file .words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row.end {
+  justify-content: flex-end;
+}
+
+.row.end > button {
+  flex: none;
+}
+
+#record-result .group:first-child {
+  justify-content: flex-start;
+}
+
+#record-list:not(:empty),
+#record-empty {
+  border-top: 1px solid var(--line);
+}
+
+#record-list:not(:empty) {
+  max-height: 330px;
+  overflow-y: auto;
+}
+
 .file small.error {
   color: var(--danger);
 }
@@ -444,20 +473,23 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-#file-summary-row {
+#file-summary-row,
+#record-summary-row {
   display: grid;
   gap: 6px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
 
-#file-summary {
+#file-summary,
+#record-summary {
   width: 100%;
   max-width: none;
   min-height: 180px;
 }
 
-#file-lines {
+#file-lines,
+#record-lines {
   max-height: 420px;
   padding: 6px 0;
   overflow-y: auto;

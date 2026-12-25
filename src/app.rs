@@ -19,6 +19,7 @@ use crate::jobs::{self, Jobs};
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Provider};
 use crate::recorder::RecordOptions;
+use crate::records::{self, Records};
 use crate::relay::Relay;
 use crate::sensitivity::Sensitivity;
 use crate::session::{EngineKind, Unfinished};
@@ -50,6 +51,7 @@ pub struct State {
     pub dictation: Dictation,
     pub update: Mutex<updates::Found>,
     pub jobs: Jobs,
+    pub records: Records,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
     /// Where to join the captions that were started last.
@@ -74,6 +76,7 @@ impl State {
             sensitivity,
             relay: Mutex::default(),
             settings: Mutex::new(settings),
+            records: Records::new(data.join("records")),
             data,
             llm: Client::new()?,
             session: Mutex::default(),
@@ -321,6 +324,13 @@ pub fn run() {
             commands::file_outcome,
             commands::edit_file,
             commands::save_files,
+            commands::records,
+            commands::record_outcome,
+            commands::edit_record,
+            commands::delete_records,
+            commands::copy_record,
+            commands::export_record,
+            commands::summarize_record,
         ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
@@ -337,6 +347,7 @@ pub fn run() {
             }
             quit::watch(app.handle());
             updates::watch(app.handle());
+            records::watch(app.handle());
             // The settings window applies them again once it can show an error.
             let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings());
             Ok(())

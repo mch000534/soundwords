@@ -72,6 +72,10 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 `media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
 
+### Records
+
+`records.rs` keeps the captions of each session, if the user wants that: one file per session in `records/`, to which every caption, translation and change is added as a line of JSON, so that a crash loses nothing that was finished. `Event::Span` comes right before each `Event::Final` and says when it was spoken. Never keep what was dictated, in either mode (`Heard::dictated` in `captions.rs`). A translation can arrive after its record was deleted, and must not bring it back. `ui/records.js` shows a record that is still growing, so it changes the lines in place rather than drawing them again.
+
 ### Translation
 
 `llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
@@ -96,8 +100,8 @@ Redirects are refused on purpose, since following one could send the API key els
 The interface is in Traditional Chinese and English, independent of the caption and translation languages.
 
 - Rust: wrap every user-visible string in `language::t("中文", "English")`.
-- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts (`settings.js`, `files.js`), use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
-- `tests/language.rs` fails when a Chinese string in the HTML, `settings.js` or `files.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
+- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts (`settings.js`, `files.js`, `records.js`), use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
+- `tests/language.rs` fails when a Chinese string in the HTML, `settings.js`, `files.js` or `records.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
 - Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
 
 ## Landing page

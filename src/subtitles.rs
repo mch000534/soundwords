@@ -267,6 +267,15 @@ pub fn transcript(lines: &[Line]) -> String {
     file
 }
 
+/// A summary to save, which says where it comes from, as others may get to read it without knowing.
+pub fn signed(summary: &str) -> String {
+    let origin = t(
+        "由 AI 根據自動轉錄產生，可能有錯。",
+        "Written by AI from an automatic transcript. It may contain mistakes.",
+    );
+    format!("{}\n\n---\n\n{origin}\n", summary.trim_end())
+}
+
 /// The files to save for one recording.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Output {

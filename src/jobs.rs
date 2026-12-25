@@ -7,20 +7,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use anyhow::{Result, anyhow, ensure};
-use objc2::MainThreadMarker;
-use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
-use objc2_foundation::{NSString, NSURL};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::State;
 use crate::digest::{self, Llm};
+use crate::files::choose_folder;
 use crate::language::t;
 use crate::llm::Client;
 use crate::model;
 use crate::session::EngineKind;
 use crate::settings::Settings;
-use crate::subtitles::{Content, Line, Output, Translated, srt, transcript};
+use crate::subtitles::{Content, Line, Output, Translated, signed, srt, transcript};
 use crate::transcribe::{Control, Step, Task, transcribe};
 
 /// What the user wants from their files.
@@ -118,8 +116,8 @@ pub struct Jobs(Mutex<List>);
 /// What came out of a file, for the user to check and change.
 #[derive(Serialize)]
 pub struct Outcome {
-    lines: Vec<Line>,
-    summary: String,
+    pub lines: Vec<Line>,
+    pub summary: String,
 }
 
 impl Jobs {
@@ -221,12 +219,7 @@ impl Job {
             files.push((label, "srt", srt(&self.lines, content)));
         }
         if options.summary && self.shown.summarized {
-            // Others may get to read it without knowing where it comes from.
-            let origin = t(
-                "由 AI 根據自動轉錄產生，可能有錯。",
-                "Written by AI from an automatic transcript. It may contain mistakes.",
-            );
-            let text = format!("{}\n\n---\n\n{origin}\n", self.summary.trim_end());
+            let text = signed(&self.summary);
             files.push((t(" 總結", " summary"), "md", text));
         }
         Output { files }
@@ -349,20 +342,7 @@ pub fn choose_and_save(app: &AppHandle) -> Result<usize> {
     let Some(first) = app.state::<State>().jobs.unsaved() else {
         return Ok(0);
     };
-    let mtm = MainThreadMarker::new().expect("panels are only shown on the main thread");
-    let panel = NSOpenPanel::openPanel(mtm);
-    panel.setCanChooseFiles(false);
-    panel.setCanChooseDirectories(true);
-    panel.setCanCreateDirectories(true);
-    panel.setPrompt(Some(&NSString::from_str(t("儲存到這裡", "Save Here"))));
-    if let Some(folder) = first.parent() {
-        let folder = NSString::from_str(&folder.to_string_lossy());
-        panel.setDirectoryURL(Some(&NSURL::fileURLWithPath(&folder)));
-    }
-    if panel.runModal() != NSModalResponseOK {
-        return Ok(0);
-    }
-    match panel.URL().and_then(|url| url.to_file_path()) {
+    match choose_folder(first.parent()) {
         Some(folder) => save(app, &folder),
         None => Ok(0),
     }

@@ -327,6 +327,37 @@ const ENGLISH = {
   '已儲存到所選的資料夾。同名的檔案不會被覆寫，新檔案會加上編號。':
     'Saved to the folder you chose. Existing files are never replaced; new ones get a number instead.',
 
+  // Records
+  '收音紀錄': 'History',
+  '保存收音紀錄': 'Keep a history of captions',
+  '自動刪除': 'Delete automatically',
+  '7 天後': 'After 7 days',
+  '30 天後': 'After 30 days',
+  '90 天後': 'After 90 days',
+  '一年後': 'After a year',
+  '不自動刪除': 'Never',
+  '預設關閉。開啟後，每次收音的原文、譯文和時間都會留在這部 Mac，不包括聲音，也不包括語音輸入的內容。每小時會檢查並刪除過期的紀錄；關閉後，已有的紀錄仍會保留到期滿或你刪除為止。':
+    'Off by default. When on, the text, translation and times of your captions are kept on this Mac, without the sound and without what you say for voice input. Records that are too old are deleted within the hour. When you turn this off, earlier records stay until they are too old or you delete them.',
+  '記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「記錄中」。':
+    'Before you keep what other people say, tell them and get their consent; in some places the law requires it. Meanwhile, “Saving text” shows next to the menu bar icon.',
+  '搜尋': 'Search',
+  '原文、譯文或總結': 'Original, translation or summary',
+  '還未有紀錄。開啟「保存收音紀錄」後，每次收音的文字會在這裡出現。':
+    'Nothing yet. Turn on Keep a history of captions, and the text of each session appears here.',
+  '找不到相符的紀錄。': 'No matching records.',
+  '全部刪除': 'Delete All',
+  '確定刪除所有紀錄？': 'Delete all records?',
+  '複製文字': 'Copy Text',
+  '已複製': 'Copied',
+  '產生總結': 'Summarize',
+  '重新總結': 'Summarize Again',
+  '匯出格式': 'Export format',
+  '譯文字幕（.srt）': 'Translated subtitles (.srt)',
+  '雙語字幕（.srt）': 'Bilingual subtitles (.srt)',
+  '匯出…': 'Export…',
+  '按一下文字就可以修改，修改會自動保存。按「產生總結」時，才會把這個紀錄的原文、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商。':
+    'Click any text to change it; changes are kept automatically. Only when you press Summarize are the original text of this record, your dictionary and your system prompt sent to the provider chosen under LLM.',
+
   // Caption window
   '字幕': 'Captions',
   '拖曳字幕到想放的位置': 'Drag the captions to where you want them',

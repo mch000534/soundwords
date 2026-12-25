@@ -18,6 +18,7 @@ Up to v0.7.0 it was called 即時字幕 (Cantonese Captions). When updating, qui
 - **Global keyboard shortcuts**: start listening, switch what is shown, move the captions or open the settings from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
+- **History (optional)**: keep the text, translation and times of each session, to search, edit, summarize or export as TXT and SRT later. Off by default.
 
 ## Requirements
 
@@ -215,6 +216,15 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 - If the translation or summary fails, you can still save the transcript and subtitles, or press **Try Again** to do only what is missing.
 - It does not tell speakers apart.
 
+### History
+
+1. Under **History** in the settings, turn on **Keep a history of captions** and choose when records are deleted. Get people's consent before you keep what they say.
+2. Every session then becomes a record. Each sentence is written as soon as it ends, so an unexpected quit does not lose the earlier ones.
+3. Search originals, translations and summaries. Press **View** to open a record, and click any text to change it.
+4. Copy the text, have it summarized, or export a transcript (TXT), original, translated or bilingual subtitles (SRT) or the summary. Exporting never replaces a file.
+
+This is separate from **Save the original**, which puts recordings and TXT files in a folder of your choice, for you to manage.
+
 ## Data and privacy
 
 | Data | Location |
@@ -236,6 +246,7 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 - Files are transcribed on your Mac. Only if you choose translated subtitles or a summary is the **text** of the transcript sent to the LLM provider you chose, with your dictionary and your system prompt. The file and its sound are never sent.
 - Get people's consent before translating or summarizing what they say, as it is sent to the LLM provider.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
+- **History** is off by default. When on, the text, translation and times of every caption are kept in unencrypted text files in `~/Library/Application Support/local.st.captions/records/`, which only your macOS account can read. Neither the sound nor what you dictate with voice input is kept. Records are deleted after 30 days (you can choose from 7 days to a year, or never), and you can delete one or all of them at any time. Only when you press **Summarize** are the original text of that record, your dictionary and your system prompt sent to your LLM provider.
 - Transcripts hold only the original text, not translations.
 
 If the settings file cannot be read, it is renamed to `settings.corrupt.json` and the defaults are used.
@@ -277,6 +288,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |
+| `src/records.rs` | The history of captions: keeping, searching, editing, exporting and expiry |
 | `src/recorder.rs`, `settings.rs`, `fonts.rs` | Saving the original, settings and Keychain, font list |
 | `swift/AppleSpeech.swift`, `FileSpeech.swift`, `MediaFile.swift` | Bridges to Apple's Speech framework and AVFoundation, compiled by `build.rs` |
 | `ui/` | Settings and caption windows (HTML, CSS and JavaScript, with no build step) |

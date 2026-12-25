@@ -24,6 +24,7 @@ mod overlay;
 mod quit;
 pub mod qwen;
 pub mod recorder;
+mod records;
 pub mod relay;
 pub mod sensitivity;
 pub mod session;

@@ -9,6 +9,8 @@ pub enum Event {
     Inaudible,
     /// The caption being spoken right now; replaces the previous partial.
     Partial(String),
+    /// When the caption that finishes next was spoken, in samples since the engine began to listen.
+    Span(usize, usize),
     /// The finished caption.
     Final(String),
     /// The engine cannot continue.

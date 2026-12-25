@@ -20,8 +20,9 @@ use crate::model::Downloaded;
 use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
+use crate::subtitles::transcript;
 use crate::{
-    captions, dictation, login, model, overlay, recorder, shortcuts, tray, typing, updates,
+    captions, dictation, login, model, overlay, recorder, records, shortcuts, tray, typing, updates,
 };
 
 type Reply<T> = Result<T, String>;
@@ -486,4 +487,51 @@ pub fn edit_file(app: AppHandle, id: u64, index: Option<usize>, original: bool, 
 #[tauri::command]
 pub fn save_files(app: AppHandle) -> Reply<usize> {
     jobs::choose_and_save(&app).map_err(explain)
+}
+
+/// The records that contain `query`, or all if it is empty.
+#[tauri::command(async)]
+pub fn records(app: AppHandle, query: String) -> Vec<records::Shown> {
+    app.state::<State>().records.list(&query)
+}
+
+#[tauri::command(async)]
+pub fn record_outcome(app: AppHandle, id: u64) -> Option<Outcome> {
+    app.state::<State>().records.outcome(id)
+}
+
+/// Changes the original or the translation of a line, or without `index`, the summary.
+#[tauri::command]
+pub fn edit_record(
+    app: AppHandle,
+    id: u64,
+    index: Option<usize>,
+    original: bool,
+    text: String,
+) -> Reply<()> {
+    records::edit(&app, id, index, original, text).map_err(explain)
+}
+
+/// Deletes one record, or without `id`, all of them.
+#[tauri::command]
+pub fn delete_records(app: AppHandle, id: Option<u64>) -> Reply<()> {
+    records::delete(&app, id).map_err(explain)
+}
+
+#[tauri::command]
+pub fn copy_record(app: AppHandle, id: u64) {
+    if let Some(outcome) = app.state::<State>().records.outcome(id) {
+        typing::copy(&transcript(&outcome.lines));
+    }
+}
+
+/// Returns whether the user went ahead.
+#[tauri::command]
+pub fn export_record(app: AppHandle, id: u64, format: records::Format) -> Reply<bool> {
+    records::export(&app, id, format).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn summarize_record(app: AppHandle, id: u64) -> Reply<()> {
+    records::summarize(&app, id).map_err(explain)
 }

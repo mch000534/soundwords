@@ -9,11 +9,12 @@ use tauri::{AppHandle, Emitter, Manager};
 
 use crate::app::{self, Notice, State};
 use crate::audio::Source;
-use crate::engine::Event;
+use crate::engine::{Event, SAMPLE_RATE};
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
 use crate::model;
 use crate::recorder::{self, RecordOptions};
+use crate::records;
 use crate::relay::Relay;
 use crate::session::{self, Config, EngineKind};
 use crate::settings::{Display, Settings};
@@ -94,7 +95,11 @@ pub fn start(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || {
         let state = app.state::<State>();
+        let record = state.records.begin();
         let mut heard = Heard {
+            record,
+            span: (0, 0),
+            unrecorded: false,
             id: state.next_caption(),
             since: Instant::now(),
             relay: config.relay.clone(),
@@ -104,6 +109,8 @@ pub fn start(app: &AppHandle) {
         if let Err(error) = result {
             app::notify_error(&app, &error);
         }
+        state.records.end(record);
+        records::changed(&app);
         // Before anything that needs the main thread, which may be waiting for this.
         drop(unfinished);
         let mut session = state.session.lock().unwrap();
@@ -134,6 +141,12 @@ pub fn stop(app: &AppHandle) {
 
 /// The caption that is being heard.
 struct Heard {
+    /// Where to keep it, if the user wants that.
+    record: u64,
+    /// See `Event::Span`.
+    span: (usize, usize),
+    /// Whether keeping it has failed.
+    unrecorded: bool,
     id: u64,
     /// When the one before it ended.
     since: Instant,
@@ -145,6 +158,11 @@ impl Heard {
     /// Whether it can have something that was dictated without AI mode, which must stay on this Mac.
     fn confidential(&self, state: &State) -> bool {
         self.relay.confidential() || self.microphone && state.dictation.overheard(self.since)
+    }
+
+    /// Whether it can have something that was dictated, which is not part of the conversation.
+    fn dictated(&self, state: &State) -> bool {
+        self.relay.dictated() || self.microphone && state.dictation.dictated(self.since)
     }
 }
 
@@ -193,6 +211,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
                 },
             );
         }
+        Event::Span(start, end) => heard.span = (start, end),
         Event::Final(text) => {
             let translator = translator(&state).filter(|_| !heard.confidential(&state));
             let translating = translator.is_some();
@@ -205,8 +224,18 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
                     translating,
                 },
             );
+            let keep = state.settings().records.keep && !heard.dictated(&state);
+            let record = keep.then_some(heard.record);
+            if let Some(record) = record {
+                let seconds = |samples: usize| samples as f64 / f64::from(SAMPLE_RATE);
+                let span = (seconds(heard.span.0), seconds(heard.span.1));
+                let added = state.records.add(record, id, span, &text);
+                records::report(app, &mut heard.unrecorded, added);
+                records::changed(app);
+            }
             if let Some((endpoint, guide)) = translator {
-                tauri::async_runtime::spawn(translate(app.clone(), id, endpoint, guide, text));
+                let caption = (id, record);
+                tauri::async_runtime::spawn(translate(app.clone(), caption, endpoint, guide, text));
             }
             heard.id = state.next_caption();
             heard.since = Instant::now();
@@ -230,7 +259,14 @@ fn outdated(id: u64, current: u64, latest: usize) -> bool {
     current.saturating_sub(id) > latest as u64
 }
 
-async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, source: String) {
+/// Also keeps the translation if the caption is in a record.
+async fn translate(
+    app: AppHandle,
+    (id, record): (u64, Option<u64>),
+    endpoint: Endpoint,
+    guide: Guide,
+    source: String,
+) {
     let state = app.state::<State>();
     // Fast speech and a slow model must not pile up requests, each of which costs money.
     let _turn = state.translating.acquire().await;
@@ -282,6 +318,11 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
                     finished: true,
                 },
             );
+            if let Some(record) = record {
+                // If that fails, keeping the captions does as well, which is reported.
+                let _ = state.records.translated(record, id, &translation);
+                records::changed(&app);
+            }
             let exchange = Exchange {
                 source,
                 translation,

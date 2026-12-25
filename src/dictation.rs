@@ -144,18 +144,37 @@ pub struct Recent {
     pub text: String,
 }
 
-/// When the user dictated without AI mode, next to captions that may have heard it as well.
+/// When the user dictated, next to captions that may have heard it as well.
 #[derive(Default)]
-struct Confidence {
-    recordings: usize,
+struct Recordings {
+    running: usize,
     ended: Option<Instant>,
+}
+
+impl Recordings {
+    fn count(&mut self, on: bool) {
+        if on {
+            self.running += 1;
+        } else {
+            self.running -= 1;
+            self.ended = Some(Instant::now());
+        }
+    }
+
+    /// Whether a caption that is finished now, and began then, can have heard one of them.
+    fn overlap(&self, since: Instant) -> bool {
+        self.running > 0 || self.ended.is_some_and(|ended| ended + LAG > since)
+    }
 }
 
 #[derive(Default)]
 pub struct Dictation {
     active: Mutex<Option<Active>>,
     recent: Mutex<VecDeque<Recent>>,
-    confidence: Mutex<Confidence>,
+    /// Without AI mode, which nothing outside this Mac may hear.
+    confidential: Mutex<Recordings>,
+    /// In either mode.
+    recordings: Mutex<Recordings>,
     next: AtomicU64,
 }
 
@@ -164,20 +183,21 @@ impl Dictation {
         self.active.lock().unwrap().is_some()
     }
 
-    fn confide(&self, on: bool) {
-        let mut confidence = self.confidence.lock().unwrap();
-        if on {
-            confidence.recordings += 1;
-        } else {
-            confidence.recordings -= 1;
-            confidence.ended = Some(Instant::now());
+    fn recording(&self, mode: Mode, on: bool) {
+        self.recordings.lock().unwrap().count(on);
+        if mode != Mode::Ai {
+            self.confidential.lock().unwrap().count(on);
         }
     }
 
     /// Whether a caption that is finished now, and began then, can have something said in confidence.
     pub fn overheard(&self, since: Instant) -> bool {
-        let confidence = self.confidence.lock().unwrap();
-        confidence.recordings > 0 || confidence.ended.is_some_and(|ended| ended + LAG > since)
+        self.confidential.lock().unwrap().overlap(since)
+    }
+
+    /// Whether it can have anything that was dictated.
+    pub fn dictated(&self, since: Instant) -> bool {
+        self.recordings.lock().unwrap().overlap(since)
     }
 
     pub fn recent(&self) -> Vec<Recent> {
@@ -414,12 +434,9 @@ fn record(
     let relay = state.relay.lock().unwrap().clone();
     let shared = listen_along(&relay, mode, stop, &mut on_speech).transpose();
     let listened = shared.unwrap_or_else(|| {
-        if mode == Mode::Ai {
-            return listen(config, stop, &mut on_speech);
-        }
-        state.dictation.confide(true);
+        state.dictation.recording(mode, true);
         let listened = listen(config, stop, &mut on_speech);
-        state.dictation.confide(false);
+        state.dictation.recording(mode, false);
         listened
     });
     drop(phrases);
@@ -614,7 +631,7 @@ impl Ear {
                 on_speech(Speech::Partial(reason.into()));
                 return Ok(());
             }
-            Event::Inaudible => return Ok(()),
+            Event::Inaudible | Event::Span(..) => return Ok(()),
         }
         self.last = Some(Instant::now());
         Ok(())
@@ -1234,9 +1251,12 @@ mod tests {
         let dictation = Dictation::default();
         let before = Instant::now();
         assert!(!dictation.overheard(before));
-        dictation.confide(true);
+        dictation.recording(Mode::Ai, true);
+        assert!(dictation.dictated(before) && !dictation.overheard(before));
+        dictation.recording(Mode::Ai, false);
+        dictation.recording(Mode::Original, true);
         assert!(dictation.overheard(Instant::now()));
-        dictation.confide(false);
+        dictation.recording(Mode::Original, false);
         assert!(dictation.overheard(before));
         assert!(!dictation.overheard(Instant::now() + LAG));
     }

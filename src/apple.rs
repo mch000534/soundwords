@@ -162,8 +162,12 @@ impl Apple {
         let caption = self.caption();
         self.finalized.clear();
         self.volatile.clear();
+        // At the end, `split` is 0 as there is no next caption.
+        let end = if split == 0 { usize::MAX } else { split };
+        let (start, stop) = self.splitter.span(end);
         self.splitter.split(split);
         if let Some(caption) = caption {
+            emit(Event::Span(start, stop));
             emit(Event::Final(caption));
         }
     }

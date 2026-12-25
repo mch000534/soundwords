@@ -20,6 +20,8 @@ pub struct Relay {
     door: Arc<Mutex<Door>>,
     /// See `confidential`.
     confidential: Arc<AtomicBool>,
+    /// See `dictated`.
+    dictated: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -70,6 +72,11 @@ impl Relay {
     pub fn confidential(&self) -> bool {
         self.confidential.load(Ordering::Relaxed)
     }
+
+    /// The same for anything a guest said.
+    pub fn dictated(&self) -> bool {
+        self.dictated.load(Ordering::Relaxed)
+    }
 }
 
 /// The session's end of the relay.
@@ -118,6 +125,9 @@ impl Host {
         self.relay
             .confidential
             .store(confidential, Ordering::Relaxed);
+        self.relay
+            .dictated
+            .store(guest.is_some(), Ordering::Relaxed);
         if let Some(guest) = guest {
             let _ = guest.events.send(event.clone());
         }
@@ -143,6 +153,7 @@ impl Drop for Host {
     fn drop(&mut self) {
         *self.relay.door.lock().unwrap() = Door::default();
         self.relay.confidential.store(false, Ordering::Relaxed);
+        self.relay.dictated.store(false, Ordering::Relaxed);
     }
 }
 
@@ -207,7 +218,7 @@ mod tests {
         step(&mut host, &mut engine);
         step(&mut host, &mut engine);
         assert!(events.try_recv().is_err(), "the caption from before");
-        assert!(!relay.confidential());
+        assert!(!relay.confidential() && !relay.dictated());
 
         engine.text = "我說".into();
         step(&mut host, &mut engine);
@@ -219,9 +230,10 @@ mod tests {
         step(&mut host, &mut engine);
         step(&mut host, &mut engine);
         assert!(relay.confidential(), "the last caption of the guest");
+        assert!(relay.dictated());
         engine.text = "之後".into();
         step(&mut host, &mut engine);
-        assert!(!relay.confidential());
+        assert!(!relay.confidential() && !relay.dictated());
         assert_eq!(engine.cuts, [EARLY, 0]);
         let heard: Vec<Event> = events.iter().collect();
         assert_eq!(heard.first(), Some(&Event::Partial("我說".into())));

@@ -20,7 +20,7 @@ let elements = [];
 let drawn = [];
 /** The element of what was added before each sentence, by its number. */
 let additions = new Map();
-let status = { phase: 'off', recording: false, view: null };
+let status = { phase: 'off', recording: false, film: 'off', view: null };
 /** The next sentence to read. */
 let current = 0;
 /** Characters in the script, as `speed` counts them. */
@@ -44,7 +44,7 @@ let writing = Promise.resolve();
 
 const following = () => options.follow;
 const active = () => status.phase !== 'off';
-const reading = () => rolling || status.phase === 'listening';
+const reading = () => rolling || status.phase === 'listening' || status.film === 'rolling';
 
 function showMessage(text, isError = false) {
   setText($('message'), text);
@@ -189,7 +189,11 @@ function frame(now) {
     const perSecond = ((options.speed / 60) * end()) / Math.max(1, length);
     offset += ((reverse ? -1 : 1) * perSecond * elapsed) / 1000;
     if (offset <= 0 && reverse) setRolling(false);
-    if (offset >= end() && !reverse) setRolling(false);
+    if (offset >= end() && !reverse) {
+      setRolling(false);
+      // The last words may still have to be said.
+      if (armed) showMessage('講稿已完，仍在錄影。按「結束」儲存影片。');
+    }
     offset = Math.min(Math.max(offset, 0), end());
   } else if (following() && !searching && Math.abs(target - offset) > 0.1) {
     offset += (target - offset) * (1 - Math.exp(-elapsed / EASE));
@@ -301,8 +305,50 @@ $('guide').addEventListener('keydown', (event) => {
 
 function setRolling(on) {
   rolling = on;
-  invoke('keep_awake', { on: on || active() });
+  invoke('keep_awake', { on: on || active() || armed });
   showControls();
+}
+
+// Filming at a fixed speed. While it follows the speaker, the app does that by itself.
+
+/** The camera is on for a film, from the first start until the user ends it. */
+let armed = false;
+/** The camera is being turned on for that; false once the user has changed their mind. */
+let arming = false;
+
+/** Turns the camera on. Returns whether to go on. */
+async function arm() {
+  arming = true;
+  showMessage('正在開啟鏡頭…');
+  showControls();
+  await saveOptionsNow();
+  armed = await attempt(() => invoke('ready_film'));
+  const wanted = arming;
+  arming = false;
+  if (armed) showMessage('');
+  if (armed && !wanted) endFilm();
+  showControls();
+  return armed && wanted;
+}
+
+async function endFilm() {
+  if (!armed) return;
+  armed = false;
+  showMessage('正在儲存影片…');
+  showControls();
+  if (await attempt(() => invoke('stop_film'))) {
+    showMessage('');
+    await showSaved();
+  }
+  invoke('keep_awake', { on: rolling || active() });
+  showCamera();
+}
+
+async function showSaved() {
+  const { saved } = await invoke('prompter');
+  if (!saved.length) return;
+  showMessage(`${t('已儲存 ')}${saved.length > 1 ? `${saved.length}${t(' 個檔案')}` : saved[0]}`);
+  $('reveal').hidden = false;
 }
 
 function stopCounting() {
@@ -336,14 +382,25 @@ function play() {
     return showControls();
   }
   if (!following()) {
-    if (rolling) return setRolling(false);
+    if (reading()) {
+      setRolling(false);
+      if (armed) attempt(() => invoke('film', { on: false }));
+      return;
+    }
     if (!reverse && offset >= end()) offset = 0;
     showMessage('');
-    return countDown(() => setRolling(true));
+    return scroll();
   }
   if (status.phase === 'listening') return invoke('pause_prompter', { on: true });
   if (status.phase === 'paused') return countDown(() => invoke('pause_prompter', { on: false }));
   if (!active()) begin();
+}
+
+async function scroll() {
+  if (options.film && !armed && !(await arm())) return;
+  countDown(async () => {
+    if (!armed || (await attempt(() => invoke('film', { on: true })))) setRolling(true);
+  });
 }
 
 async function begin() {
@@ -356,6 +413,8 @@ async function begin() {
 function stop() {
   stopCounting();
   setRolling(false);
+  arming = false;
+  endFilm();
   if (active()) invoke('stop_prompter');
 }
 
@@ -370,6 +429,8 @@ function restart() {
   }
   stopCounting();
   setRolling(false);
+  arming = false;
+  endFilm();
   forget = true;
   if (!active()) clearMarks();
 }
@@ -391,12 +452,11 @@ async function onStatus(next) {
     stopCounting();
     invoke('keep_awake', { on: rolling });
     if (forget) clearMarks();
-    const { saved } = await invoke('prompter');
-    if (saved.length) {
-      showMessage(`${t('已儲存 ')}${saved.join(t('、'))}`);
-      $('reveal').hidden = false;
-    }
+    showSaved();
+    showCamera();
   }
+  // It has failed, which the app has said.
+  if (armed && next.film === 'off') armed = false;
   if (next.phase === 'paused' && ['loading', 'installing'].includes(before.phase)) {
     countDown(() => invoke('pause_prompter', { on: false }));
   }
@@ -404,29 +464,71 @@ async function onStatus(next) {
     if (next.phase === 'loading') showMessage('正在載入語音模型…');
     else if (next.phase === 'installing') showMessage('正在下載 Apple 的語音模型…');
     else if (active()) showMessage('');
-    showControls();
   }
+  if (next.phase !== before.phase || next.film !== before.film) showControls();
   drawView();
 }
 
+/** How long the recording is, in ms, up to when it went on; and that moment, while it goes on. */
+let taped = 0;
+let tapedFrom;
+
+/** Says whether anything is being recorded, which has to be clear at any moment. */
+function showRecording() {
+  const films = armed || arming || (active() && status.film !== 'off');
+  const records = active() && status.recording;
+  const taping = status.film === 'rolling' || (records && status.phase === 'listening');
+  if (taping && tapedFrom === undefined) tapedFrom = performance.now();
+  if (!taping && tapedFrom !== undefined) {
+    taped += performance.now() - tapedFrom;
+    tapedFrom = undefined;
+  }
+  if (!films && !records) taped = 0;
+  $('recording').hidden = !films && !records;
+  $('recording').classList.toggle('waiting', !taping);
+  $('recording').classList.toggle('ready', !taping && !taped);
+  document.body.classList.toggle('taping', taping);
+  const [now, paused, ready] =
+    films && records
+      ? ['錄影和錄音中', '已暫停錄影和錄音', '準備錄影和錄音']
+      : films
+        ? ['錄影中', '已暫停錄影', '準備錄影']
+        : ['錄音中', '已暫停錄音', '準備錄音'];
+  setText($('recording-kind'), taping ? now : taped ? paused : ready);
+  showTime();
+}
+
+function showTime() {
+  const seconds = Math.floor((taped + (tapedFrom === undefined ? 0 : performance.now() - tapedFrom)) / 1000);
+  const two = (number) => String(number).padStart(2, '0');
+  const hours = Math.floor(seconds / 3600);
+  $('recording-time').textContent = `${hours ? `${hours}:` : ''}${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+}
+setInterval(() => {
+  if (tapedFrom !== undefined) showTime();
+}, 250);
+
 function showControls() {
   document.body.classList.toggle('reading', reading() && $('panel').hidden);
-  const busy = status.phase === 'loading' || status.phase === 'installing';
-  setText($('play'), counting ? '取消倒數' : reading() ? '暫停' : status.phase === 'paused' ? '繼續' : '開始');
+  showRecording();
+  const busy = arming || status.phase === 'loading' || status.phase === 'installing';
+  setText($('play'), counting ? '取消倒數' : reading() ? '暫停' : status.phase === 'paused' || (armed && taped) ? '繼續' : '開始');
   $('play').disabled = busy;
-  $('stop').hidden = !active();
+  $('stop').hidden = !active() && !armed && !arming;
   $('speed-controls').hidden = following();
   $('reverse').setAttribute('aria-pressed', reverse);
-  $('recording').hidden = !(status.recording && status.phase === 'listening');
   $('speed').value = options.speed;
   $('speed-value').textContent = `${options.speed}${t(' 字／分鐘')}`;
   for (const input of document.getElementsByName('follow')) {
     input.checked = (input.value === 'voice') === following();
-    input.disabled = active() || rolling;
+    input.disabled = active() || rolling || armed || arming;
   }
   // They only count from the next start.
   for (const name of ['record', 'subtitles', 'locale', 'other']) {
     document.querySelector(`[data-option="${name}"]`).disabled = active();
+  }
+  for (const name of ['film', 'camera']) {
+    document.querySelector(`[data-option="${name}"]`).disabled = active() || armed || arming;
   }
   $('translate').disabled = active() || translating;
 }
@@ -471,7 +573,9 @@ function showOptions() {
     const format = FORMATS[input.dataset.option];
     if (format) input.nextElementSibling.textContent = format(value);
   }
-  $('subtitles-row').hidden = !options.record;
+  $('subtitles-row').hidden = !options.record && !options.film;
+  $('camera-row').hidden = !options.film;
+  $('preview-row').hidden = !options.film;
   showControls();
 }
 
@@ -509,6 +613,8 @@ for (const input of document.querySelectorAll('[data-option]')) {
     relayout(showOptions);
     if (name === 'show_added') drawView();
     saveOptions();
+    if (name === 'film' && options.film) listCameras();
+    if (['film', 'camera', 'preview'].includes(name)) showCamera();
     if (name === 'other') {
       await saveOptionsNow();
       showTranslation();
@@ -532,10 +638,45 @@ $('reverse').addEventListener('click', () => setReverse(!reverse));
 function setPanel(open) {
   $('panel').hidden = !open;
   $('options').setAttribute('aria-expanded', open);
-  if (open) showTranslation();
+  if (open) {
+    showTranslation();
+    if (options.film) listCameras();
+  }
+  showCamera();
   showControls();
 }
 $('options').addEventListener('click', () => setPanel($('panel').hidden));
+
+/** The last change to the camera, as they have to be made one after another. */
+let changingCamera = Promise.resolve();
+let shownCamera = false;
+
+/** Shows what the camera sees while the user sets it up. */
+function showCamera() {
+  changingCamera = changingCamera.then(async () => {
+    const on = options.film && !$('panel').hidden;
+    if (!on && !shownCamera) return;
+    shownCamera = on;
+    await saveOptionsNow();
+    await attempt(() => invoke('preview_camera', { on }));
+  });
+}
+
+async function listCameras() {
+  const select = document.querySelector('[data-option="camera"]');
+  const cameras = await invoke('cameras');
+  const choices = [['', '預設鏡頭'], ...cameras.map(({ id, name }) => [id, name])];
+  if (!choices.some(([id]) => id === options.camera)) choices.push([options.camera, '找不到之前所選的鏡頭']);
+  select.replaceChildren(
+    ...choices.map(([id, name]) => {
+      const choice = document.createElement('option');
+      choice.value = id;
+      setText(choice, name);
+      return choice;
+    }),
+  );
+  select.value = options.camera;
+}
 
 let fullScreen = false;
 async function setFullScreen(on) {

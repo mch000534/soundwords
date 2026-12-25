@@ -52,6 +52,7 @@ fn main() {
             "swift/Quit.swift",
             "swift/Activate.swift",
             "swift/LoginItem.swift",
+            "swift/Camera.swift",
         ])
         .status()
         .unwrap();
@@ -70,12 +71,14 @@ fn main() {
     println!("cargo:rerun-if-changed=swift/Quit.swift");
     println!("cargo:rerun-if-changed=swift/Activate.swift");
     println!("cargo:rerun-if-changed=swift/LoginItem.swift");
+    println!("cargo:rerun-if-changed=swift/Camera.swift");
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
     println!("cargo:rustc-link-lib=static=apple_speech");
     println!("cargo:rustc-link-lib=framework=Speech");
     println!("cargo:rustc-link-lib=framework=AVFoundation");
     println!("cargo:rustc-link-lib=framework=CoreMedia");
+    println!("cargo:rustc-link-lib=framework=CoreVideo");
     println!("cargo:rustc-link-lib=framework=CoreAudio");
     println!("cargo:rustc-link-lib=framework=AppKit");
     println!("cargo:rustc-link-lib=framework=Carbon");

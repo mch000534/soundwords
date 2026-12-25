@@ -6,12 +6,12 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Program, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Error, Result, bail, ensure};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
 use objc2_foundation::NSString;
@@ -20,13 +20,14 @@ use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 
 use crate::app::{self, State};
 use crate::audio::{Capture, Source};
+use crate::camera::{self, Camera};
 use crate::corrections::Corrections;
 use crate::digest::{self, Llm};
 use crate::engine::{Engine, Event, SAMPLE_RATE};
 use crate::files::create_private;
 use crate::language::t;
 use crate::llm::{Client, Guide};
-use crate::recorder::{RecordOptions, Recorder};
+use crate::recorder::{self, RecordOptions, Recorder};
 use crate::session::{self, Config, EngineKind};
 use crate::subtitles::{self, Content, Line, Word, spread, srt};
 use crate::tracker::{Reading, Sentence, Tracker, View, sentences};
@@ -70,6 +71,12 @@ pub struct Options {
     pub on_top: bool,
     pub record: bool,
     pub subtitles: Subtitles,
+    /// Whether to film whoever reads, at a fixed speed as well.
+    pub film: bool,
+    /// The ID of the camera to do that with; empty for the default one.
+    pub camera: String,
+    /// Whether to show what it sees while it films.
+    pub preview: bool,
     /// The language to listen for, which only Apple's engine has to know.
     pub locale: String,
     /// The other language that sentences may be said in; empty for none.
@@ -92,6 +99,9 @@ impl Default for Options {
             on_top: false,
             record: false,
             subtitles: Subtitles::default(),
+            film: false,
+            camera: String::new(),
+            preview: true,
             locale: "zh-HK".into(),
             other: String::new(),
         }
@@ -110,11 +120,23 @@ pub enum Phase {
     Listening,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Film {
+    #[default]
+    Off,
+    Opening,
+    /// The camera is on, but nothing is kept.
+    Ready,
+    Rolling,
+}
+
 /// What the window is told each time something changes.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Status {
     phase: Phase,
     recording: bool,
+    film: Film,
     /// Stays after the end, to show what was skipped.
     view: Option<View>,
 }
@@ -129,6 +151,13 @@ struct Running {
     orders: Sender<Order>,
 }
 
+struct OpenCamera {
+    camera: Camera,
+    /// What the user chose, and which time a camera was turned on this is.
+    id: String,
+    number: u64,
+}
+
 #[derive(Default)]
 pub struct Prompter {
     running: Mutex<Option<Running>>,
@@ -136,6 +165,10 @@ pub struct Prompter {
     /// The files of the last recording.
     saved: Mutex<Vec<PathBuf>>,
     translating: AtomicBool,
+    /// Wait for it only on threads that nothing waits for, as a camera takes seconds to turn on.
+    camera: Mutex<Option<OpenCamera>>,
+    /// Whether a take needs the camera, rather than only the preview.
+    filming: AtomicBool,
     /// Keeps the display on.
     awake: Mutex<Option<Child>>,
 }
@@ -149,6 +182,11 @@ impl Prompter {
     pub fn recording(&self) -> bool {
         let status = self.status.lock().unwrap();
         status.recording && status.phase != Phase::Off
+    }
+
+    /// Whether it films right now.
+    pub fn filming(&self) -> bool {
+        self.status.lock().unwrap().film == Film::Rolling
     }
 
     fn order(&self, order: Order) {
@@ -183,6 +221,7 @@ pub fn open(app: &AppHandle) -> Result<()> {
             .always_on_top(app.state::<State>().settings().prompter.on_top)
             .build()?,
     };
+    camera::set_window(window.ns_window()?);
     window.show()?;
     window.set_focus()?;
     unsafe { come_forward() }
@@ -193,6 +232,18 @@ pub fn open(app: &AppHandle) -> Result<()> {
 pub fn closed(app: &AppHandle) {
     stop(app);
     keep_awake(app, false);
+    let state = app.state::<State>();
+    // One that follows the speaker sees to its own film.
+    if !state.prompter.busy() {
+        let unfinished = state.unfinished.add();
+        let app = app.clone();
+        thread::spawn(move || {
+            if let Err(error) = stop_film(&app) {
+                app::notify_error(&app, &error);
+            }
+            drop(unfinished);
+        });
+    }
 }
 
 fn script_path(data: &Path) -> PathBuf {
@@ -368,17 +419,159 @@ fn change(app: &AppHandle, change: impl FnOnce(&mut Status)) {
     let state = app.state::<State>();
     let (before, after) = {
         let mut status = state.prompter.status.lock().unwrap();
-        let before = status.phase;
+        let before = (status.phase, status.film);
         change(&mut status);
         // While holding the lock, so that the window hears of changes in order.
         let _ = app.emit_to(LABEL, "prompter", &*status);
-        (before, status.phase)
+        (before, (status.phase, status.film))
     };
     if before != after {
         // Without waiting for the main thread, which may be waiting for the recording to be finished.
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || tray::sync(&handle));
     }
+}
+
+fn set_film(app: &AppHandle, film: Film) {
+    change(app, |status| status.film = film);
+}
+
+/// Turns the chosen camera on, unless it is.
+fn open_camera(app: &AppHandle) -> Result<()> {
+    static OPENED: AtomicU64 = AtomicU64::new(0);
+    let state = app.state::<State>();
+    let mut open = state.prompter.camera.lock().unwrap();
+    let settings = state.settings();
+    let id = settings.prompter.camera;
+    if open
+        .as_ref()
+        .is_some_and(|open| open.id == id || open.camera.filming())
+    {
+        return Ok(());
+    }
+    // Two at once could be more than the Mac can take.
+    *open = None;
+    set_film(app, Film::Opening);
+    let number = OPENED.fetch_add(1, Ordering::Relaxed);
+    let handle = app.clone();
+    let camera = (|| {
+        camera::ensure_allowed()?;
+        ensure!(apple::request_microphone(), session::no_microphone());
+        Camera::open(&id, settings.microphone.as_deref(), move |reason| {
+            let app = handle.clone();
+            thread::spawn(move || camera_failed(&app, number, reason));
+        })
+    })();
+    set_film(
+        app,
+        if camera.is_ok() {
+            Film::Ready
+        } else {
+            Film::Off
+        },
+    );
+    *open = Some(OpenCamera {
+        camera: camera?,
+        id,
+        number,
+    });
+    Ok(())
+}
+
+fn camera_failed(app: &AppHandle, number: u64, reason: String) {
+    let state = app.state::<State>();
+    let film = {
+        let mut open = state.prompter.camera.lock().unwrap();
+        let Some(mut failed) = open.take_if(|open| open.number == number) else {
+            return;
+        };
+        failed.camera.finish()
+    };
+    let error = Error::msg(reason).context(t(
+        "鏡頭停止了，錄影已結束。已拍攝的部分會保留。",
+        "The camera stopped, which ended the video. What was filmed is kept.",
+    ));
+    app::notify_error(app, &error);
+    match film {
+        Ok(film) => state.prompter.saved.lock().unwrap().extend(film),
+        Err(error) => app::notify_error(app, &error),
+    }
+    state.prompter.filming.store(false, Ordering::Relaxed);
+    set_film(app, Film::Off);
+}
+
+/// Films, or pauses the film. Without a camera, as after a failure, it does nothing.
+fn roll(app: &AppHandle, on: bool, base: &Path) -> Result<()> {
+    let state = app.state::<State>();
+    let mut open = state.prompter.camera.lock().unwrap();
+    let Some(open) = &mut *open else {
+        return Ok(());
+    };
+    // Not `with_extension`, which would take part of a name with a dot in it.
+    let mut path = base.as_os_str().to_owned();
+    path.push(".mp4");
+    open.camera.roll(on, Path::new(&path))?;
+    set_film(app, if on { Film::Rolling } else { Film::Ready });
+    Ok(())
+}
+
+/// Turns the camera off, and adds the film to the files that were saved.
+fn close_camera(app: &AppHandle) -> Result<()> {
+    let state = app.state::<State>();
+    let film = {
+        let mut open = state.prompter.camera.lock().unwrap();
+        open.take()
+            .map_or(Ok(None), |mut open| open.camera.finish())
+    };
+    state.prompter.filming.store(false, Ordering::Relaxed);
+    state.prompter.saved.lock().unwrap().extend(film?);
+    Ok(())
+}
+
+/// Shows what the camera sees while the user sets it up. A take keeps it on for itself.
+pub fn preview(app: &AppHandle, on: bool) -> Result<()> {
+    let state = app.state::<State>();
+    if on || state.prompter.filming.load(Ordering::Relaxed) {
+        open_camera(app)?;
+        show_preview(app, on);
+        return Ok(());
+    }
+    stop_film(app)
+}
+
+fn show_preview(app: &AppHandle, always: bool) {
+    let state = app.state::<State>();
+    let on = always || state.settings().prompter.preview;
+    if let Some(open) = &*state.prompter.camera.lock().unwrap() {
+        open.camera.show(on);
+    }
+}
+
+/// Gets the camera ready to film while the window scrolls at a fixed speed.
+pub fn ready_film(app: &AppHandle) -> Result<()> {
+    let state = app.state::<State>();
+    state.prompter.saved.lock().unwrap().clear();
+    state.prompter.filming.store(true, Ordering::Relaxed);
+    open_camera(app).inspect_err(|_| state.prompter.filming.store(false, Ordering::Relaxed))?;
+    show_preview(app, false);
+    Ok(())
+}
+
+/// Films while the window scrolls at a fixed speed, or pauses.
+pub fn film(app: &AppHandle, on: bool) -> Result<()> {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let folder = recorder::directory(&state.data, settings.recordings_dir.as_deref());
+    roll(app, on, &recorder::base(&folder)?)
+}
+
+/// Ends that film.
+pub fn stop_film(app: &AppHandle) -> Result<()> {
+    let result = close_camera(app);
+    if status(app).film != Film::Off {
+        set_film(app, Film::Off);
+    }
+    result
 }
 
 /// Gets ready to follow the speaker from a sentence on, and then waits in `Phase::Paused`.
@@ -423,10 +616,15 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
     // Both would write down the same words, and two models at once can be too much.
     captions::stop(app);
     state.prompter.saved.lock().unwrap().clear();
+    state
+        .prompter
+        .filming
+        .store(options.film, Ordering::Relaxed);
     change(app, |status| {
         *status = Status {
             phase: Phase::Loading,
             recording: options.record,
+            film: status.film,
             view: None,
         };
     });
@@ -438,13 +636,19 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
             let mut tracker = Tracker::new(&script, &translations)?;
             tracker.seek(from);
             ensure!(apple::request_microphone(), session::no_microphone());
+            if options.film {
+                open_camera(&app)?;
+                show_preview(&app, false);
+            }
             let mut take = Take::new(
                 session::engine(&config)?,
                 tracker,
                 script,
-                options
-                    .record
-                    .then(|| (config.recordings_dir.clone(), options.subtitles)),
+                (options.record || options.film).then(|| Keep {
+                    folder: config.recordings_dir.clone(),
+                    audio: options.record,
+                    subtitles: options.subtitles,
+                }),
             );
             let mut capture = Capture::open(
                 config.source,
@@ -452,6 +656,7 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
                 &config.sensitivity,
             )?;
             let mut result = Ok(());
+            let mut rolling = false;
             while !stop.load(Ordering::Relaxed) && result.is_ok() {
                 for order in inbox.try_iter() {
                     match order {
@@ -460,6 +665,16 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
                     }
                 }
                 result = (|| {
+                    let listening = options.film && take.phase == Phase::Listening;
+                    if listening != rolling {
+                        rolling = listening;
+                        let first = take.recorder.is_none();
+                        roll(&app, rolling, take.begin()?)?;
+                        if first {
+                            // The film begins only now, and what was heard meanwhile is not in it.
+                            capture.read()?;
+                        }
+                    }
                     take.push(&capture.read()?)?;
                     take.poll()
                 })();
@@ -468,18 +683,26 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
                 }
             }
             drop(capture);
+            if let Err(error) = close_camera(&app) {
+                app::notify_error(&app, &error);
+            }
             // Even after a failure, to keep what has been recorded.
             let files = take.finish(|take| show(&app, take));
             result.and(files)
         })();
+        // If it did not get that far.
+        let _ = close_camera(&app);
         // Before anything that needs the main thread, which may be waiting for this.
         drop(unfinished);
         *state.prompter.running.lock().unwrap() = None;
         match result {
-            Ok(files) => *state.prompter.saved.lock().unwrap() = files,
+            Ok(files) => state.prompter.saved.lock().unwrap().extend(files),
             Err(error) => app::notify_error(&app, &error),
         }
-        change(&app, |status| status.phase = Phase::Off);
+        change(&app, |status| {
+            status.phase = Phase::Off;
+            status.film = Film::Off;
+        });
     });
     Ok(())
 }
@@ -550,13 +773,21 @@ pub fn keep_awake(app: &AppHandle, on: bool) {
     }
 }
 
+/// What to keep of a take. The film is not its concern, apart from the name.
+pub struct Keep {
+    folder: PathBuf,
+    audio: bool,
+    subtitles: Subtitles,
+}
+
 /// One time that the script is read, from start to stop.
 pub struct Take {
     engine: Box<dyn Engine>,
     pub tracker: Tracker,
     script: Vec<Sentence>,
-    /// Where to keep the recording, if the user wants one, and which subtitles.
-    keep: Option<(PathBuf, Subtitles)>,
+    keep: Option<Keep>,
+    /// The path of its files, without an extension.
+    base: PathBuf,
     recorder: Option<Recorder>,
     phase: Phase,
     changed: bool,
@@ -617,13 +848,14 @@ impl Take {
         engine: Box<dyn Engine>,
         tracker: Tracker,
         script: Vec<Sentence>,
-        keep: Option<(PathBuf, Subtitles)>,
+        keep: Option<Keep>,
     ) -> Self {
         Self {
             engine,
             tracker,
             script,
             keep,
+            base: PathBuf::new(),
             recorder: None,
             phase: Phase::Loading,
             changed: false,
@@ -657,18 +889,25 @@ impl Take {
         self.changed = true;
     }
 
+    /// Starts the files, unless there are none to keep, and returns their path without an extension.
+    fn begin(&mut self) -> Result<&Path> {
+        if let (None, Some(keep)) = (&self.recorder, &self.keep) {
+            self.base = recorder::base(&keep.folder)?;
+            let options = RecordOptions {
+                audio: keep.audio,
+                text: false,
+            };
+            self.recorder = Some(Recorder::start_at(&self.base, options)?);
+        }
+        Ok(&self.base)
+    }
+
     /// Takes in 16 kHz mono audio.
     pub fn push(&mut self, samples: &[f32]) -> Result<()> {
         if self.phase != Phase::Listening {
             return Ok(());
         }
-        if let (None, Some((folder, _))) = (&self.recorder, &self.keep) {
-            let options = RecordOptions {
-                audio: true,
-                text: false,
-            };
-            self.recorder = Some(Recorder::start(folder, options)?);
-        }
+        self.begin()?;
         if let Some(recorder) = &mut self.recorder {
             recorder.write_audio(samples)?;
         }
@@ -707,24 +946,23 @@ impl Take {
         Ok(())
     }
 
-    /// Writes the subtitles next to the recording, and returns where.
+    /// Writes the subtitles next to the recording or film, and returns where.
     fn write_subtitles(&self) -> Result<Vec<PathBuf>> {
-        let audio = self.recorder.as_ref().and_then(Recorder::wav_path);
-        let (Some(audio), Some((_, which))) = (audio, &self.keep) else {
+        let (Some(_), Some(Keep { subtitles, .. })) = (&self.recorder, &self.keep) else {
             return Ok(Vec::new());
         };
-        let name = audio.file_stem().unwrap_or_default().to_string_lossy();
+        let name = self.base.file_name().unwrap_or_default().to_string_lossy();
         let mut files = Vec::new();
-        if *which != Subtitles::Script {
+        if *subtitles != Subtitles::Script {
             files.push((format!("{name}.srt"), self.heard.spoken()));
         }
-        if *which != Subtitles::Spoken {
+        if *subtitles != Subtitles::Spoken {
             let label = t("講稿", "script");
             let lines = self.heard.script(&self.script);
             files.push((format!("{name}-{label}.srt"), lines));
         }
         let write = |(name, lines): (String, Vec<Line>)| {
-            let path = audio.with_file_name(name);
+            let path = self.base.with_file_name(name);
             replace(&path, srt(&lines, Content::Original).as_bytes())
                 .context(t("無法儲存字幕", "Could not save the subtitles"))?;
             Ok(path)
@@ -803,10 +1041,18 @@ mod tests {
     const SCRIPT: &str = "大家好，歡迎來到發佈會。我們決定將價錢減低一半。多謝大家的支持。";
     const SECOND: usize = SAMPLE_RATE as usize;
 
-    fn take(fake: &Fake, keep: Option<(PathBuf, Subtitles)>) -> Take {
+    fn take(fake: &Fake, keep: Option<Keep>) -> Take {
         let script = sentences(SCRIPT);
         let tracker = Tracker::new(&script, &[]).unwrap();
         Take::new(Box::new(fake.clone()), tracker, script, keep)
+    }
+
+    fn keep(folder: &Path, audio: bool) -> Keep {
+        Keep {
+            folder: folder.to_owned(),
+            audio,
+            subtitles: Subtitles::Both,
+        }
     }
 
     fn folder(name: &str) -> PathBuf {
@@ -829,7 +1075,7 @@ mod tests {
     fn the_recording_and_the_subtitles_share_a_clock() {
         let folder = folder("clock");
         let fake = Fake::default();
-        let mut take = take(&fake, Some((folder.clone(), Subtitles::Both)));
+        let mut take = take(&fake, Some(keep(&folder, true)));
         let second = vec![0.1; SECOND];
         // While it loads, and during the countdown.
         take.push(&second).unwrap();
@@ -872,6 +1118,23 @@ mod tests {
              2\n00:00:06,000 --> 00:00:08,200\n多謝大家的支持。\n\n\
              3\n00:00:09,000 --> 00:00:11,200\n多謝大家的支持。\n\n"
         );
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_film_alone_has_subtitles_of_the_same_name() {
+        let folder = folder("film");
+        let fake = Fake::default();
+        let mut take = take(&fake, Some(keep(&folder, false)));
+        fake.events.borrow_mut().push(Event::Listening);
+        take.poll().unwrap();
+        take.pause(false);
+        let base = take.begin().unwrap().to_owned();
+        take.push(&vec![0.1; SECOND]).unwrap();
+        say(&mut take, &fake, 0, 1, "大家好，歡迎來到發佈會");
+        let files = take.finish(|_| {}).unwrap();
+        assert_eq!(files.len(), 2, "without a WAV: {files:?}");
+        assert_eq!(files[0], base.with_extension("srt"));
         fs::remove_dir_all(folder).unwrap();
     }
 

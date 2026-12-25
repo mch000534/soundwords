@@ -18,7 +18,7 @@ Up to v0.7.0 it was called 即時字幕 (Cantonese Captions). When updating, qui
 - **Global keyboard shortcuts**: start listening, switch what is shown, move the captions, or open the settings or teleprompter from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
-- **Teleprompter**: shows your script and scrolls along as you speak, even if you reword, add, skip or repeat something. It can record at the same time and write SRT subtitles.
+- **Teleprompter**: shows your script and scrolls along as you speak, even if you reword, add, skip or repeat something. It can record sound, film you with the camera (MP4) and write SRT subtitles at the same time.
 - **History (optional)**: keep the text, translation and times of each session, to search, edit, summarize or export as TXT and SRT later. Off by default.
 
 ## Requirements
@@ -252,6 +252,14 @@ When it is unsure, it does not move. You can scroll or click a sentence at any t
 
 **Recording and subtitles** (off by default): turn this on under **Display & Recording** to record (WAV) while it follows your voice, and to get SRT subtitles. They can have what you really said, the wording of the script (more accurate, with only the sentences you read) or both, and go to the folder chosen under **Save Original**. Nothing is recorded during a pause. Sentences you say again are kept, to choose from when editing.
 
+**Filming** (off by default): turn on **Film me while I read** under **Display & Recording** and choose a camera. It works with either way of scrolling. The video is an MP4 of up to 1080p, with sound from the microphone chosen under **Sound**, in the same folder as recordings. While it follows your voice there are SRT subtitles of the same name as well.
+
+- While sound or video is being recorded, the window has a red border, and says so at the top together with the time. During a pause the border goes away and it says that it is paused.
+- Nothing is filmed during a pause, and the video goes straight on after it. At a fixed speed, filming goes on after the script has ended, so that you can say the last words. Press **Stop** to save.
+- The camera picture is reversed like a mirror. You can drag it elsewhere, or hide it while filming. The video itself is not reversed.
+- The sound of the video comes straight from the microphone, without microphone sensitivity or voice isolation.
+- If the app ends unexpectedly, the video lacks a few seconds at most.
+
 **Beam splitters**: the text can be flipped vertically and horizontally.
 
 | Key | Action |
@@ -279,14 +287,14 @@ It uses the microphone and engine chosen under **Sound**. While it follows your 
 
 - Speech is recognized on your Mac. Recordings are never uploaded. The app only contacts GitHub, Hugging Face or PyPI to download models, and asks GitHub once a day whether there is a new version.
 - Checking for a new version only reads public release information. Your settings, content and app version are not sent, but GitHub sees your IP address. Turn it off under **General › Updates** in the settings. The app never downloads or installs a new version by itself.
-- Recordings, transcripts and settings can only be read by your macOS account (file mode `0600`). Some external disks do not support permissions.
-- While a session is being saved, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
+- Recordings, videos, transcripts and settings can only be read by your macOS account (file mode `0600`). Some external disks do not support permissions.
+- While a session is being saved, “Filming”, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.
 - With a custom `http://` address, nothing is encrypted. Use one only on a network you trust.
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with as many earlier captions and their translations as you chose under **Conversation History** (3 by default), your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
 - Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac: even with caption translation on, captions show only the original while you dictate and are not sent. What others say in that time is not translated either.
 - Files are transcribed on your Mac. Only if you choose translated subtitles or a summary is the **text** of the transcript sent to the LLM provider you chose, with your dictionary and your system prompt. The file and its sound are never sent.
-- The teleprompter's script and its translation are kept in `~/Library/Application Support/local.st.captions/`, which only your macOS account can read. While it follows your voice, neither the sound nor the text leaves your Mac, and no sound is saved unless you turn on recording. Only when you press **Translate Script** are the script, your dictionary and your system prompt sent to your LLM provider.
+- The teleprompter's script and its translation are kept in `~/Library/Application Support/local.st.captions/`, which only your macOS account can read. While it follows your voice, neither the sound nor the text leaves your Mac, and no sound is saved unless you turn on recording or filming. The camera is only used while filming, or while **Film me while I read** is on and **Display & Recording** is open; videos are only saved in your folder and never uploaded. Only when you press **Translate Script** are the script, your dictionary and your system prompt sent to your LLM provider.
 - Get people's consent before translating or summarizing what they say, as it is sent to the LLM provider.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - **History** is off by default. When on, the text, translation and times of every caption are kept in unencrypted text files in `~/Library/Application Support/local.st.captions/records/`, which only your macOS account can read. Neither the sound nor what you dictate with voice input is kept. Records are deleted after 30 days (you can choose from 7 days to a year, or never), and you can delete one or all of them at any time. Only when you press **Summarize** are the original text of that record, your dictionary and your system prompt sent to your LLM provider.
@@ -332,6 +340,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |
 | `src/prompter.rs`, `tracker.rs` | The teleprompter: listening, recording and subtitles; comparing speech with the script |
+| `src/camera.rs`, `swift/Camera.swift` | The teleprompter's camera: filming, the camera picture and writing the MP4 |
 | `src/records.rs` | The history of captions: keeping, searching, editing, exporting and expiry |
 | `src/recorder.rs`, `settings.rs`, `fonts.rs` | Saving the original, settings and Keychain, font list |
 | `swift/AppleSpeech.swift`, `FileSpeech.swift`, `MediaFile.swift` | Bridges to Apple's Speech framework and AVFoundation, compiled by `build.rs` |

@@ -145,7 +145,8 @@ pub fn sync(app: &AppHandle) {
     };
     let listening = state.listening();
     let dictating = state.dictation.busy();
-    let prompting = state.prompter.busy();
+    let filming = state.prompter.filming();
+    let prompting = state.prompter.busy() || filming;
     let image = if listening || dictating || prompting {
         include_image!("icons/tray-active.png")
     } else {
@@ -155,6 +156,7 @@ pub fn sync(app: &AppHandle) {
     let record = *state.record.lock().unwrap();
     let _ = tray.icon.set_title(Some(match (listening, record) {
         _ if dictating => t("語音輸入中", "Voice input"),
+        _ if filming => t("錄影中", "Filming"),
         _ if state.prompter.recording() => t("錄音中", "Recording"),
         (true, RecordOptions { audio: true, .. }) => t("錄音中", "Recording"),
         (true, RecordOptions { text: true, .. }) => t("記錄中", "Saving text"),

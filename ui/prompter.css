@@ -218,6 +218,31 @@ body {
   content: "● ";
 }
 
+#recording-time {
+  font-variant-numeric: tabular-nums;
+}
+
+#state > #recording.waiting {
+  background: rgb(40 42 50 / 0.94);
+}
+
+#recording.waiting::before {
+  content: "❚❚ ";
+}
+
+#recording.ready::before {
+  content: "○ ";
+}
+
+/* Seen from the corner of the eye, wherever the words are. */
+.taping #stage::after {
+  position: absolute;
+  inset: 0;
+  border: 5px solid #e03131;
+  pointer-events: none;
+  content: "";
+}
+
 #bar {
   position: absolute;
   right: 12px;

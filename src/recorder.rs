@@ -60,20 +60,12 @@ impl Recorder {
                 finished: false,
             });
         }
-        fs::create_dir_all(directory).context(t(
-            "無法建立原文保存資料夾",
-            "Could not create the recordings folder",
-        ))?;
-        let now = OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc());
-        let stamp = now
-            .format(&format_description::parse_borrowed::<3>(
-                "[year]-[month]-[day]_[hour]-[minute]-[second]",
-            )?)
-            .context(t("無法建立錄音檔名", "Could not name the recording"))?;
-        let base = directory.join(format!(
-            "{stamp}-{}",
-            now.unix_timestamp_nanos() / 1_000_000
-        ));
+        Self::start_at(&base(directory)?, options)
+    }
+
+    /// Writes files with this path, apart from their extensions.
+    pub fn start_at(base: &Path, options: RecordOptions) -> Result<Self> {
+        let now = now();
         let wav_path = options.audio.then(|| base.with_extension("wav"));
         let text_path = options.text.then(|| base.with_extension("txt"));
 
@@ -212,6 +204,28 @@ fn wav_header(data_bytes: u32) -> [u8; 44] {
     header[36..40].copy_from_slice(b"data");
     header[40..44].copy_from_slice(&data_bytes.to_le_bytes());
     header
+}
+
+fn now() -> OffsetDateTime {
+    OffsetDateTime::now_local().unwrap_or_else(|_| OffsetDateTime::now_utc())
+}
+
+/// The path of a new recording, without an extension, in a folder that it creates.
+pub fn base(directory: &Path) -> Result<PathBuf> {
+    fs::create_dir_all(directory).context(t(
+        "無法建立原文保存資料夾",
+        "Could not create the recordings folder",
+    ))?;
+    let now = now();
+    let stamp = now
+        .format(&format_description::parse_borrowed::<3>(
+            "[year]-[month]-[day]_[hour]-[minute]-[second]",
+        )?)
+        .context(t("無法建立錄音檔名", "Could not name the recording"))?;
+    Ok(directory.join(format!(
+        "{stamp}-{}",
+        now.unix_timestamp_nanos() / 1_000_000
+    )))
 }
 
 pub fn directory(data: &Path, custom: Option<&str>) -> PathBuf {

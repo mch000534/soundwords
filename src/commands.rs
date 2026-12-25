@@ -23,8 +23,8 @@ use crate::settings::Settings;
 use crate::subtitles::transcript;
 use crate::tracker::{Sentence, sentences};
 use crate::{
-    captions, dictation, login, model, overlay, prompter, recorder, records, shortcuts, tray,
-    typing, updates,
+    camera, captions, dictation, login, model, overlay, prompter, recorder, records, shortcuts,
+    tray, typing, updates,
 };
 
 type Reply<T> = Result<T, String>;
@@ -619,6 +619,32 @@ pub fn seek_prompter(app: AppHandle, sentence: usize) {
 #[tauri::command]
 pub fn stop_prompter(app: AppHandle) {
     prompter::stop(&app);
+}
+
+#[tauri::command(async)]
+pub fn cameras() -> Vec<camera::Device> {
+    camera::devices()
+}
+
+/// Whether to show what the camera sees while the user sets it up.
+#[tauri::command(async)]
+pub fn preview_camera(app: AppHandle, on: bool) -> Reply<()> {
+    prompter::preview(&app, on).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn ready_film(app: AppHandle) -> Reply<()> {
+    prompter::ready_film(&app).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn film(app: AppHandle, on: bool) -> Reply<()> {
+    prompter::film(&app, on).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn stop_film(app: AppHandle) -> Reply<()> {
+    prompter::stop_film(&app).map_err(explain)
 }
 
 #[tauri::command(async)]

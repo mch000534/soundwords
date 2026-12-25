@@ -1,6 +1,7 @@
 mod app;
 pub mod apple;
 pub mod audio;
+mod camera;
 mod captions;
 mod commands;
 pub mod corrections;

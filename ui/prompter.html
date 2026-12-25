@@ -19,7 +19,7 @@
     </div>
 
     <div id="state" role="status">
-      <span id="recording" hidden>錄音中</span>
+      <span id="recording" hidden><span id="recording-kind"></span> <span id="recording-time"></span></span>
       <span id="message"></span>
       <button id="reveal" hidden>在 Finder 顯示</button>
     </div>
@@ -39,7 +39,7 @@
         <output id="speed-value" for="speed"></output>
       </div>
       <span class="space"></span>
-      <button id="options" aria-expanded="false" aria-controls="panel">顯示與錄音</button>
+      <button id="options" aria-expanded="false" aria-controls="panel">顯示與錄製</button>
       <button id="full-screen">全螢幕</button>
     </div>
 
@@ -92,6 +92,12 @@
       <p class="note">用另一種語言講同一句時，App 會用預先翻譯好的講稿尋找位置。按「翻譯講稿」時，講稿、翻譯詞典和系統提示詞會傳送到你在「LLM」所選的供應商；你說的話只在這部 Mac 處理，不會傳送。</p>
       <p class="note" id="engine-note" hidden>Apple 內置引擎只聽得懂所選的朗讀語言。要中途轉用另一種語言，請在設定的「聲音」改用 Qwen3-ASR 或自選模型。</p>
 
+      <h2>錄影</h2>
+      <label class="row"><span>提詞時錄影</span><input data-option="film" type="checkbox" role="switch" /></label>
+      <label class="row" id="camera-row"><span>鏡頭</span><select data-option="camera"><option value="">預設鏡頭</option></select></label>
+      <label class="row" id="preview-row"><span>錄影時顯示鏡頭畫面</span><input data-option="preview" type="checkbox" role="switch" /></label>
+      <p class="note">預設關閉。兩種捲動方式都可以錄影，連同「聲音」所選咪高峰的聲音存成 MP4，存放位置和錄音相同。暫停期間不會錄影。鏡頭畫面可以拖到其他位置；打開這個面板時會先開啟鏡頭，方便你調整位置，不會儲存。</p>
+
       <h2>錄音</h2>
       <label class="row"><span>跟隨說話時同時錄音</span><input data-option="record" type="checkbox" role="switch" /></label>
       <label class="row" id="subtitles-row">
@@ -102,7 +108,7 @@
           <option value="both">兩者</option>
         </select>
       </label>
-      <p class="note">預設關閉。錄音（WAV）和字幕會存到設定的「保存原文」所選的資料夾。「講稿原文」只包括有講的句子。暫停期間不會錄音，重講的句子會保留。</p>
+      <p class="note">預設關閉。錄音（WAV）和字幕會存到設定的「保存原文」所選的資料夾。跟隨說話時錄音或錄影，都會有字幕。「講稿原文」只包括有講的句子。暫停期間不會錄音，重講的句子會保留。</p>
     </aside>
 
     <div id="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title" hidden>

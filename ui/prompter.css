@@ -60,7 +60,7 @@ body {
 /* Its first line is at the guide when it has not been scrolled; see `line` in prompter.js. */
 #script {
   position: relative;
-  padding: 35vh var(--margin) 65vh;
+  padding: var(--guide) var(--margin) 0;
   font-size: var(--size);
   font-weight: 500;
   line-height: 1.5;
@@ -126,13 +126,29 @@ body {
 
 #guide {
   position: absolute;
-  top: 35vh;
+  top: var(--guide);
   left: 0;
   width: 100%;
   height: calc(var(--size) * 1.5);
   border-block: 1px solid rgb(255 255 255 / 0.16);
   background: rgb(255 255 255 / 0.05);
   pointer-events: none;
+}
+
+/* It lies over the words, so the stage watches the mouse for it. */
+#stage.on-guide,
+#stage.on-guide .sentence {
+  cursor: ns-resize;
+}
+
+.on-guide #guide {
+  border-color: var(--now);
+  background: rgb(255 255 255 / 0.1);
+}
+
+#guide:focus-visible {
+  outline: 2px solid #8fb0ff;
+  outline-offset: -2px;
 }
 
 #guide::before {

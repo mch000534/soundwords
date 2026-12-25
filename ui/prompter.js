@@ -2,8 +2,8 @@ const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 
-/** How far down the window the line to read is; the same as in prompter.css. */
-const GUIDE = 0.35;
+/** How far the mouse has to move before it drags the guide rather than clicks a sentence, in pixels. */
+const DRAG = 4;
 /** How long after the last turn of the wheel the speaker is taken to have found their place, in ms. */
 const SETTLED = 700;
 /** How long the controls stay after the mouse has moved, in ms. */
@@ -234,7 +234,67 @@ $('stage').addEventListener(
 );
 $('script').addEventListener('click', (event) => {
   const sentence = event.target.closest('.sentence');
-  if (sentence) moveTo(Number(sentence.dataset.index));
+  if (sentence && !dragging?.moved) moveTo(Number(sentence.dataset.index));
+});
+
+// The guide
+
+/** The last time the mouse was pressed on the guide: where, and whether it has dragged it since. */
+let dragging;
+
+/** Puts the guide where the user wants it, but on the screen and clear of the controls. */
+function placeGuide() {
+  const room = Math.max(0, innerHeight - lineHeight());
+  const bar = Math.min(room, innerHeight - $('bar').offsetTop);
+  // The controls are not mirrored.
+  const [least, most] = options.flip_vertical ? [bar, room] : [0, room - bar];
+  const top = Math.min(Math.max((options.guide_at / 100) * innerHeight, least), most);
+  document.documentElement.style.setProperty('--guide', `${top}px`);
+  $('guide').setAttribute('aria-valuenow', Math.round((top / innerHeight) * 100));
+  return top;
+}
+
+/** Moves the guide to a distance from the top, before any mirroring. */
+function moveGuide(top) {
+  options.guide_at = (top / innerHeight) * 100;
+  // Not past the end, or it would have to be dragged back from there.
+  options.guide_at = (placeGuide() / innerHeight) * 100;
+}
+
+function onGuide({ clientY }) {
+  if (!options.guide || !elements.length) return false;
+  const { top, bottom } = $('guide').getBoundingClientRect();
+  return clientY >= top && clientY <= bottom;
+}
+
+$('stage').addEventListener('pointerdown', (event) => {
+  dragging = event.button === 0 && onGuide(event) ? { from: event.clientY, top: placeGuide(), held: true } : undefined;
+});
+// Everywhere, as a quick move can leave the stage at once.
+document.addEventListener('pointermove', (event) => {
+  $('stage').classList.toggle('on-guide', dragging?.held || ($('stage').contains(event.target) && onGuide(event)));
+  if (!dragging?.held) return;
+  const by = event.clientY - dragging.from;
+  if (!dragging.moved && Math.abs(by) < DRAG) return;
+  if (!dragging.moved) $('stage').setPointerCapture(event.pointerId);
+  dragging.moved = true;
+  moveGuide(dragging.top + (options.flip_vertical ? -by : by));
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => {
+    if (!dragging?.held) return;
+    dragging.held = false;
+    if (dragging.moved) saveOptions();
+  });
+}
+$('guide').addEventListener('keydown', (event) => {
+  const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+  if (!by || event.metaKey || event.ctrlKey || event.altKey) return;
+  // Otherwise it would go to another sentence as well.
+  event.stopPropagation();
+  event.preventDefault();
+  moveGuide(placeGuide() + ((options.flip_vertical ? -by : by) * innerHeight) / 100);
+  saveOptions();
 });
 
 // Starting and stopping
@@ -401,6 +461,7 @@ function showOptions() {
   root.setProperty('--size', `${options.size}px`);
   root.setProperty('--margin', `${options.margin}%`);
   $('guide').hidden = !options.guide;
+  placeGuide();
   $('mirror').classList.toggle('vertical', options.flip_vertical);
   $('mirror').classList.toggle('horizontal', options.flip_horizontal);
   for (const input of document.querySelectorAll('[data-option]')) {
@@ -652,7 +713,7 @@ document.addEventListener('keydown', (event) => {
   action();
 });
 
-addEventListener('resize', () => relayout(() => {}));
+addEventListener('resize', () => relayout(placeGuide));
 
 listen('prompter', ({ payload }) => onStatus(payload));
 listen('notice', ({ payload }) => {

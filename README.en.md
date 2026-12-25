@@ -234,6 +234,7 @@ This is separate from **Save the original**, which puts recordings and TXT files
 3. Choose how it scrolls and press **Start**:
    - **Follow my voice** listens to you, and keeps the sentence you are reading at the guide.
    - **Fixed speed** scrolls by a number of characters a minute, also backwards, and does not use the microphone.
+4. To read higher or lower on the screen, drag the guide up or down. Its place is remembered.
 
 While following your voice, it deals with differences from the script like this:
 

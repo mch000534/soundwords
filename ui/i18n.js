@@ -400,6 +400,8 @@ const ENGLISH = {
   '字體大小': 'Text size',
   '左右邊距': 'Side margins',
   '視線引導線': 'Reading guide',
+  '引導線高度': 'Height of the guide',
+  '上下拖曳引導線，就可以調整它的高度。': 'Drag the guide up or down to change its height.',
   '開始前倒數 3 秒': 'Count down 3 seconds',
   '上下反轉': 'Flip vertically',
   '左右反轉': 'Flip horizontally',

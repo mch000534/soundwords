@@ -60,6 +60,8 @@ pub struct Options {
     pub margin: f64,
     /// Marks the line to read.
     pub guide: bool,
+    /// How far down the window that line is, as a percentage of its height, before any mirroring.
+    pub guide_at: f64,
     /// For the glass in front of a camera, which shows the screen in reverse.
     pub flip_vertical: bool,
     pub flip_horizontal: bool,
@@ -83,6 +85,7 @@ impl Default for Options {
             size: 56.0,
             margin: 10.0,
             guide: true,
+            guide_at: 35.0,
             flip_vertical: false,
             flip_horizontal: false,
             show_added: true,

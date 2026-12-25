@@ -625,6 +625,10 @@ function showHistory() {
   setText($('history-value'), history ? `${history}${t(' 句')}` : '不參考');
 }
 
+function showBacklog() {
+  setText($('backlog-value'), `${settings.backlog}${t(' 句')}`);
+}
+
 /** Keeps the level meter up to date while it is showing. */
 async function showLevel() {
   if (!document.hidden && $('level').offsetParent) {
@@ -662,6 +666,8 @@ function showAll() {
   $('prompt').value = settings.prompt;
   $('history').value = settings.history;
   showHistory();
+  $('backlog').value = settings.backlog;
+  showBacklog();
   showScenes();
   showRecording();
   showStyle();
@@ -902,6 +908,11 @@ $('scene-restore').addEventListener('click', () => {
 $('history').addEventListener('input', (event) => {
   settings.history = Number(event.target.value);
   showHistory();
+  save();
+});
+$('backlog').addEventListener('input', (event) => {
+  settings.backlog = Number(event.target.value);
+  showBacklog();
   save();
 });
 $('prompt').addEventListener('input', (event) => {

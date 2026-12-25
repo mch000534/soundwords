@@ -79,6 +79,7 @@ pub fn start(app: &AppHandle) {
     let unfinished = state.unfinished.add();
     // The last conversation may have been about something else.
     state.history.clear();
+    state.fell_behind.store(false, Ordering::Relaxed);
     *state.record.lock().unwrap() = config.record;
     *state.relay.lock().unwrap() = config.relay.clone();
     app::listening_changed(app);
@@ -223,10 +224,37 @@ fn translator(state: &State) -> Option<(Endpoint, Guide)> {
     Some((state.endpoint(&settings)?, settings.guide()))
 }
 
+/// Whether a caption had to wait for its translation until `latest` others were finished after it. Those are
+/// what the user wants to read by now. `current` is the one being heard.
+fn outdated(id: u64, current: u64, latest: usize) -> bool {
+    current.saturating_sub(id) > latest as u64
+}
+
 async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, source: String) {
     let state = app.state::<State>();
     // Fast speech and a slow model must not pile up requests, each of which costs money.
     let _turn = state.translating.acquire().await;
+    if outdated(id, state.current_caption(), state.settings().backlog.max(1)) {
+        let _ = app.emit(
+            "translation",
+            Translation {
+                id,
+                text: "",
+                finished: true,
+            },
+        );
+        if !state.fell_behind.swap(true, Ordering::Relaxed) {
+            app::notify(
+                &app,
+                Notice::Info,
+                t(
+                    "LLM 太慢，部分字幕只顯示原文",
+                    "The LLM is too slow, so some captions only show the original",
+                ),
+            );
+        }
+        return;
+    }
     let receiver = endpoint.receiver();
     let history = state
         .history
@@ -271,5 +299,20 @@ async fn translate(app: AppHandle, id: u64, endpoint: Endpoint, guide: Guide, so
             );
             app::notify_error(&app, &error);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_latest_captions_are_worth_the_wait() {
+        // Caption 9 is being heard, so 8, 7 and 6 are the latest that are finished.
+        let kept: Vec<u64> = (1..9).filter(|id| !outdated(*id, 9, 3)).collect();
+        assert_eq!(kept, [6, 7, 8]);
+        assert!(!outdated(8, 9, 1) && outdated(7, 9, 1));
+        // A caption may only get its turn after a new session has begun, or be the first one.
+        assert!(!outdated(1, 1, 1));
     }
 }

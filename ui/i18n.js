@@ -161,6 +161,10 @@ const ENGLISH = {
     'Before translating what other people say, tell them and get their consent, as it is sent to the LLM provider.',
   '開着字幕時，你口述的內容也會顯示在字幕，分享螢幕時請留意；開啟了保存錄音或文字的話，也會一併保存。關閉 AI 模式後，口述期間的字幕只顯示原文，不會傳送去翻譯。':
     'While captions are on, what you dictate also appears in them, so take care when sharing your screen. If you save recordings or text, it is saved too. With AI mode off, captions show only the original while you dictate, and are not sent for translation.',
+  '翻譯追不上時': 'When Translation Falls Behind',
+  '只翻譯最新的': 'Only translate the latest captions',
+  'LLM 比說話慢時，較舊而又未開始翻譯的字幕只會顯示原文，讓譯文追上說話。句數愈少，譯文愈跟得上；愈多，漏譯愈少，但可能較遲出現。':
+    'When the LLM is slower than the speech, older captions still waiting to be translated only show the original, so that translations catch up. Fewer captions keep translations closer to the speech; more leave fewer untranslated, but they may appear later.',
   '系統提示詞': 'System Prompt',
   '歷史對話': 'Conversation History',
   '參考之前的字幕': 'Refer to earlier captions',

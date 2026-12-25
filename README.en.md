@@ -329,7 +329,7 @@ Check that the app is turned on in System Settings › Privacy & Security › Ac
 Check that **Show** is not set to **Original**, and that the provider has an API key and a model.
 
 **Translations are slow**
-Switch to a faster model, and compare times with **Test Translation**.
+Switch to a faster model, and compare times with **Test Translation**. If the LLM cannot keep up with the speech, the app only translates the latest 3 captions and shows just the original of older ones still waiting. Change the number (1 to 20) under **Translation › When Translation Falls Behind**.
 
 **Cannot reach an LLM server on the local network**
 Check the server address, and make sure the app is allowed in System Settings › Privacy & Security › Local Network.

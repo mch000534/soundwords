@@ -184,6 +184,17 @@
             <p class="note">也可以更正聽錯的中文名，例如「陳志明 → 陳智明」。兩邊字數相同，而且有相同的字，原文字幕和語音輸入也會一併更正。</p>
             <p class="note">匯出的 CSV 檔案只包含填好的詞語，可用 Numbers 或 Excel 編輯。匯入會加到現有詞典，不會清空原有詞語。</p>
         </section>
+        <h2>翻譯追不上時</h2>
+        <section>
+          <div class="row">
+            <label for="backlog">只翻譯最新的</label>
+            <div class="group">
+              <input id="backlog" type="range" min="1" max="20" step="1" aria-describedby="backlog-note" />
+              <output id="backlog-value" for="backlog"></output>
+            </div>
+          </div>
+          <p class="note" id="backlog-note">LLM 比說話慢時，較舊而又未開始翻譯的字幕只會顯示原文，讓譯文追上說話。句數愈少，譯文愈跟得上；愈多，漏譯愈少，但可能較遲出現。</p>
+        </section>
         </div>
         <p class="aside">字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。</p>
       </div>

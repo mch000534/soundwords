@@ -146,6 +146,8 @@ pub struct Settings {
     pub target: String,
     /// How many earlier captions the LLM gets to see.
     pub history: usize,
+    /// How many of the latest captions still get translated when the LLM cannot keep up.
+    pub backlog: usize,
     /// The user's own additions to every system prompt, whatever the scene.
     pub prompt: String,
     /// `None` until the user first picks or changes one: the settings window has the ones to start with.
@@ -184,6 +186,7 @@ impl Default for Settings {
             display: Display::default(),
             target: "written".into(),
             history: 3,
+            backlog: 3,
             prompt: String::new(),
             scenes: None,
             scene: String::new(),

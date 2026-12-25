@@ -44,6 +44,8 @@ pub struct State {
     pub record: Mutex<RecordOptions>,
     /// Limits how many captions are translated at once.
     pub translating: Semaphore,
+    /// Whether the user has been told that the LLM cannot keep up with the running session.
+    pub fell_behind: AtomicBool,
     pub dictation: Dictation,
     pub jobs: Jobs,
     pub corrections: Corrections,
@@ -77,6 +79,7 @@ impl State {
             history: History::default(),
             record: Mutex::default(),
             translating: Semaphore::new(TRANSLATIONS),
+            fell_behind: AtomicBool::default(),
             download: Mutex::default(),
             dictation: Dictation::default(),
             jobs: Jobs::default(),

@@ -69,17 +69,19 @@ header.addEventListener('pointermove', (event) => {
     });
   }
   before = y;
-  // The nearer the pointer, the louder the character.
+  // The nearer the pointer, the higher the character rises to it.
   if (event.pointerType === 'mouse') {
     words.forEach(({ text }, i) => {
       const far = clamp(Math.abs(x - (i * 100 + 50)) / 230);
-      text.style.fontWeight = Math.round(900 - 600 * far);
+      const near = 1 - far;
+      text.style.translate = `0 ${(-0.07 * near).toFixed(3)}em`;
+      text.style.scale = (1 + 0.08 * near).toFixed(3);
     });
   }
 });
 header.addEventListener('pointerleave', () => {
   before = null;
-  words.forEach(({ text }) => (text.style.fontWeight = ''));
+  words.forEach(({ text }) => (text.style.translate = text.style.scale = ''));
 });
 
 /* Sound, only ever after a click. Speaks with a Cantonese voice of the device; without one, it hums the pitch. */
@@ -188,7 +190,8 @@ if (!still.matches) {
       const own = clamp(part * 3.5 - i * 0.5);
       pitch.style.strokeDashoffset = 1 - own;
       pitch.style.opacity = own ? '' : 0;
-      text.style.fontWeight = Math.round(300 + 500 * own);
+      text.style.translate = `0 ${(0.2 * (1 - own)).toFixed(3)}em`;
+      text.style.opacity = own;
     }));
 
   const [said, translated] = all('.screen p');

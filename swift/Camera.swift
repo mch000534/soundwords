@@ -14,17 +14,37 @@ final class Film {
     private var soundEnd = CMTime.zero
     private static let tolerance = CMTime(value: 10, timescale: 1000)
 
-    init(_ url: URL, video videoSettings: [String: Any]?, audio audioSettings: [String: Any]?) throws {
+    /// What the microphone has to deliver.
+    static let sound: [String: Any] = [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1,
+        AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+        AVLinearPCMIsBigEndianKey: false,
+    ]
+
+    /// `size` is that of the pictures. What macOS recommends for a camera can lack it, without which the
+    /// writer ends the app.
+    init(_ url: URL, size: CMVideoDimensions) throws {
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         // Leaves a file that can be played if the app does not get to finish it.
         writer.movieFragmentInterval = CMTime(seconds: 5, preferredTimescale: 600)
-        // Frames out of order and a film in fragments fail together now and then (error -16341).
-        var settings = videoSettings ?? [:]
-        var compression = settings[AVVideoCompressionPropertiesKey] as? [String: Any] ?? [:]
-        compression[AVVideoAllowFrameReorderingKey] = false
-        settings[AVVideoCompressionPropertiesKey] = compression
-        video = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-        audio = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
+        let pictures: [String: Any] = [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width),
+            AVVideoHeightKey: Int(size.height),
+            AVVideoCompressionPropertiesKey: [
+                AVVideoAverageBitRateKey: Int(size.width) * Int(size.height) * 4,
+                // Frames out of order and a film in fragments fail together now and then (error -16341).
+                AVVideoAllowFrameReorderingKey: false,
+            ],
+        ]
+        let sound: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 1,
+            AVEncoderBitRateKey: 128_000,
+        ]
+        guard size.width > 0, size.height > 0, writer.canApply(outputSettings: pictures, forMediaType: .video),
+            writer.canApply(outputSettings: sound, forMediaType: .audio)
+        else { throw CocoaError(.featureUnsupported) }
+        video = AVAssetWriterInput(mediaType: .video, outputSettings: pictures)
+        audio = AVAssetWriterInput(mediaType: .audio, outputSettings: sound)
         for input in [video, audio] {
             input.expectsMediaDataInRealTime = true
             writer.add(input)
@@ -209,6 +229,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     private let queue = DispatchQueue(label: "local.st.captions.camera")
     private var film: Film?
     private var fail: ((String) -> Void)?
+    private var size: CMVideoDimensions?
     private var firstFrame: DispatchSemaphore? = DispatchSemaphore(value: 0)
     private var observers: [NSObjectProtocol] = []
     /// Only used on the main thread.
@@ -232,6 +253,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
         }
         session.sessionPreset = session.canSetSessionPreset(.hd1920x1080) ? .hd1920x1080 : .high
         picture.setSampleBufferDelegate(self, queue: queue)
+        sound.audioSettings = Film.sound
         sound.setSampleBufferDelegate(self, queue: queue)
         for output in [picture, sound] {
             guard session.canAddOutput(output) else {
@@ -280,6 +302,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
     func captureOutput(
         _ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection
     ) {
+        if output === picture { size = sample.formatDescription?.dimensions }
         if output === picture, let firstFrame {
             firstFrame.signal()
             self.firstFrame = nil
@@ -292,10 +315,7 @@ private final class Camera: NSObject, AVCaptureVideoDataOutputSampleBufferDelega
 
     func start(_ path: String) -> Bool {
         queue.sync {
-            film = try? Film(
-                URL(fileURLWithPath: path),
-                video: picture.recommendedVideoSettings(forVideoCodecType: .h264, assetWriterOutputFileType: .mp4),
-                audio: sound.recommendedAudioSettingsForAssetWriter(writingTo: .mp4))
+            film = size.flatMap { try? Film(URL(fileURLWithPath: path), size: $0) }
             return film != nil
         }
     }

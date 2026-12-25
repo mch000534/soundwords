@@ -128,7 +128,7 @@ The windows use the landing page's colors, defined in `ui/theme.css` (the telepr
 
 `fonts/hand.woff2` is [辰宇落雁體](https://github.com/Chenyu-otf/chenyuluoyan_thin) for the headings, with only the printable ASCII characters and those of `h1`–`h3`, `strong` and `b` in the pages. After changing one of these, make it again, or new characters fall back to the system font: `pyftsubset <font>.ttf --text-file=<characters> --layout-features='*' --name-IDs='*' --name-languages='*' --flavor=woff2`. Its licence reserves its name, so then rename the family, full and PostScript names (IDs 1, 3, 4, 6 and 16) to `Page Hand` with `fontTools` before publishing it.
 
-The app icon is drawn in `icons/icon.svg`, and `icons/icon-small.svg` for 32 pixels and less. After changing them, render every size of `icons/icon.icns`, `icons/icon.png` (512 pixels) and `docs/icon.png` (256 pixels) again.
+The app icon is drawn in `icons/icon.svg`, and `icons/icon-small.svg` for 32 pixels and less. After changing them, render every size of `icons/icon.icns`, `icons/icon.png` (512 pixels) and `docs/icon.png` (256 pixels) again. The menu bar has its own monochrome pair, `icons/tray-idle.svg` and `tray-active.svg`, each rendered to a transparent 36-pixel PNG next to it. Cargo does not notice a changed PNG, so touch `src/tray.rs` before building.
 
 ## Constraints
 

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <!-- The app icon's quotation marks and wave, for the menu bar. macOS colors it. -->
+  <g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="3.2" d="M5 22V7H13M31 14V29H23" />
+    <path stroke-width="3" d="M11 21C12.6 16.8 13.8 13.6 15.8 13.6C19 13.6 18.4 22.4 21.4 22.4C23.4 22.4 24.4 19 26 15" />
+  </g>
+</svg>

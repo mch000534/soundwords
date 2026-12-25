@@ -20,15 +20,15 @@ use crate::model::Downloaded;
 use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
-use crate::{captions, dictation, login, model, overlay, recorder, shortcuts, tray, typing};
+use crate::{
+    captions, dictation, login, model, overlay, recorder, shortcuts, tray, typing, updates,
+};
 
 type Reply<T> = Result<T, String>;
 
 fn explain(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
-
-const WEBSITE: &str = env!("CARGO_PKG_REPOSITORY");
 
 #[derive(Serialize)]
 pub struct Snapshot {
@@ -37,6 +37,7 @@ pub struct Snapshot {
     preview: bool,
     unlocked: bool,
     version: &'static str,
+    update: updates::Shown,
 }
 
 #[tauri::command]
@@ -48,6 +49,7 @@ pub fn snapshot(app: AppHandle) -> Snapshot {
         preview: state.preview(),
         unlocked: state.unlocked(),
         version: env!("CARGO_PKG_VERSION"),
+        update: updates::shown(&state),
     }
 }
 
@@ -302,10 +304,22 @@ pub fn clear_dictations(app: AppHandle) {
 /// Takes no address, so that the page cannot make the app open anything else.
 #[tauri::command(async)]
 pub fn open_website() -> Reply<()> {
-    match std::process::Command::new("open").arg(WEBSITE).status() {
-        Ok(status) if status.success() => Ok(()),
-        _ => Err(t("無法打開 GitHub 頁面", "Could not open the GitHub page").into()),
-    }
+    updates::browse(updates::WEBSITE).map_err(explain)
+}
+
+#[tauri::command]
+pub async fn check_updates(app: AppHandle) -> Reply<()> {
+    updates::check(&app).await.map_err(explain)
+}
+
+#[tauri::command]
+pub fn skip_update(app: AppHandle) -> Reply<()> {
+    updates::skip(&app).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn open_update(app: AppHandle) -> Reply<()> {
+    updates::open(&app).map_err(explain)
 }
 
 #[tauri::command(async)]

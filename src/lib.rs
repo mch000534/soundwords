@@ -35,6 +35,7 @@ mod system_audio;
 pub mod transcribe;
 mod tray;
 pub mod typing;
+mod updates;
 mod voice_isolation;
 
 pub use app::run;

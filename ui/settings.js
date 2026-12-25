@@ -85,6 +85,8 @@ let models = [];
 let conflicts = [];
 let saveTimer;
 let previewTimer;
+/** What the last check for a new version found. */
+let update;
 /** The shortcut waiting for its new keys. */
 let recording;
 
@@ -286,6 +288,17 @@ async function showTypingPermission() {
 
 async function showLogin() {
   $('login').checked = await invoke('opens_at_login');
+}
+
+function showUpdate() {
+  const { version, skipped, checked } = update;
+  const news = `${t('有新版本')} ${version}`;
+  $('check-updates').checked = settings.check_updates;
+  $('update').hidden = !version || skipped;
+  $('update').textContent = news;
+  $('update-skip').hidden = !version || skipped;
+  $('update-open').hidden = !version;
+  setText($('update-status'), version ? news : checked ? '已是最新版本' : '未檢查');
 }
 
 async function showRecent() {
@@ -668,6 +681,7 @@ function showAll() {
   showHistory();
   $('backlog').value = settings.backlog;
   showBacklog();
+  showUpdate();
   showScenes();
   showRecording();
   showStyle();
@@ -844,6 +858,36 @@ window.addEventListener('focus', () => {
   if (!settings) return;
   showTypingPermission();
   showLogin();
+});
+for (const id of ['update', 'update-open']) {
+  $(id).addEventListener('click', async () => {
+    try {
+      await invoke('open_update');
+    } catch (error) {
+      showHint(error, true);
+    }
+  });
+}
+$('update-skip').addEventListener('click', () => invoke('skip_update'));
+$('update-check').addEventListener('click', async ({ target }) => {
+  setText($('update-error'), '');
+  setText($('update-status'), '檢查中…');
+  target.disabled = true;
+  try {
+    await invoke('check_updates');
+  } catch (error) {
+    setText($('update-error'), error);
+  }
+  target.disabled = false;
+  showUpdate();
+});
+$('check-updates').addEventListener('change', (event) => {
+  settings.check_updates = event.target.checked;
+  save();
+});
+listen('update', ({ payload }) => {
+  update = payload;
+  showUpdate();
 });
 $('login').addEventListener('change', async (event) => {
   setText($('login-error'), '');
@@ -1081,6 +1125,7 @@ async function loadFonts() {
 addEventListener('DOMContentLoaded', async () => {
   const state = await invoke('snapshot');
   settings = state.settings;
+  update = state.update;
   setLanguage(settings.language);
   listening = state.listening;
   unlocked = state.unlocked;

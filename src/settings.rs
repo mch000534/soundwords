@@ -131,6 +131,10 @@ pub struct Settings {
     pub language: Language,
     /// Whether the app has made itself open at login, which it does once. macOS knows whether it still does.
     pub login_item_set: bool,
+    /// Whether to ask GitHub for new versions.
+    pub check_updates: bool,
+    /// The version the user does not want to hear about.
+    pub skipped_update: String,
     pub shortcuts: Shortcuts,
     pub engine: EngineKind,
     /// Link to the Hugging Face model for `EngineKind::Mlx`; empty means the default.
@@ -176,6 +180,8 @@ impl Default for Settings {
         Self {
             language: Language::default(),
             login_item_set: false,
+            check_updates: true,
+            skipped_update: String::new(),
             shortcuts: Shortcuts::default(),
             engine: EngineKind::default(),
             mlx_model: String::new(),

@@ -25,6 +25,7 @@ use crate::session::{EngineKind, Unfinished};
 use crate::settings::{self, Settings};
 use crate::{
     captions, commands, dictation, language, login, model, overlay, quit, shortcuts, tray, typing,
+    updates,
 };
 
 /// Translations in progress at the same time; later captions wait their turn.
@@ -47,6 +48,7 @@ pub struct State {
     /// Whether the user has been told that the LLM cannot keep up with the running session.
     pub fell_behind: AtomicBool,
     pub dictation: Dictation,
+    pub update: Mutex<updates::Found>,
     pub jobs: Jobs,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
@@ -82,6 +84,7 @@ impl State {
             fell_behind: AtomicBool::default(),
             download: Mutex::default(),
             dictation: Dictation::default(),
+            update: Mutex::default(),
             jobs: Jobs::default(),
             keys: Mutex::default(),
             next_caption: AtomicU64::new(1),
@@ -295,6 +298,9 @@ pub fn run() {
             commands::reset_position,
             commands::open_recordings,
             commands::open_website,
+            commands::check_updates,
+            commands::skip_update,
+            commands::open_update,
             commands::opens_at_login,
             commands::set_opens_at_login,
             commands::typing_allowed,
@@ -330,6 +336,7 @@ pub fn run() {
                 open_settings(app.handle())?;
             }
             quit::watch(app.handle());
+            updates::watch(app.handle());
             // The settings window applies them again once it can show an error.
             let _ = shortcuts::apply(app.handle(), &app.state::<State>().settings());
             Ok(())

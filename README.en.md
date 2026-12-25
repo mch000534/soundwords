@@ -225,7 +225,8 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 | Recordings and transcripts | `recordings/` in the same folder by default; can be changed in the settings |
 | API keys | macOS Keychain, under the service name `local.st.captions` |
 
-- Speech is recognized on your Mac. Recordings are never uploaded. The app only contacts GitHub, Hugging Face or PyPI to download models.
+- Speech is recognized on your Mac. Recordings are never uploaded. The app only contacts GitHub, Hugging Face or PyPI to download models, and asks GitHub once a day whether there is a new version.
+- Checking for a new version only reads public release information. Your settings, content and app version are not sent, but GitHub sees your IP address. Turn it off under **General › Updates** in the settings. The app never downloads or installs a new version by itself.
 - Recordings, transcripts and settings can only be read by your macOS account (file mode `0600`). Some external disks do not support permissions.
 - While a session is being saved, “Recording” or “Saving text” appears next to the menu bar icon. Get people's consent before recording or transcribing them.
 - The app does not follow redirects from LLM servers, so your API key and captions are not sent on to another address.

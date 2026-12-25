@@ -21,6 +21,18 @@ const ENGLISH = {
   '切換顯示內容': 'Switch what is shown',
   '移動字幕／完成移動': 'Move captions, or finish moving',
   '打開設定': 'Open the settings',
+  '更新': 'Updates',
+  '自動檢查新版本': 'Check for new versions automatically',
+  '有新版本': 'New version available:',
+  '已是最新版本': 'This is the latest version',
+  '未檢查': 'Not checked yet',
+  '檢查中…': 'Checking…',
+  '略過這個版本': 'Skip This Version',
+  '下載…': 'Download…',
+  '立即檢查': 'Check Now',
+  '打開下載頁': 'Open the download page',
+  '每天向 GitHub 查詢一次最新的版本號碼，不會傳送你的設定或內容，但 GitHub 會看到你的 IP 地址。App 不會自行下載或安裝。':
+    'Asks GitHub once a day which version is the latest. None of your settings or content are sent, but GitHub sees your IP address. The app does not download or install anything by itself.',
   '未設定': 'Not set',
   '請按組合鍵…': 'Press keys…',
   '在任何 App 都可使用。按一下組合鍵再按新的組合，即可更改；按 Esc 取消。':

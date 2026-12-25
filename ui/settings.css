@@ -144,6 +144,15 @@ body:has(#shortcut-error:not(:empty)) #tab-general::after {
   background: #fff !important;
 }
 
+#update {
+  height: auto;
+  margin: auto 0 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  text-align: left;
+  white-space: normal;
+}
+
 footer {
   display: flex;
   align-items: center;

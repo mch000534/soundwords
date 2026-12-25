@@ -54,6 +54,7 @@
             <span>一般</span>
           </button>
         </div>
+        <button id="update" title="打開下載頁" hidden></button>
         <footer>
           <span><span>版本</span> <span id="version"></span></span>
           <button id="website" title="在瀏覽器打開 GitHub 頁面" aria-label="在瀏覽器打開 GitHub 頁面">
@@ -497,6 +498,20 @@
           <label class="row"><span>登入 Mac 時自動打開</span><input id="login" type="checkbox" role="switch" /></label>
           <p class="note">自動打開時只會出現在選單列，不會彈出這個視窗，也不會自動收音。</p>
           <p class="note error" id="login-error" role="status"></p>
+        </section>
+        <h2>更新</h2>
+        <section>
+          <label class="row"><span>自動檢查新版本</span><input id="check-updates" type="checkbox" role="switch" /></label>
+          <div class="row">
+            <span id="update-status" role="status"></span>
+            <div class="group">
+              <button id="update-skip">略過這個版本</button>
+              <button id="update-open">下載…</button>
+              <button id="update-check">立即檢查</button>
+            </div>
+          </div>
+          <p class="note error" id="update-error" role="status"></p>
+          <p class="note">每天向 GitHub 查詢一次最新的版本號碼，不會傳送你的設定或內容，但 GitHub 會看到你的 IP 地址。App 不會自行下載或安裝。</p>
         </section>
         <h2>快捷鍵</h2>
       <section id="shortcuts">

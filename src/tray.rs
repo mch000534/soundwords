@@ -7,7 +7,7 @@ use crate::app::{self, Notice, State};
 use crate::language::t;
 use crate::recorder::RecordOptions;
 use crate::settings::Display;
-use crate::{captions, dictation, overlay, quit};
+use crate::{captions, dictation, overlay, quit, updates};
 
 unsafe extern "C" {
     fn come_forward();
@@ -15,6 +15,9 @@ unsafe extern "C" {
 
 struct Tray {
     icon: TrayIcon,
+    menu: Menu<Wry>,
+    /// Only in the menu while there is a new version.
+    update: MenuItem<Wry>,
     listen: MenuItem<Wry>,
     dictate: MenuItem<Wry>,
     display: Submenu<Wry>,
@@ -30,6 +33,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
     let item = |id: &str| MenuItem::with_id(app, id, "", true, None::<&str>);
     let check = |id: &str| CheckMenuItem::with_id(app, id, "", true, false, None::<&str>);
 
+    let update = item("update")?;
     let listen = item("listen")?;
     let dictate = item("dictate")?;
     let displays = [
@@ -71,6 +75,8 @@ pub fn create(app: &AppHandle) -> Result<()> {
         .build(app)?;
     app.manage(Tray {
         icon,
+        menu,
+        update,
         listen,
         dictate,
         display,
@@ -119,6 +125,7 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
             app::open_settings(app)?;
             unsafe { come_forward() }
         }
+        "update" => updates::open(app)?,
         "quit" => quit::quit(app),
         _ => {}
     }
@@ -165,6 +172,16 @@ pub fn sync(app: &AppHandle) {
         .set_text(t("還原字幕位置", "Reset Caption Position"));
     let _ = tray.settings.set_text(t("設定…", "Settings…"));
     let _ = tray.quit.set_text(t("結束", "Quit"));
+    let listed = tray.menu.get("update").is_some();
+    if let Some(version) = updates::news(&state) {
+        let text = t("下載新版本", "Download Version");
+        let _ = tray.update.set_text(format!("{text} {version}…"));
+        if !listed {
+            let _ = tray.menu.prepend(&tray.update);
+        }
+    } else if listed {
+        let _ = tray.menu.remove(&tray.update);
+    }
     let _ = tray.unlock.set_checked(state.unlocked());
     let display = state.settings().display;
     for (kind, item) in &tray.displays {

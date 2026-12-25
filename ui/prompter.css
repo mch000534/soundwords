@@ -1,13 +1,16 @@
 :root {
   color-scheme: dark;
-  --page: #0b0c0f;
-  --card: #1d1f25;
-  --line: rgb(255 255 255 / 0.12);
-  --text: #f4f4f6;
-  --dim: #a4a5ad;
-  --control: rgb(255 255 255 / 0.12);
-  --fill: #2f5fd0;
-  --danger: #ff6b6b;
+  --page: #0e1c16;
+  --tile: #0a1611;
+  --card: #16281f;
+  --line: #2b4539;
+  --text: #eaf4ee;
+  --dim: #9fbdaf;
+  --control: rgb(190 235 212 / 0.11);
+  --accent: #58c79d;
+  --fill: #58c79d;
+  --on-fill: #06190f;
+  --danger: #ff8a80;
   --now: #ffd54a;
   --skipped: #ff9b57;
   --reworded: #7fd6c2;
@@ -151,7 +154,7 @@ body {
 }
 
 #guide:focus-visible {
-  outline: 2px solid #8fb0ff;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -201,7 +204,7 @@ body {
 #state > span {
   padding: 5px 14px;
   border-radius: 999px;
-  background: rgb(40 42 50 / 0.94);
+  background: rgb(10 22 17 / 0.94);
 }
 
 #state > span:empty {
@@ -227,7 +230,7 @@ body {
 }
 
 #state > #recording.waiting {
-  background: rgb(40 42 50 / 0.94);
+  background: rgb(10 22 17 / 0.94);
 }
 
 #recording.waiting::before {
@@ -258,8 +261,8 @@ body {
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgb(29 31 37 / 0.94);
+  border-radius: 22px;
+  background: rgb(10 22 17 / 0.94);
   transition: opacity 0.3s;
 }
 
@@ -296,7 +299,7 @@ select {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 999px;
   background: var(--control);
   color: var(--text);
   font: inherit;
@@ -311,7 +314,7 @@ button.primary,
 button[aria-pressed="true"],
 button[aria-expanded="true"] {
   background: var(--fill);
-  color: #fff;
+  color: var(--on-fill);
 }
 
 button.asking {
@@ -321,24 +324,25 @@ button.asking {
 
 :is(button, select, input, textarea):focus-visible,
 .segments label:has(:focus-visible) {
-  outline: 2px solid #8fb0ff;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
 .segments {
   display: flex;
   padding: 2px;
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--control);
 }
 
 .segments label {
   padding: 2px 10px;
-  border-radius: 6px;
+  border-radius: 999px;
 }
 
 .segments label:has(:checked) {
-  background: rgb(255 255 255 / 0.2);
+  background: var(--fill);
+  color: var(--on-fill);
 }
 
 .segments input {
@@ -362,7 +366,7 @@ button.asking {
 
 #panel h2 {
   margin: 14px 0 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .row {

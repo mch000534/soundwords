@@ -90,7 +90,7 @@ body[data-place] #stage {
 #mover {
   padding: 6px 14px;
   border-radius: 999px;
-  background: rgb(20 22 28 / 0.86);
+  background: rgb(10 22 17 / 0.9);
   color: #fff;
   font: 500 14px/1.45 -apple-system, "PingFang HK", sans-serif;
   text-align: center;
@@ -123,13 +123,13 @@ body[data-place] #stage {
   border: 0;
   border-radius: 999px;
   background: #ffd54a;
-  color: #1b2030;
+  color: #11291f;
   font: inherit;
   font-weight: 600;
 }
 
 .moving #stage {
   border-color: rgb(255 213 74 / 0.9);
-  background: rgb(20 22 28 / 0.35);
+  background: rgb(10 22 17 / 0.35);
   cursor: grab;
 }

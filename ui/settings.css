@@ -1,37 +1,3 @@
-:root {
-  color-scheme: light dark;
-  --page: #f2f2f5;
-  --card: #fff;
-  --line: rgb(0 0 0 / 0.09);
-  --text: #1d1d1f;
-  --dim: #6e6e73;
-  --control: rgb(0 0 0 / 0.06);
-  --accent: #2f5fd0;
-  /* Behind white text, so dark enough in both themes. */
-  --fill: #2f5fd0;
-  --fill-active: #c02626;
-  --danger: #c02626;
-  --switch-on: #1d1d1f;
-  --switch-off: #c4c4ca;
-  --knob-on: #fff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #1e1e20;
-    --card: #2a2a2d;
-    --line: rgb(255 255 255 / 0.1);
-    --text: #f5f5f7;
-    --dim: #a1a1a6;
-    --control: rgb(255 255 255 / 0.1);
-    --accent: #5b8cff;
-    --danger: #ff6b6b;
-    --switch-on: #ececf1;
-    --switch-off: #47474d;
-    --knob-on: #1b1b1e;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -58,13 +24,13 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 20px;
-  background: var(--card);
+  padding: 14px 22px;
+  background: var(--tile);
   border-bottom: 1px solid var(--line);
 }
 
 header strong {
-  font-size: 15px;
+  font: 24px/1.15 var(--hand);
 }
 
 header p {
@@ -87,11 +53,45 @@ header p.error,
   display: flex;
   flex: 0 0 200px;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 10px 12px;
+  gap: 6px;
+  padding: 10px 10px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--line);
+  background: var(--tile);
+}
+
+/* The name under the pitch of each character, as on the landing page. */
+.brand {
+  flex-shrink: 0;
+  width: 116px;
+  margin: 0 10px 4px;
+}
+
+.brand svg {
+  display: block;
+  width: 116px;
+  height: 20px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+/* Drawn by the style sheet, as the name is the same in both languages. */
+.brand::after {
+  display: block;
+  content: "有聲有字";
+  font: 23px/1.3 var(--hand);
+  letter-spacing: 6px;
+  padding-left: 3px;
+  white-space: nowrap;
+}
+
+@media (max-height: 560px) {
+  .brand {
+    display: none;
+  }
 }
 
 .tabs {
@@ -100,11 +100,13 @@ header p.error,
 }
 
 .tabs button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
   height: 32px;
   padding: 0 10px;
+  border-radius: 9px;
   background: none;
   text-align: left;
 }
@@ -114,8 +116,20 @@ header p.error,
 }
 
 .tabs button[aria-selected="true"] {
-  background: var(--fill);
-  color: #fff;
+  background: var(--card);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tabs button[aria-selected="true"]::before {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: -3px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--tone);
+  content: "";
 }
 
 .tabs svg {
@@ -140,14 +154,15 @@ body:has(#shortcut-error:not(:empty)) #tab-general::after {
   content: "";
 }
 
-.tabs button[aria-selected="true"]::after {
-  background: #fff !important;
+#update:not([hidden]) + footer {
+  margin-top: 0;
 }
 
 #update {
   height: auto;
   margin: auto 0 6px;
   padding: 6px 10px;
+  border-radius: 10px;
   font-size: 12px;
   text-align: left;
   white-space: normal;
@@ -155,6 +170,7 @@ body:has(#shortcut-error:not(:empty)) #tab-general::after {
 
 footer {
   display: flex;
+  margin-top: auto;
   align-items: center;
   justify-content: space-between;
   padding: 0 10px;
@@ -201,16 +217,21 @@ section + section {
   color: var(--dim);
 }
 
+h1 {
+  margin: 0 4px 8px;
+  font: 27px/1.2 var(--hand);
+}
+
 h2 {
-  margin: 20px 4px 6px;
-  font-size: 13px;
+  margin: 22px 4px 6px;
+  font-size: 14px;
   font-weight: 600;
 }
 
 section {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 
 .row {
@@ -231,7 +252,7 @@ section {
   border-top: 1px solid var(--line);
 }
 
-.panel > h2:first-child {
+.panel > h1 + h2 {
   margin-top: 0;
 }
 
@@ -339,7 +360,7 @@ select {
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--control);
   color: inherit;
   font: inherit;
@@ -356,7 +377,7 @@ textarea {
   min-height: 60px;
   padding: 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 9px;
   background: var(--control);
   color: inherit;
   font: inherit;
@@ -704,7 +725,7 @@ output {
   display: block;
   width: 100%;
   height: 100%;
-  background: #34a853;
+  background: var(--accent);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 0.1s linear;
@@ -731,7 +752,7 @@ button {
   height: 28px;
   padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: var(--control);
   color: inherit;
   font: inherit;
@@ -754,26 +775,34 @@ button:disabled {
 button.primary {
   height: 34px;
   padding: 0 20px;
-  border-radius: 8px;
   background: var(--fill);
-  color: #fff;
+  color: var(--on-fill);
   font-weight: 600;
 }
 
 button.primary.active {
   background: var(--fill-active);
+  color: #fff;
+}
+
+/* A square to stop with, so that listening does not show in the colour alone. */
+#listen.active::before {
+  margin-right: 7px;
+  font-size: 10px;
+  vertical-align: 1px;
+  content: "■";
 }
 
 .segments {
   display: flex;
   padding: 2px;
-  border-radius: 7px;
+  border-radius: 999px;
   background: var(--control);
 }
 
 .segments label {
   padding: 3px 14px;
-  border-radius: 5px;
+  border-radius: 999px;
 }
 
 .segments input {
@@ -783,7 +812,7 @@ button.primary.active {
 
 .segments label:has(:checked) {
   background: var(--fill);
-  color: #fff;
+  color: var(--on-fill);
 }
 
 :is(button, input, select, textarea):focus-visible,

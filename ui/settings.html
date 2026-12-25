@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>有聲有字</title>
+    <link rel="stylesheet" href="theme.css" />
     <link rel="stylesheet" href="settings.css" />
   </head>
   <body>
@@ -16,6 +17,9 @@
 
     <div class="layout">
       <div class="sidebar">
+        <div class="brand" aria-hidden="true">
+          <svg viewBox="0 0 116 20"><path transform="translate(0)" d="M6 14C13 14 17 12 23 10" /><path transform="translate(29)" d="M6 4H23" /><path transform="translate(58)" d="M6 14C13 14 17 12 23 10" /><path transform="translate(87)" d="M6 14H23" /></svg>
+        </div>
         <div class="tabs" role="tablist" aria-orientation="vertical" aria-label="設定">
           <button role="tab" id="tab-sound" aria-controls="sound" aria-selected="true">
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8v4M8 4.5v11M12 7v6M16 9v2" /></svg>
@@ -73,6 +77,7 @@
 
       <main>
       <div class="panel" role="tabpanel" id="sound" aria-labelledby="tab-sound">
+        <h1>聲音</h1>
         <section>
           <div class="row">
             <span>聲音來源</span>
@@ -139,6 +144,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="translation" aria-labelledby="tab-translation" hidden>
+        <h1>翻譯</h1>
         <section>
           <div class="row">
             <span>顯示</span>
@@ -209,6 +215,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="dictation" aria-labelledby="tab-dictation" hidden>
+        <h1>語音輸入</h1>
         <section>
           <label class="row"><span>啟用語音輸入</span><input id="dictation-enabled" type="checkbox" role="switch" /></label>
           <p class="note">在任何 App 的文字欄按一下 Control 鍵（⌃），游標旁出現圖示就可以說話。每次停頓，文字就會輸入，然後繼續聽。再按一下 Control 鍵，或 30 秒沒有說話就結束。也可以按住 Control 鍵來說，放開才輸入。按 Esc 結束，並放棄未輸入的文字。</p>
@@ -244,6 +251,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="files" aria-labelledby="tab-files" hidden>
+        <h1>檔案轉錄</h1>
         <section id="file-section">
           <div id="file-list"></div>
           <p id="file-empty">把語音或影片檔拖到這裡，或按「加入檔案…」。</p>
@@ -305,6 +313,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="prompter" aria-labelledby="tab-prompter" hidden>
+        <h1>提詞器</h1>
         <section>
           <div class="row">
             <span>提詞器</span>
@@ -353,6 +362,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="llm" aria-labelledby="tab-llm" hidden>
+        <h1>LLM</h1>
         <section>
           <label class="row">
             <span>LLM 供應商</span>
@@ -399,6 +409,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="instructions" aria-labelledby="tab-instructions" hidden>
+        <h1>系統提示詞</h1>
         <h2>情景</h2>
         <section>
           <div class="row">
@@ -451,6 +462,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="style" aria-labelledby="tab-style" hidden>
+        <h1>字幕樣式</h1>
         <h2>文字</h2>
         <section>
           <div class="row pair samples">
@@ -524,6 +536,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="records" aria-labelledby="tab-records" hidden>
+        <h1>收音紀錄</h1>
         <section>
           <label class="row"><span>保存收音紀錄</span><input id="record-keep" type="checkbox" role="switch" /></label>
           <label class="row">
@@ -584,6 +597,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="recording" aria-labelledby="tab-recording" hidden>
+        <h1>保存原文</h1>
         <section>
           <label class="row"><span>保存原文錄音</span><input id="save-audio" type="checkbox" role="switch" /></label>
           <label class="row"><span>保存原文字</span><input id="save-text" type="checkbox" role="switch" /></label>
@@ -603,6 +617,7 @@
       </div>
 
       <div class="panel" role="tabpanel" id="general" aria-labelledby="tab-general" hidden>
+        <h1>一般</h1>
         <section>
           <div class="row">
             <span>介面語言（Language）</span>

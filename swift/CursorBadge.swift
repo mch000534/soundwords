@@ -15,7 +15,7 @@ private final class CursorBadge {
     /// Between the icon and the edge.
     private static let margin = 5.0
     private static let widest = 440.0
-    private static let dark = NSColor(srgbRed: 0.08, green: 0.086, blue: 0.11, alpha: 0.94)
+    private static let dark = NSColor(srgbRed: 0.04, green: 0.086, blue: 0.067, alpha: 0.94)
 
     private let icon = NSImageView()
     private let face = NSView()

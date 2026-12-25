@@ -117,6 +117,10 @@ The interface is in Traditional Chinese and English, independent of the caption 
 - `tests/language.rs` fails when a Chinese string in the HTML, `settings.js`, `files.js`, `records.js` or `prompter.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
 - Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
 
+### Looks
+
+The windows use the landing page's colors, defined in `ui/theme.css` (the teleprompter is always dark and has its own values in `prompter.css`). `ui/fonts/hand.woff2` is 辰宇落雁體 for the panel titles and the status in the settings window, with only the printable ASCII characters and theirs in Chinese. A new title or status needs it made again, as described for the landing page's copy below. Never embolden it. Solid red means recording or destroying; `--tone` is only for decoration.
+
 ## Landing page
 
 `docs/` is a static page without a build step, in colloquial Cantonese (`index.html`), written Chinese (`written.html`) and English (`en.html`). Change all three together; they share `style.css` and `page.js`, which contains no text to translate. It must load nothing from other sites and make no sound before a click.

@@ -1,0 +1,54 @@
+/* The look of the landing page (docs/style.css), for the app's windows. */
+
+/* 辰宇落雁體 (SIL Open Font License, see fonts/OFL.txt), with only the characters of the titles. The licence
+   reserves its name, hence another one here. It has one weight and is drawn small: never embolden it, and do
+   not use it for small text. */
+@font-face {
+  font-family: "Page Hand";
+  src: url("fonts/hand.woff2") format("woff2");
+  size-adjust: 118%;
+}
+
+:root {
+  color-scheme: light dark;
+  --hand: "Page Hand", "PingFang HK", sans-serif;
+  --page: #eff6f2;
+  --tile: #dfece5;
+  --card: #fff;
+  --line: #c3d8cd;
+  --text: #11291f;
+  --dim: #446055;
+  --control: rgb(12 106 76 / 0.09);
+  --accent: #0c6a4c;
+  /* Behind --on-fill text. */
+  --fill: #0c6a4c;
+  --on-fill: #fff;
+  /* Red is for recording and for destroying; the thinner red of the tone lines is only decoration. */
+  --fill-active: #b3261e;
+  --danger: #b3261e;
+  --tone: #d6312b;
+  --switch-on: #0c6a4c;
+  --switch-off: #a9bfb4;
+  --knob-on: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0e1c16;
+    --tile: #0a1611;
+    --card: #16281f;
+    --line: #2b4539;
+    --text: #eaf4ee;
+    --dim: #9fbdaf;
+    --control: rgb(190 235 212 / 0.11);
+    --accent: #58c79d;
+    --fill: #58c79d;
+    --on-fill: #06190f;
+    --fill-active: #c9362d;
+    --danger: #ff8a80;
+    --tone: #ff6a5e;
+    --switch-on: #58c79d;
+    --switch-off: #3d5a4c;
+    --knob-on: #06190f;
+  }
+}

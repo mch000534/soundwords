@@ -645,7 +645,8 @@ document.addEventListener('keydown', (event) => {
       else stop();
     },
   });
-  const action = actions[event.key];
+  // Caps Lock turns f into F.
+  const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
   if (!action || !elements.length) return;
   event.preventDefault();
   action();

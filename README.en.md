@@ -261,6 +261,8 @@ When it is unsure, it does not move. You can scroll or click a sentence at any t
 | F | Full screen |
 | Esc | Leave full screen, or stop |
 
+These keys only work in the teleprompter window and cannot be changed. The **Teleprompter** tab in settings lists them too.
+
 It uses the microphone and engine chosen under **Sound**. While it follows your voice, captions stop, voice input is not available and files wait. Qwen3-ASR on the CPU only updates when you pause, so it scrolls later; Apple's engine or a custom model works better.
 
 ## Data and privacy

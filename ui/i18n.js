@@ -367,6 +367,15 @@ const ENGLISH = {
     'Uses the microphone and speech engine chosen under Sound. Meanwhile, captions and voice input are off, and files wait.',
   '講稿只存在這部 Mac，跟隨說話時聲音和文字都不會離開這部 Mac。只有在提詞器按「翻譯講稿」時，講稿才會傳送到你在「LLM」所選的供應商。':
     'The script is only kept on this Mac, and neither your voice nor your words leave it while you speak. The script is sent to the provider chosen under LLM only when you press Translate Script in the teleprompter.',
+  '提詞器的按鍵': 'Teleprompter Keys',
+  '開始／暫停': 'Start / pause',
+  '上一句／下一句': 'Previous / next sentence',
+  '上一句／下一句（跟隨說話時）': 'Previous / next sentence (following my voice)',
+  '加快／減慢（固定速度時）': 'Faster / slower (fixed speed)',
+  '倒播／向前（固定速度時）': 'Reverse / forward (fixed speed)',
+  '離開全螢幕，或結束': 'Leave full screen, or stop',
+  '只在提詞器視窗使用時有效，不能更改。簡報遙控器一般用 Page Up 和 Page Down，可以直接換句。MacBook 可按 fn 加方向鍵：↑ 是 Page Up，↓ 是 Page Down，← 是 Home。':
+    'These only work in the teleprompter window and cannot be changed. Presentation remotes usually send Page Up and Page Down, so they work right away. On a MacBook, hold fn with an arrow key: ↑ is Page Up, ↓ is Page Down and ← is Home.',
   '貼上或開啟講稿，就可以開始提詞。': 'Paste or open a script to begin.',
   '輸入講稿': 'Enter a Script',
   '在 Finder 顯示': 'Show in Finder',

@@ -531,6 +531,7 @@ function showControls() {
     document.querySelector(`[data-option="${name}"]`).disabled = active() || armed || arming;
   }
   $('translate').disabled = active() || translating;
+  $('microphone').disabled = active() || armed || arming;
 }
 
 function wake() {
@@ -642,12 +643,40 @@ function setPanel(open) {
   $('options').setAttribute('aria-expanded', open);
   if (open) {
     showTranslation();
+    listMicrophones();
     if (options.film) listCameras();
+    if (!metering) showLevel();
   }
+  metering = open;
+  invoke('meter_microphone', { on: open });
   showCamera();
   showControls();
 }
 $('options').addEventListener('click', () => setPanel($('panel').hidden));
+
+/** The microphone chosen in the settings; empty for the system's. */
+let microphone = '';
+/** Whether the level meter is showing. */
+let metering = false;
+
+async function listMicrophones() {
+  const select = $('microphone');
+  const found = await invoke('microphones');
+  select.replaceChildren(new Option(t('系統預設'), ''), ...found.map(({ id, name }) => new Option(name, id)));
+  select.value = microphone;
+}
+
+async function showLevel() {
+  const { level } = await invoke('microphone_level');
+  $('level').firstElementChild.style.transform = `scaleX(${level})`;
+  if (!$('panel').hidden) setTimeout(showLevel, 100);
+}
+
+$('microphone').addEventListener('change', async (event) => {
+  await attempt(() => invoke('set_microphone', { id: event.target.value }));
+  // A camera that is on hears with the microphone it was opened with.
+  showCamera();
+});
 
 /** The last change to the camera, as they have to be made one after another. */
 let changingCamera = Promise.resolve();
@@ -863,6 +892,8 @@ listen('notice', ({ payload }) => {
   if (payload.kind === 'error') showMessage(payload.detail ?? payload.text, true);
 });
 listen('settings', ({ payload }) => {
+  microphone = payload.microphone ?? '';
+  $('microphone').value = microphone;
   setLanguage(payload.language);
   showControls();
   if (!$('panel').hidden) showTranslation();
@@ -870,6 +901,7 @@ listen('settings', ({ payload }) => {
 
 invoke('prompter').then((state) => {
   options = state.settings.prompter;
+  microphone = state.settings.microphone ?? '';
   sentences = state.sentences;
   status = state.status;
   setLanguage(state.settings.language);

@@ -462,8 +462,8 @@ pub fn summarize(app: &AppHandle, record: u64) -> Result<()> {
     let settings = state.settings();
     let endpoint = state.endpoint(&settings).ok_or_else(|| {
         anyhow!(t(
-            "總結需要 LLM，請先在「LLM」設定",
-            "A summary needs an LLM. Set one up under LLM first."
+            "總結需要 LLM，請先在「AI 模型」設定",
+            "A summary needs an LLM. Set one up under AI Model first."
         ))
     })?;
     let llm = Llm {

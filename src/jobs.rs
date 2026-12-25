@@ -463,8 +463,8 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
     ensure!(
         model::installed(settings.engine, &folder),
         t(
-            "請先在「聲音」下載語音模型",
-            "Download the speech model under Sound first"
+            "請先在「聲音與辨識」下載語音模型",
+            "Download the speech model under Sound & Recognition first"
         )
     );
     if settings.engine != EngineKind::Apple {
@@ -516,8 +516,8 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
     }
     let endpoint = state.endpoint(&settings).ok_or_else(|| {
         anyhow!(t(
-            "翻譯和總結需要 LLM，請先在「LLM」設定",
-            "Translation and summary need an LLM. Set one up under LLM first."
+            "翻譯和總結需要 LLM，請先在「AI 模型」設定",
+            "Translation and summary need an LLM. Set one up under AI Model first."
         ))
     })?;
     let llm = Llm {

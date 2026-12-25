@@ -61,7 +61,7 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 1. Open the app. The settings window appears by itself. The app does not show in the Dock; use its menu bar icon from then on. The version and a GitHub link are at the bottom left of the settings window.
 
    By default the app opens when you log in to your Mac. It then only appears in the menu bar and does not start listening. To turn that off, use **General › Open when I log in to this Mac** in the settings.
-2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
+2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound & Recognition › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
 3. Speak, and captions appear at the top of the screen. You can [move them](#caption-position).
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
@@ -70,7 +70,7 @@ From the menu bar icon you can start or stop listening, choose what to show, mov
 
 ### Caption position
 
-Under **Caption Style › Background and Position**, choose:
+Under **Caption Look › Caption position**, choose:
 
 - **Top** (default) or **Bottom**: shows the last few captions, and clears them after a silence.
 - **Left** or **Right**: a column of earlier captions with the latest at the bottom, for meetings and lectures. You can set its width, the number of captions (2 to 40) and the text scale. When the screen is full, the oldest go first. Silence does not clear them while listening, so when sharing your screen, keep in mind that earlier captions stay visible.
@@ -98,7 +98,7 @@ The app's name and the macOS permission prompts stay in Chinese.
 
 ### Microphone sensitivity
 
-Adjust it under **Sound › Microphone sensitivity**. Changes apply at once:
+Adjust it under **Sound & Recognition › Microphone sensitivity**. Changes apply at once:
 
 - **Higher** makes the sound louder, for quiet voices or ones far from the microphone.
 - **Lower** ignores sound under a certain level, for places where others are talking in the background.
@@ -129,7 +129,7 @@ Only public Qwen3-ASR models work, in MLX or the original safetensors format, no
 
 ### Setting up the LLM
 
-Caption translation and voice input's AI mode share one LLM, which you set up under **LLM** in the settings:
+Caption translation and voice input's AI mode share one LLM, which you set up under **AI Model** in the settings:
 
 1. Choose an **LLM provider**.
 2. Enter your API key and press **Save**. Ollama and custom servers may not need one.
@@ -147,13 +147,13 @@ Until this is set up, the app only shows the original.
 ### Setting up translation
 
 1. Set up the LLM first.
-2. In the settings, set **Translation › Show** to **Translation** or **Both**.
+2. In the settings, set **Captions › Show** to **Translation** or **Both**.
 3. Choose a language under **Translate into**.
 4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
    - You can also correct Chinese names that are misheard, such as “陳志明 → 陳智明”. If both sides are Chinese, equally long and share at least one character, the original captions, saved text and voice input are corrected too, without an LLM. Other terms are used only for translations and AI mode.
    - **Export…** saves the dictionary as a CSV file, to back it up, move it to another Mac or share it. The file contains only completed terms, not your API key or other settings.
    - **Import…** adds the terms of a CSV file (UTF-8, two columns: original and translation) without clearing your dictionary. Blank and duplicate terms are skipped. When a term is already there with another translation, you are asked whether to keep yours or use the imported one.
-5. Optionally, set your own instructions for the AI under **System Prompt**. Both caption translation and voice input's AI mode follow them:
+5. Optionally, set your own instructions for the AI under **Dictionary & Prompts**. Both caption translation and voice input's AI mode follow them:
    - **Scenes**: work meeting, lecture or class, casual chat, work email, technology and coding, and film and TV are built in. Pick one at a time. You can edit or delete them and add your own. Deleted built-in scenes can be restored; your own cannot.
    - **Conversation History**: the AI reads the last 0 to 30 translated captions (3 by default) as one conversation, to tell who “he” is, correct misheard words and keep wording consistent. More captions may make replies slower and cost more. They are kept in memory only, and cleared when you start listening again or change the translation language, a prompt or the dictionary. Each caption is only sent again to the server and model that translated it, so switching does not pass old ones on.
    - **General instructions**: used in every scene, for example your line of work. With these empty and no scene picked, only the built-in rules apply.
@@ -191,12 +191,12 @@ AI mode does not write down every word. It leaves out filler words and repetitio
 - If the AI fails, or you press a key or click meanwhile, the selected text is left as it was.
 - Some apps, such as VS Code and Google Docs, do not share their selection, so it is copied through the clipboard, which is then put back. Clipboard managers may record it.
 
-**Standing instructions**: write them under **System Prompt**. They are used every time, and for caption translation too, but what you ask for while speaking comes first.
+**Standing instructions**: write them under **Dictionary & Prompts**. They are used every time, and for caption translation too, but what you ask for while speaking comes first.
 
 Good to know:
 
 - The AI only writes text. It does not answer questions or do anything else: “book me a table” is typed as it is, since it is meant for whoever reads it.
-- How well it works depends on the model chosen under **LLM**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
+- How well it works depends on the model chosen under **AI Model**. Smaller ones can get your changes of mind wrong, so check what was typed. If the LLM fails or takes too long, the original is typed instead.
 - Esc ends voice input at once and drops what has not been typed yet. Text already typed stays.
 - It uses the same speech engine and microphone as the captions. The two can run at the same time. What you dictate then also appears in the captions, and in their recording or transcript if you save those, so take care when sharing your screen. If the source includes computer audio and you use Qwen3-ASR, the model is loaded twice and needs twice the memory.
 - The text is pasted through the clipboard, which is then put back as it was.
@@ -220,7 +220,7 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 
 ### History
 
-1. Under **History** in the settings, turn on **Keep a history of captions** and choose when records are deleted. Get people's consent before you keep what they say.
+1. Under **History & Recordings** in the settings, turn on **Keep a history of captions** and choose when records are deleted. Get people's consent before you keep what they say.
 2. Every session then becomes a record. Each sentence is written as soon as it ends, so an unexpected quit does not lose the earlier ones.
 3. Search originals, translations and summaries. Press **View** to open a record, and click any text to change it.
 4. Copy the text, have it summarized, or export a transcript (TXT), original, translated or bilingual subtitles (SRT) or the summary. Exporting never replaces a file.
@@ -250,9 +250,9 @@ When it is unsure, it does not move. You can scroll or click a sentence at any t
 
 **Switching languages halfway**: under **Display & Recording**, choose the **Language I may switch to** and press **Translate Script**. The LLM translates the script beforehand, and everything after that happens on your Mac. After you change the script, only the changed sentences need to be translated again. Apple's engine only understands one language, so this needs Qwen3-ASR or a custom model.
 
-**Recording and subtitles** (off by default): turn this on under **Display & Recording** to record (WAV) while it follows your voice, and to get SRT subtitles. They can have what you really said, the wording of the script (more accurate, with only the sentences you read) or both, and go to the folder chosen under **Save Original**. Nothing is recorded during a pause. Sentences you say again are kept, to choose from when editing.
+**Recording and subtitles** (off by default): turn this on under **Display & Recording** to record (WAV) while it follows your voice, and to get SRT subtitles. They can have what you really said, the wording of the script (more accurate, with only the sentences you read) or both, and go to the folder chosen under **History & Recordings**. Nothing is recorded during a pause. Sentences you say again are kept, to choose from when editing.
 
-**Filming** (off by default): turn on **Film me while I read** under **Display & Recording** and choose a camera. It works with either way of scrolling. The video is an MP4 of up to 1080p, with sound from the microphone chosen under **Sound**, in the same folder as recordings. While it follows your voice there are SRT subtitles of the same name as well.
+**Filming** (off by default): turn on **Film me while I read** under **Display & Recording** and choose a camera. It works with either way of scrolling. The video is an MP4 of up to 1080p, with sound from the chosen microphone, in the same folder as recordings. While it follows your voice there are SRT subtitles of the same name as well.
 
 - While sound or video is being recorded, the window has a red border, and says so at the top together with the time. During a pause the border goes away and it says that it is paused.
 - Nothing is filmed during a pause, and the video goes straight on after it. At a fixed speed, filming goes on after the script has ended, so that you can say the last words. Press **Stop** to save.
@@ -273,7 +273,7 @@ When it is unsure, it does not move. You can scroll or click a sentence at any t
 
 These keys only work in the teleprompter window and cannot be changed. The **Teleprompter** tab in settings lists them too.
 
-It uses the microphone and engine chosen under **Sound**. While it follows your voice, captions stop, voice input is not available and files wait. Qwen3-ASR on the CPU only updates when you pause, so it scrolls later; Apple's engine or a custom model works better.
+It uses the microphone and engine chosen under **Sound & Recognition**. You can choose the microphone under **Display & Recording** too; captions and voice input use the same one. While that panel is open, the microphone is on to show its level, and nothing is recorded or sent. While it follows your voice, captions stop, voice input is not available and files wait. Qwen3-ASR on the CPU only updates when you pause, so it scrolls later; Apple's engine or a custom model works better.
 
 ## Data and privacy
 
@@ -404,7 +404,7 @@ Switch to a faster model, and compare times with **Test Translation**. If the LL
 Check the server address, and make sure the app is allowed in System Settings › Privacy & Security › Local Network.
 
 **The captions cover something**
-Choose another side under **Caption Style › Caption position**, or choose **Move Captions** from the menu bar icon and drag them. To undo that, choose **Reset Caption Position**.
+Choose another side under **Caption Look › Caption position**, or choose **Move Captions** from the menu bar icon and drag them. To undo that, choose **Reset Caption Position**.
 
 ## Limitations
 

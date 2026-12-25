@@ -86,6 +86,7 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 - Audio that comes in during a pause goes neither to the recorder nor to the engine, which gives the WAV and the times of the captions (`Event::Span`) the same clock. Keep it that way, or the subtitles drift.
 - `camera.rs` (`swift/Camera.swift`) films, with sound of its own, as that of `Capture` is only good enough for speech recognition. `Film` places every sample by when it was made, so a pause takes as long out of the film as out of the audio. Keep the sound free of gaps (the encoder drops them) and the frames in order (reordered ones fail now and then in a fragmented MP4). While following the speaker, the thread of the take rolls the camera; at a fixed speed, `ui/prompter.js` does. Turning a camera on takes seconds: never wait for `Prompter::camera` on the main thread.
 - The window must always say when anything is being recorded (`showRecording`).
+- While its settings panel is open, the teleprompter listens to the microphone only to move the level meter (`prompter::meter`); it makes way for anything else that listens.
 - The script itself is never changed by what is said; `View` only says how to show it.
 - `Settings::prompter` is only changed by the teleprompter's window; `save_settings` keeps it, like `position`.
 
@@ -100,7 +101,7 @@ Redirects are refused on purpose, since following one could send the API key els
 - `app::State` holds everything shared. Change settings through `app::change_settings`, which saves them, emits `settings` to all windows and applies side effects such as restarting the session. `State::update` only saves.
 - The windows are `ui/settings.*`, `ui/overlay.*` and, once opened, `ui/prompter.*`. The settings window sends its whole settings object to `save_settings`; `position` is the exception, because only the overlay changes it.
 - `Settings::place` is the edge of the screen the captions are at, and `position` where the user dragged them from there, which choosing another edge undoes. At the left and right they are a column that keeps earlier captions (`isColumn` in `overlay.js`), with its own `side_*` styles.
-- The settings are split into panels, one per tab in the sidebar. An error can be in a panel that is not showing, so give it a dot on its tab in `settings.css`.
+- The settings are split into panels, one per tab in the sidebar, in three groups. A setting gets at most a line about it (`.about small`), the rest goes behind a question mark (`.help`, `help.js`), and rarely used ones into `<details>`. Where text is sent stays in view (`.tag`). An error can be in a panel that is not showing, so give it a dot on its tab in `settings.css`.
 - A new Tauri command goes in `commands.rs` and must be registered in the `invoke_handler` in `app.rs`.
 - `Settings` uses `#[serde(default)]`, so new fields need a default but no migration. An unreadable file is renamed to `settings.corrupt.json`.
 - Whether the app opens at login is kept by macOS, not in the settings (`login.rs`). The app turns it on only once, so that it stays off when the user turns it off anywhere.

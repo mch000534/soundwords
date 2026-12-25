@@ -351,6 +351,8 @@ pub fn run() {
             commands::stop_prompter,
             commands::cameras,
             commands::preview_camera,
+            commands::set_microphone,
+            commands::meter_microphone,
             commands::ready_film,
             commands::film,
             commands::stop_film,

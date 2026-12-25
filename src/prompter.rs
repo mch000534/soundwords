@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use anyhow::{Context, Error, Result, bail, ensure};
 use objc2::MainThreadMarker;
@@ -34,6 +35,7 @@ use crate::tracker::{Reading, Sentence, Tracker, View, sentences};
 use crate::{apple, captions, tray};
 
 const LABEL: &str = "prompter";
+const METER_RETRY: Duration = Duration::from_millis(300);
 
 /// Which subtitles to make of a recording.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -171,6 +173,8 @@ struct OpenCamera {
     camera: Camera,
     /// What the user chose, and which time a camera was turned on this is.
     id: String,
+    /// The one its film is heard with.
+    microphone: Option<String>,
     number: u64,
 }
 
@@ -187,6 +191,8 @@ pub struct Prompter {
     filming: AtomicBool,
     /// Keeps the display on.
     awake: Mutex<Option<Child>>,
+    /// Stop flag of the listening that only moves the level meter.
+    meter: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl Prompter {
@@ -246,6 +252,7 @@ pub fn open(app: &AppHandle) -> Result<()> {
 
 /// The window has been closed.
 pub fn closed(app: &AppHandle) {
+    meter(app, false);
     stop(app);
     keep_awake(app, false);
     let state = app.state::<State>();
@@ -380,8 +387,8 @@ pub async fn translate(app: &AppHandle) -> Result<()> {
         t("請先選擇另一種語言", "Choose the other language first")
     );
     let endpoint = state.endpoint(&settings).context(t(
-        "翻譯講稿需要 LLM，請先到設定的「LLM」分頁設定",
-        "Translating the script needs an LLM. Set one up under LLM in Settings first.",
+        "翻譯講稿需要 LLM，請先到設定的「AI 模型」分頁設定",
+        "Translating the script needs an LLM. Set one up under AI Model in Settings first.",
     ))?;
     if state.prompter.translating.swap(true, Ordering::Relaxed) {
         return Ok(());
@@ -453,16 +460,64 @@ fn set_film(app: &AppHandle, film: Film) {
 }
 
 /// Turns the chosen camera on, unless it is.
+/// Listens to the chosen microphone while the panel with its level meter is open, so that the user can see
+/// that it hears them before starting. Whatever else listens moves the meter itself.
+pub fn meter(app: &AppHandle, on: bool) {
+    let state = app.state::<State>();
+    let stop = on.then(|| Arc::new(AtomicBool::new(false)));
+    if let Some(before) =
+        std::mem::replace(&mut *state.prompter.meter.lock().unwrap(), stop.clone())
+    {
+        before.store(true, Ordering::Relaxed);
+    }
+    let Some(stop) = stop else { return };
+    let app = app.clone();
+    thread::spawn(move || {
+        if !apple::request_microphone() {
+            return;
+        }
+        let state = app.state::<State>();
+        let mut open: Option<(Option<String>, Capture)> = None;
+        while !stop.load(Ordering::Relaxed) {
+            if state.listening() || state.prompter.busy() || state.dictation.busy() {
+                open = None;
+                thread::sleep(METER_RETRY);
+                continue;
+            }
+            let microphone = state.settings().microphone;
+            if open
+                .as_ref()
+                .is_none_or(|(chosen, _)| *chosen != microphone)
+            {
+                open = Capture::open(
+                    Source::Microphone,
+                    microphone.as_deref(),
+                    &state.sensitivity,
+                )
+                .ok()
+                .map(|capture| (microphone, capture));
+            }
+            // A microphone that cannot be heard leaves the meter still, and is tried again.
+            if !open
+                .as_mut()
+                .is_some_and(|(_, capture)| capture.read().is_ok())
+            {
+                open = None;
+                thread::sleep(METER_RETRY);
+            }
+        }
+    });
+}
+
 fn open_camera(app: &AppHandle) -> Result<()> {
     static OPENED: AtomicU64 = AtomicU64::new(0);
     let state = app.state::<State>();
     let mut open = state.prompter.camera.lock().unwrap();
     let settings = state.settings();
     let id = settings.prompter.camera;
-    if open
-        .as_ref()
-        .is_some_and(|open| open.id == id || open.camera.filming())
-    {
+    if open.as_ref().is_some_and(|open| {
+        open.camera.filming() || open.id == id && open.microphone == settings.microphone
+    }) {
         return Ok(());
     }
     // Two at once could be more than the Mac can take.
@@ -489,6 +544,7 @@ fn open_camera(app: &AppHandle) -> Result<()> {
     *open = Some(OpenCamera {
         camera: camera?,
         id,
+        microphone: settings.microphone,
         number,
     });
     Ok(())

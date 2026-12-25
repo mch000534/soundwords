@@ -122,8 +122,8 @@ impl Camera {
                     "The camera was not found. Choose another one under Display & Recording.",
                 ),
                 3 => t(
-                    "錄影用不到所選的咪高峰，請在設定的「聲音」選另一個",
-                    "The microphone cannot be used for the video. Choose another one under Sound in Settings.",
+                    "錄影用不到所選的咪高峰，請在設定的「聲音與辨識」選另一個",
+                    "The microphone cannot be used for the video. Choose another one under Sound & Recognition in Settings.",
                 ),
                 4 => t(
                     "鏡頭沒有畫面，請檢查鏡頭或換另一個",

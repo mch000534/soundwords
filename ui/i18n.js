@@ -45,34 +45,18 @@ const ENGLISH = {
   '咪高峰': 'Microphone',
   '聲音來源': 'Listen to',
   '語音隔離': 'Voice isolation',
-  '由 macOS 清走雜音和回音，並減弱較遠的人聲。它不會分辨是誰在說話；要略過背景的人，請同時調低敏感度。':
-    'macOS removes noise and echo, and makes distant voices quieter. It does not tell people apart: to leave out others in the background, lower the sensitivity as well.',
   '咪高峰敏感度': 'Microphone sensitivity',
   '標準': 'Normal',
   '音量': 'Level',
-  '聽不到細聲或較遠的說話，可以調高；會誤收背景人聲，就調低。開始收音後，會顯示咪高峰的音量；調低時，音量超過直線才會辨識，所以把直線放在背景人聲和你的音量之間。即時生效，保存的錄音和語音輸入也適用。':
-    'Raise it if quiet or distant speech is missed, and lower it if voices in the background are picked up. The level shows while listening; when lowered, only sound that passes the line is recognized, so put the line between the voices in the background and your own. Changes apply at once, also to saved recordings and voice input.',
   '電腦聲音': 'Computer audio',
-  '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。':
-    'Captures what every app on this Mac plays, such as videos and video calls. The first time, macOS asks for permission to record system audio.',
-  '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。':
-    'Computer audio and the microphone are mixed into one set of captions. Wear headphones, or the microphone also picks up the speakers. The first time, macOS asks for permission to record system audio.',
   '播放影片或聲音，字幕會即時出現。': 'Play a video or other audio and captions will appear live.',
   '說話或播放聲音，字幕會即時出現。': 'Speak or play audio and captions will appear live.',
   '語音引擎': 'Engine',
   '系統預設': 'System default',
   '語音辨識': 'Speech recognition',
   'Apple 內置': 'Apple built-in',
-  '逐字即時顯示，不用下載，聲音不會離開這部 Mac。':
-    'Shows words as you speak, with nothing to download. Audio never leaves this Mac.',
-  '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。':
-    'Open-source model. Audio never leaves this Mac. Runs on the CPU, so captions lag by a second or two and use more power.',
   '登入 Mac 時自動打開': 'Open when I log in to this Mac',
-  '自動打開時只會出現在選單列，不會彈出這個視窗，也不會自動收音。':
-    'It then only appears in the menu bar. This window stays closed, and nothing is listened to until you start it.',
   '自選模型': 'Custom model',
-  '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。':
-    'Uses a Qwen3-ASR model of your choice. Audio never leaves this Mac. Runs on the GPU and updates captions as you speak; the default model needs about 3.5 GB of memory.',
   '模型連結': 'Model link',
   '貼上 Hugging Face 模型頁的連結；留空就用預設的香港廣東話模型（約 2.5 GB）。只支援 Qwen3-ASR 的 MLX 或原版 safetensors 模型。首次下載另加約 80 MB 的 MLX 元件。':
     'Paste the link to a model page on Hugging Face, or leave empty for the default Hong Kong Cantonese model (about 2.5 GB). Only Qwen3-ASR models in MLX or the original safetensors format work. The first download adds about 80 MB for MLX itself.',
@@ -91,10 +75,6 @@ const ENGLISH = {
   '保存原文': 'Save Original',
   '保存原文錄音': 'Save audio recording',
   '保存原文字': 'Save transcript',
-  '預設關閉。開啟後，每次開始收音會保存一個 16 kHz 單聲道 WAV 及／或一個 TXT；TXT 只有原文字同時間，不包括譯文。檔案只會留在本機，設定由下一次開始收音生效。':
-    'Off by default. When on, each listening session saves a 16 kHz mono WAV and/or a TXT. The TXT holds only the original text and times, not translations. Files stay on this Mac. Changes apply from the next session.',
-  '錄音或記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。':
-    'Before recording or transcribing other people, tell them and get their consent; some places require it by law. While saving, the menu bar icon shows “Recording” or “Saving text”.',
   '保存位置': 'Save to',
   '選擇資料夾…': 'Choose Folder…',
   '打開資料夾': 'Open Folder',
@@ -175,15 +155,11 @@ const ENGLISH = {
     'While captions are on, what you dictate also appears in them, so take care when sharing your screen. If you save recordings or text, it is saved too. With AI mode off, captions show only the original while you dictate, and are not sent for translation.',
   '翻譯追不上時': 'When Translation Falls Behind',
   '只翻譯最新的': 'Only translate the latest captions',
-  'LLM 比說話慢時，較舊而又未開始翻譯的字幕只會顯示原文，讓譯文追上說話。句數愈少，譯文愈跟得上；愈多，漏譯愈少，但可能較遲出現。':
-    'When the LLM is slower than the speech, older captions still waiting to be translated only show the original, so that translations catch up. Fewer captions keep translations closer to the speech; more leave fewer untranslated, but they may appear later.',
   '系統提示詞': 'System Prompt',
   '歷史對話': 'Conversation History',
   '參考之前的字幕': 'Refer to earlier captions',
   ' 句': '',
   '不參考': 'None',
-  'AI 會把之前的字幕當作同一段對話來理解，例如「佢」是指誰、聽錯了哪個字，令人名、用詞和語氣前後一致。字幕翻譯和語音輸入的 AI 模式都適用。':
-    'The AI reads earlier captions as one conversation, to tell who “he” is or which word was misheard, and to keep names, wording and tone consistent. Applies to caption translation and voice input’s AI mode.',
   '句數愈多，愈能理解前文，但反應可能較慢，用量也較多。只會參考已翻譯的字幕，重新開始收音、更改翻譯語言、提示詞或詞典後會清空。':
     'More captions give more context, but replies may be slower and cost more. Only translated captions are used. They are cleared when you start listening again or change the translation language, a prompt or the dictionary.',
   '情景': 'Scenes',
@@ -197,11 +173,9 @@ const ENGLISH = {
   '確定刪除？': 'Really Delete?',
   '不使用': 'None',
   '未命名情景': 'Untitled scene',
-  '選擇後立即使用，修改會自動儲存。每次只會用一個情景。': 'A scene is used as soon as you pick it, and changes are saved automatically. Only one is used at a time.',
   '通用指示': 'General Instructions',
   '所有情景都適用': 'Used in every scene',
   '例如：我從事建築業，數字用阿拉伯數字。': 'e.g. I work in construction. Write numbers as digits.',
-  '字幕翻譯和語音輸入的 AI 模式都會跟從通用指示和目前情景。兩者會附加在內建規則之後，可留空；寫得愈長，反應可能愈慢。': 'Caption translation and voice input’s AI mode follow both the general instructions and the current scene. They are added after the built-in rules. Both are optional; long ones can slow the AI down.',
   '工作會議': 'Work meeting',
   '這是工作會議。用專業、簡潔的語氣。人名、日期、數字、金額和負責人必須準確，未決定的事不要寫成已決定。': 'This is a work meeting. Use a professional, concise tone. Names, dates, figures, amounts and who is responsible must be accurate. Do not present open questions as decided.',
   '講座與課堂': 'Lecture or class',
@@ -214,16 +188,12 @@ const ENGLISH = {
   '內容關於科技和編程。產品名稱、程式碼、指令和業界慣用的英文術語保留英文，並用正確的大小寫，例如 GitHub、API、JavaScript。': 'This is about technology and programming. Keep product names, code, commands and common industry terms in English with the right capitals, such as GitHub, API and JavaScript.',
   '影片與劇集': 'Film and TV',
   '這是影片或劇集的對白。用口語化、簡短的句子，配合角色的語氣和情緒。笑話和俗語用相近的說法表達。': 'This is dialogue from a film or series. Use short, colloquial sentences that fit the character’s tone and emotion. Find equivalents for jokes and idioms.',
-  '字幕譯文的語言仍以「翻譯」分頁為準。語音輸入時，你說出的要求優先。': 'Captions are still translated into the language chosen under Translation. In voice input, what you ask for while speaking comes first.',
   '選一個反應快的 model，字幕會跟得更貼。': 'A fast model keeps captions closer to the speech.',
-  '字幕和譯文由電腦自動產生，可能聽錯或譯錯，即使看來通順。請勿單靠字幕作醫療、法律等重要決定。':
-    'Captions and translations are generated automatically and can be wrong even when they read well. Do not rely on them alone for medical, legal or other important decisions.',
   '測試翻譯': 'Test Translation',
   '翻譯中…': 'Translating…',
 
   '語音輸入': 'Voice Input',
   '啟用語音輸入': 'Turn on voice input',
-  '在任何 App 的文字欄按一下 Control 鍵（⌃），游標旁出現圖示就可以說話。每次停頓，文字就會輸入，然後繼續聽。再按一下 Control 鍵，或 30 秒沒有說話就結束。也可以按住 Control 鍵來說，放開才輸入。按 Esc 結束，並放棄未輸入的文字。': 'Press the Control key (⌃) once in any app’s text field, and speak when an icon appears at the cursor. Each time you pause, the text is typed, and the app keeps listening. Press Control again to finish, or say nothing for 30 seconds. You can also hold Control while you speak, and the text is typed when you let go. Press Esc to end and drop what has not been typed yet.',
   '需要「輔助使用」權限才能輸入文字': 'Typing needs the Accessibility permission',
   '打開系統設定': 'Open System Settings',
   '模式': 'Mode',
@@ -232,16 +202,13 @@ const ENGLISH = {
   '停頓時，AI 會先理解你的意思再輸入：刪去贅字和重複，跟從你最後的決定。你也可以說「唔係，四點先啱」或「翻譯做英文」來修改剛輸入的文字；或者先選取一段文字，再說出要怎樣改。未設定 LLM 時會改用即時聽寫。': 'When you pause, AI works out what you mean before it types, without filler words, repetitions or anything you took back. Say “no, make it four” or “translate it into English” to change what was just typed, or select text first and say how to change it. Without an LLM set up, live dictation is used instead.',
   '游標旁的圖示': 'Icon at the Cursor',
   '顯示狀態': 'Show status',
-  '在圖示後面顯示模式、操作提示和聽到的文字。關閉後只顯示圖示。下次開始語音輸入時生效。': 'Shows the mode, a hint and what is heard after the icon. When off, only the icon is shown. Takes effect the next time voice input starts.',
   '最近輸入': 'Recent',
   '保留最近輸入': 'Keep recent voice input',
-  '只保留最近 20 次，結束 App 就會清除，不會寫入磁碟。關閉後，仍會保留未能輸入的文字，以免遺失。': 'Keeps the last 20 until you quit the app, and never writes them to disk. When off, text that could not be typed is still kept, so it is not lost.',
   '全部清除': 'Clear All',
   '複製': 'Copy',
   '已複製': 'Copied',
   'AI 模式會把你說的文字、選取或剛輸入的文字、參考的歷史對話、翻譯詞典和系統提示詞傳送到：': 'AI mode sends the text you said, the text you selected or just typed, the earlier captions it refers to, your dictionary and your system prompt to: ',
   '這部 Mac 上的伺服器': 'the server on this Mac',
-  '。供應商在「LLM」分頁更改。錄音不會傳送。': '. Change the provider under LLM. Audio is never sent.',
 
   '字幕樣式': 'Caption Style',
   '文字': 'Text',
@@ -259,7 +226,6 @@ const ENGLISH = {
   '沒有': 'None',
   '全透明': 'Clear',
 
-  '背景和位置': 'Background and Position',
   '最大闊度': 'Maximum width',
   '同時顯示句數': 'Captions on screen',
   '停頓後清除': 'Clear after silence',
@@ -287,8 +253,6 @@ const ENGLISH = {
   '加入檔案…': 'Add Files…',
   '開始轉錄': 'Transcribe',
   '儲存…': 'Save…',
-  '支援 WAV、MP3、M4A、MP4、MOV 等 macOS 能播放的格式，不支援 MKV 和 WebM。轉錄在這部 Mac 進行；收音或語音輸入期間會暫停。結果在儲存前只留在記憶體，結束 App 就會消失。':
-    'Works with formats that macOS can play, such as WAV, MP3, M4A, MP4 and MOV, but not MKV or WebM. Transcription happens on this Mac, and pauses while you use captions or voice input. Until you save them, results are only kept in memory and are lost when you quit the app.',
   '總結': 'Summary',
   '按一下文字就可以修改，修改後要再儲存。': 'Click any text to change it, then save again.',
   '輸出項目': 'What to Save',
@@ -298,8 +262,6 @@ const ENGLISH = {
   '不需要': 'None',
   '原文和譯文': 'Original and translation',
   '總結（.md）': 'Summary (.md)',
-  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商，聲音不會傳送。處理其他人的說話前，請先取得對方同意。譯文語言跟「翻譯」的設定，總結用介面語言。':
-    'Translation and summary send the text of the transcript, your dictionary and your system prompt to the provider chosen under LLM. The sound is never sent. Get people’s consent before you do this with what they say. The language of translations is set under Translation; summaries are in the interface language.',
   '檔案語言': 'Spoken language',
   '廣東話': 'Cantonese',
   '國語（繁體）': 'Mandarin (Traditional)',
@@ -336,10 +298,6 @@ const ENGLISH = {
   '90 天後': 'After 90 days',
   '一年後': 'After a year',
   '不自動刪除': 'Never',
-  '預設關閉。開啟後，每次收音的原文、譯文和時間都會留在這部 Mac，不包括聲音，也不包括語音輸入的內容。每小時會檢查並刪除過期的紀錄；關閉後，已有的紀錄仍會保留到期滿或你刪除為止。':
-    'Off by default. When on, the text, translation and times of your captions are kept on this Mac, without the sound and without what you say for voice input. Records that are too old are deleted within the hour. When you turn this off, earlier records stay until they are too old or you delete them.',
-  '記錄其他人說話前，請先告訴對方並取得同意；有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「記錄中」。':
-    'Before you keep what other people say, tell them and get their consent; in some places the law requires it. Meanwhile, “Saving text” shows next to the menu bar icon.',
   '搜尋': 'Search',
   '原文、譯文或總結': 'Original, translation or summary',
   '還未有紀錄。開啟「保存收音紀錄」後，每次收音的文字會在這裡出現。':
@@ -355,18 +313,10 @@ const ENGLISH = {
   '譯文字幕（.srt）': 'Translated subtitles (.srt)',
   '雙語字幕（.srt）': 'Bilingual subtitles (.srt)',
   '匯出…': 'Export…',
-  '按一下文字就可以修改，修改會自動保存。按「產生總結」時，才會把這個紀錄的原文、翻譯詞典和系統提示詞傳送到你在「LLM」所選的供應商。':
-    'Click any text to change it; changes are kept automatically. Only when you press Summarize are the original text of this record, your dictionary and your system prompt sent to the provider chosen under LLM.',
 
   // Teleprompter
   '提詞器': 'Teleprompter',
   '打開提詞器': 'Open the Teleprompter',
-  '在螢幕上顯示講稿，並跟隨你說話自動捲動。說錯、改用字詞、加插、跳過或重講都可以；沒有把握時會停在原位。':
-    'Shows your script on the screen and scrolls along as you speak. You can stumble, reword, add, skip or repeat; when it is unsure, it stays where it is.',
-  '使用「聲音」所選的咪高峰和語音引擎。提詞期間，字幕、語音輸入和檔案轉錄會停止或等候。':
-    'Uses the microphone and speech engine chosen under Sound. Meanwhile, captions and voice input are off, and files wait.',
-  '講稿只存在這部 Mac，跟隨說話時聲音和文字都不會離開這部 Mac。只有在提詞器按「翻譯講稿」時，講稿才會傳送到你在「LLM」所選的供應商。':
-    'The script is only kept on this Mac, and neither your voice nor your words leave it while you speak. The script is sent to the provider chosen under LLM only when you press Translate Script in the teleprompter.',
   '提詞器的按鍵': 'Teleprompter Keys',
   '開始／暫停': 'Start / pause',
   '上一句／下一句': 'Previous / next sentence',
@@ -424,10 +374,6 @@ const ENGLISH = {
   '翻譯講稿': 'Translate Script',
   '講稿有句子未翻譯': 'Some sentences are not translated yet',
   '講稿已翻譯': 'The script is translated',
-  '用另一種語言講同一句時，App 會用預先翻譯好的講稿尋找位置。按「翻譯講稿」時，講稿、翻譯詞典和系統提示詞會傳送到你在「LLM」所選的供應商；你說的話只在這部 Mac 處理，不會傳送。':
-    'When you say a sentence in another language, the app finds it in a translation made beforehand. Translate Script sends the script, your dictionary and your system prompt to the provider chosen under LLM. What you say stays on this Mac.',
-  'Apple 內置引擎只聽得懂所選的朗讀語言。要中途轉用另一種語言，請在設定的「聲音」改用 Qwen3-ASR 或自選模型。':
-    'Apple’s engine only understands the language you read in. To switch languages halfway, choose Qwen3-ASR or a custom model under Sound in Settings.',
   '錄音': 'Recording',
   '錄音中': 'Recording',
   '錄影中': 'Filming',
@@ -447,14 +393,10 @@ const ENGLISH = {
   '預設鏡頭': 'Default camera',
   '找不到之前所選的鏡頭': 'The chosen camera was not found',
   '錄影時顯示鏡頭畫面': 'Show the camera picture while filming',
-  '預設關閉。兩種捲動方式都可以錄影，連同「聲音」所選咪高峰的聲音存成 MP4，存放位置和錄音相同。暫停期間不會錄影。鏡頭畫面可以拖到其他位置；打開這個面板時會先開啟鏡頭，方便你調整位置，不會儲存。':
-    'Off by default. Works with either way of scrolling, and saves an MP4 with sound from the microphone chosen under Sound, in the same place as recordings. Nothing is filmed during a pause. You can drag the camera picture elsewhere. While this panel is open the camera is on so that you can set it up, but nothing is saved.',
   '跟隨說話時同時錄音': 'Record while following my voice',
   'SRT 字幕': 'SRT subtitles',
   '實際說的話': 'What I really said',
   '講稿原文': 'Wording of the script',
-  '預設關閉。錄音（WAV）和字幕會存到設定的「保存原文」所選的資料夾。跟隨說話時錄音或錄影，都會有字幕。「講稿原文」只包括有講的句子。暫停期間不會錄音，重講的句子會保留。':
-    'Off by default. The recording (WAV) and subtitles go to the folder chosen under Save Original in Settings. There are subtitles whenever you record or film while it follows your voice. Wording of the script only has the sentences you read. Nothing is recorded during a pause, and sentences you say again are kept.',
   '講稿': 'Script',
   '開啟檔案…': 'Open File…',
   '清除': 'Clear',
@@ -471,6 +413,162 @@ const ENGLISH = {
   '字幕': 'Captions',
   '拖曳字幕到想放的位置': 'Drag the captions to where you want them',
   '完成': 'Done',
+
+  // Settings by category
+  '更多樣式':
+    'More styles',
+  '即時字幕':
+    'Captions',
+  '字幕外觀':
+    'Caption Look',
+  '工具':
+    'Tools',
+  '紀錄與錄音':
+    'History & Recordings',
+  '聲音與辨識':
+    'Sound & Recognition',
+  'AI 模型':
+    'AI Model',
+  '詞典與提示詞':
+    'Dictionary & Prompts',
+  '說明':
+    'Explain',
+  '清走雜音和回音':
+    'Removes noise and echo',
+  '由 macOS 處理，並減弱較遠的人聲。它不會分辨是誰在說話；要略過背景的人，請同時調低敏感度。':
+    'Done by macOS, which also weakens voices further away. It cannot tell who is speaking; to leave out people in the background, lower the sensitivity as well.',
+  '聽不到細聲或較遠的說話，可以調高；會誤收背景人聲，就調低。調低時，音量超過直線才會辨識，所以把直線放在背景人聲和你的音量之間。即時生效，保存的錄音和語音輸入也適用。':
+    'Turn it up if quiet or distant speech is missed, and down if voices in the background are picked up. When turned down, only sound louder than the line is recognized, so put the line between the background voices and yours. Takes effect at once, and applies to saved recordings and voice input too.',
+  '開始收音後顯示':
+    'Shown while listening',
+  '聲音只在這部 Mac 處理，不會傳送':
+    'Sound is processed on this Mac only and is never sent',
+  '只顯示原文，不會傳送任何內容':
+    'Only the original is shown, and nothing is sent',
+  '進階':
+    'Advanced',
+  'AI 跟不上時略過舊字幕':
+    'Skip old captions when the AI falls behind',
+  '較舊而又未開始翻譯的字幕只會顯示原文，讓譯文追上說話。句數愈少，譯文愈跟得上；愈多，漏譯愈少，但可能較遲出現。':
+    'Older captions that are not translated yet only show the original, so that translations catch up. Fewer keeps them closer to the speech; more misses fewer, but they may appear later.',
+  '字幕和譯文由電腦自動產生，可能出錯，重要決定請勿單靠字幕。':
+    'Captions and translations are made by a computer and can be wrong. Do not rely on them alone for important decisions.',
+  '直排字幕':
+    'Column of captions',
+  '按一下 Control 鍵（⌃）開始說話':
+    'Press the Control key (⌃) to start speaking',
+  '在任何 App 的文字欄按一下 Control 鍵，游標旁出現圖示就可以說話。每次停頓，文字就會輸入，然後繼續聽。再按一下 Control 鍵，或 30 秒沒有說話就結束。也可以按住 Control 鍵來說，放開才輸入。按 Esc 結束，並放棄未輸入的文字。':
+    'Press the Control key once in a text field of any app, and speak when an icon appears by the cursor. Each time you pause, the text is typed and it keeps listening. It ends when you press Control again or say nothing for 30 seconds. You can also hold Control while you speak, to type when you let go. Esc ends it and drops what has not been typed.',
+  '刪走口頭語，照你說的翻譯或改寫':
+    'Drops filler words, and translates or rewrites as you ask',
+  '即時聽寫完全在這部 Mac 處理':
+    'Plain dictation is processed on this Mac only',
+  '游標旁顯示文字':
+    'Show text by the cursor',
+  '下次語音輸入時生效':
+    'Applies from the next voice input',
+  '在圖示後面顯示模式、操作提示和聽到的文字。關閉後只顯示圖示。':
+    'Shows the mode, hints and what was heard after the icon. When off, only the icon is shown.',
+  '最近 20 次，結束 App 就清除':
+    'The last 20, cleared when the app quits',
+  '不會寫入磁碟。關閉後，仍會保留未能輸入的文字，以免遺失。':
+    'Nothing is written to disk. When off, text that could not be typed is still kept, so that it is not lost.',
+  '轉錄在這部 Mac 進行':
+    'Transcribed on this Mac',
+  '支援 WAV、MP3、M4A、MP4、MOV 等 macOS 能播放的格式，不支援 MKV 和 WebM。收音或語音輸入期間會暫停。結果在儲存前只留在記憶體，結束 App 就會消失。':
+    'Opens what macOS can play, such as WAV, MP3, M4A, MP4 and MOV, but not MKV or WebM. It pauses while you use captions or voice input. Until you save them, results are only in memory and are lost when the app quits.',
+  '翻譯和總結會傳送逐字稿文字':
+    'Translation and summaries send the transcript\'s text',
+  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「AI 模型」所選的供應商，聲音不會傳送。處理其他人的說話前，請先取得對方同意。譯文語言跟「即時字幕」的設定，總結用介面語言。':
+    'Translation and summaries send the transcript\'s text, your dictionary and system prompt to the provider chosen under AI Model; sound is not sent. Get consent before processing what other people said. The translation language follows Captions, and summaries use the interface language.',
+  '跟隨你說話自動捲動':
+    'Scrolls along as you speak',
+  '在螢幕上顯示講稿。說錯、改用字詞、加插、跳過或重講都可以；沒有把握時會停在原位。':
+    'Shows your script on screen. You can misspeak, reword, add, skip or repeat; when unsure it stays where it is.',
+  '使用咪高峰和「聲音與辨識」所選的語音引擎。提詞期間，字幕、語音輸入和檔案轉錄會停止或等候。鏡頭、咪高峰和錄製在提詞器視窗的「顯示與錄製」設定。':
+    'Uses the microphone and the speech engine chosen under Sound & Recognition. While prompting, captions, voice input and transcription stop or wait. The camera, microphone and recording are set under Display & Recording in the teleprompter window.',
+  '講稿、聲音和文字都留在這部 Mac':
+    'Your script, voice and words stay on this Mac',
+  '只有在提詞器按「翻譯講稿」時，講稿才會傳送到你在「AI 模型」所選的供應商。':
+    'The script is only sent to the provider chosen under AI Model when you press Translate Script in the teleprompter.',
+  '鍵盤和簡報遙控器':
+    'Keyboard and presentation remote',
+  '記錄別人說話前，先告訴對方並取得同意':
+    'Tell people and get their consent before recording what they say',
+  '有些地方的法律有這個要求。保存期間，選單列圖示旁會顯示「錄音中」或「記錄中」。':
+    'Some places require this by law. While saving, “Recording” or “Saving text” shows next to the menu bar icon.',
+  '紀錄':
+    'History',
+  '原文、譯文和時間，預設關閉':
+    'Original, translation and times; off by default',
+  '每次收音的文字都會留在這部 Mac，不包括聲音，也不包括語音輸入的內容。每小時會檢查並刪除過期的紀錄；關閉後，已有的紀錄仍會保留到期滿或你刪除為止。':
+    'The text of every session is kept on this Mac, without the sound and without what you say for voice input. Records that are too old are deleted within the hour. When you turn this off, earlier records stay until they are too old or you delete them.',
+  '錄音和文字檔':
+    'Sound and text files',
+  '16 kHz 單聲道 WAV':
+    '16 kHz mono WAV',
+  '只有原文和時間的 TXT':
+    'A TXT with only the original and times',
+  '每次開始收音各保存一個檔案。預設關閉，設定由下一次開始收音生效。檔案只會留在本機。':
+    'One file of each is saved every time you start listening. Off by default, and a change applies from the next start. The files stay on this Mac.',
+  '過往紀錄':
+    'Past records',
+  '按一下文字就可以修改，修改會自動保存。按「產生總結」時，才會把這個紀錄的原文、翻譯詞典和系統提示詞傳送到你在「AI 模型」所選的供應商。':
+    'Click any text to change it; changes are saved as you go. Only when you press Summarize are this record\'s original text, your dictionary and system prompt sent to the provider chosen under AI Model.',
+  '詞典':
+    'Dictionary',
+  '人名、地名、術語的譯法':
+    'How names, places and terms are translated',
+  '提示詞':
+    'Prompts',
+  '字幕翻譯和語音輸入的 AI 模式都會跟從通用指示和目前情景，情景選擇後立即使用，每次只用一個，修改會自動儲存。兩者會附加在內建規則之後，可留空；寫得愈長，反應可能愈慢。':
+    'Caption translation and voice input\'s AI mode follow the general instructions and the current occasion. An occasion applies as soon as you choose it, one at a time, and changes are saved as you go. Both are added after the built-in rules and can be left empty; the longer they are, the slower the replies may be.',
+  '字幕譯文的語言仍以「即時字幕」分頁為準。語音輸入時，你說出的要求優先。':
+    'The language of caption translations still follows the Captions tab. What you ask for while dictating comes first.',
+  '令人名和語氣前後一致':
+    'Keeps names and tone consistent',
+  'AI 會把之前的字幕當作同一段對話來理解，例如「佢」是指誰、聽錯了哪個字。字幕翻譯和語音輸入的 AI 模式都適用。句數愈多，愈能理解前文，但反應可能較慢，用量也較多。只會參考已翻譯的字幕，重新開始收音、更改翻譯語言、提示詞或詞典後會清空。':
+    'The AI reads earlier captions as part of the same conversation, to tell who “he” is or what was misheard. Applies to caption translation and voice input\'s AI mode. More helps it understand, but may be slower and use more. Only translated captions are used, and they are cleared when you start listening again or change the language, prompt or dictionary.',
+  '只出現在選單列，不會自動收音':
+    'Only appears in the menu bar, and does not listen by itself',
+  '轉用語言時先翻譯講稿':
+    'The script is translated before you switch languages',
+  '用另一種語言講同一句時，App 會用預先翻譯好的講稿尋找位置。按「翻譯講稿」時，講稿、翻譯詞典和系統提示詞會傳送到你在「AI 模型」所選的供應商；你說的話只在這部 Mac 處理，不會傳送。':
+    'To find the same sentence said in another language, the app uses a translation of the script made beforehand. When you press Translate Script, the script, your dictionary and system prompt are sent to the provider chosen under AI Model; what you say is processed on this Mac only and is not sent.',
+  'Apple 內置引擎只聽得懂所選的朗讀語言。要中途轉用另一種語言，請在設定的「聲音與辨識」改用 Qwen3-ASR 或自選模型。':
+    'Apple\'s engine only understands the reading language. To switch languages halfway, choose Qwen3-ASR or your own model under Sound & Recognition in Settings.',
+  '字幕和語音輸入亦會使用這個咪高峰。':
+    'Captions and voice input use this microphone too.',
+  '預設關閉，存成 MP4':
+    'Off by default; saved as MP4',
+  '兩種捲動方式都可以錄影，連同上面所選咪高峰的聲音存成 MP4，存放位置和錄音相同。暫停期間不會錄影。鏡頭畫面可以拖到其他位置；打開這個面板時會先開啟鏡頭，方便你調整位置，不會儲存。':
+    'Works with either way of scrolling, and saves an MP4 with sound from the microphone chosen above, in the same place as recordings. Nothing is filmed during a pause. You can drag the camera picture elsewhere. While this panel is open the camera is on so that you can set it up, but nothing is saved.',
+  '預設關閉，存成 WAV 和 SRT':
+    'Off by default; saved as WAV and SRT',
+  '錄音和字幕會存到設定的「紀錄與錄音」所選的資料夾。跟隨說話時錄音或錄影，都會有字幕。「講稿原文」只包括有講的句子。暫停期間不會錄音，重講的句子會保留。':
+    'The recording and subtitles go to the folder chosen under History & Recordings. There are subtitles whenever you record or film while it follows your voice. Wording of the script only has the sentences you read. Nothing is recorded during a pause, and sentences you say again are kept.',
+  '逐字即時顯示，不用下載。':
+    'Words appear as you speak, with nothing to download.',
+  '字幕會遲一兩秒，也比較耗電。':
+    'Captions are a second or two behind, and it uses more power.',
+  '說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。':
+    'Captions keep updating as you speak; the default model needs about 3.5 GB of memory.',
+  '收錄所有 App 播放的聲音。第一次使用要允許錄製系統聲音。':
+    'Records what every app plays. The first time, you have to allow recording system audio.',
+  '請戴耳機，以免咪高峰再收到喇叭的聲音。第一次使用要允許錄製系統聲音。':
+    'Use headphones, or the microphone picks up the speakers again. The first time, you have to allow recording system audio.',
+  '。供應商在「AI 模型」分頁更改。錄音不會傳送。':
+    '. Change the provider under AI Model. Recordings are not sent.',
+  '文字交給這部 Mac 上的伺服器（雲端 model 仍會傳出）':
+    'Text goes to the server on this Mac (a cloud model still sends it on)',
+  '會把文字傳送到':
+    'Text is sent to ',
+  '處理別人的說話前，先取得同意':
+    'get consent before processing what others say',
+  'AI 模式會把文字傳送到':
+    'AI mode sends text to ',
+  '翻譯、AI 模式和總結會把文字傳送到':
+    'Translation, AI mode and summaries send text to ',
 };
 
 let english = false;

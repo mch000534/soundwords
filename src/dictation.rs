@@ -962,8 +962,8 @@ async fn rewrite(
     let state = app.state::<State>();
     let settings = state.settings();
     let endpoint = state.endpoint(&settings).context(t(
-        "未設定 LLM，請在設定的「LLM」填寫",
-        "No LLM is set up. Add one under LLM in Settings.",
+        "未設定 LLM，請在設定的「AI 模型」填寫",
+        "No LLM is set up. Add one under AI Model in Settings.",
     ))?;
     let conversation = state
         .history

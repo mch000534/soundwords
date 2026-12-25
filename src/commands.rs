@@ -586,6 +586,20 @@ pub fn save_prompter(app: AppHandle, options: prompter::Options) -> Reply<()> {
     app::change_settings(&app, |settings| settings.prompter = options).map_err(explain)
 }
 
+/// The teleprompter's window chooses the microphone as well, without sending all the settings.
+#[tauri::command]
+pub fn set_microphone(app: AppHandle, id: String) -> Reply<()> {
+    app::change_settings(&app, |settings| {
+        settings.microphone = (!id.is_empty()).then_some(id)
+    })
+    .map_err(explain)
+}
+
+#[tauri::command]
+pub fn meter_microphone(app: AppHandle, on: bool) {
+    prompter::meter(&app, on);
+}
+
 #[tauri::command(async)]
 pub fn save_script(app: AppHandle, text: String) -> Reply<()> {
     prompter::save_script(&app.state::<State>().data, &text).map_err(explain)

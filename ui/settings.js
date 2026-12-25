@@ -8,13 +8,13 @@ const SELF_HOSTED = {
   custom: '例如 http://192.168.1.20:8000/v1',
 };
 const ENGINE_NOTES = {
-  apple: '逐字即時顯示，不用下載，聲音不會離開這部 Mac。',
-  qwen: '開源模型，聲音不會離開這部 Mac。用處理器運算，字幕會遲一兩秒，也比較耗電。',
-  mlx: '用你選的 Qwen3-ASR 模型，聲音不會離開這部 Mac。用圖像處理器運算，說話時字幕會不斷更新；預設模型約需 3.5 GB 記憶體。',
+  apple: '逐字即時顯示，不用下載。',
+  qwen: '字幕會遲一兩秒，也比較耗電。',
+  mlx: '說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。',
 };
 const SOURCE_NOTES = {
-  system: '收錄這部 Mac 上所有 App 播放的聲音，例如影片和視像會議。第一次使用時，macOS 會要求允許錄製系統聲音。',
-  both: '電腦播放的聲音和咪高峰會混合成同一組字幕。請戴耳機，否則咪高峰會再收到喇叭的聲音。第一次使用時，macOS 會要求允許錄製系統聲音。',
+  system: '收錄所有 App 播放的聲音。第一次使用要允許錄製系統聲音。',
+  both: '請戴耳機，以免咪高峰再收到喇叭的聲音。第一次使用要允許錄製系統聲音。',
 };
 const AI_NOTES = {
   true: '停頓時，AI 會先理解你的意思再輸入：刪去贅字和重複，跟從你最後的決定。你也可以說「唔係，四點先啱」或「翻譯做英文」來修改剛輸入的文字；或者先選取一段文字，再說出要怎樣改。未設定 LLM 時會改用即時聽寫。',
@@ -277,7 +277,8 @@ async function showDictation() {
   $('dictation-settings').hidden = !dictation.enabled;
   $('dictation-ai').checked = dictation.ai;
   setText($('dictation-ai-note'), AI_NOTES[dictation.ai]);
-  $('dictation-sharing').hidden = !dictation.ai;
+  $('dictation-send').hidden = !dictation.ai;
+  $('dictation-local').hidden = dictation.ai;
   $('show-status').checked = dictation.show_status;
   $('keep-recent').checked = dictation.keep_recent;
   showTypingPermission();
@@ -353,7 +354,7 @@ function showSharing() {
     $('sharing-note'),
     local
       ? '每句字幕的文字會交給這部 Mac 上的伺服器翻譯。如果它使用雲端 model，文字仍會離開這部 Mac。'
-      : `${t('翻譯時，每句字幕的文字、參考的歷史對話、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
+      : `${t('翻譯時，每句字幕的文字、參考的歷史對話、翻譯詞典和系統提示詞會經網絡傳送到：')}${receiver}${t('。供應商在「AI 模型」分頁更改。錄音不會傳送。')}`,
   );
   setText(
     $('llm-note'),
@@ -363,8 +364,18 @@ function showSharing() {
   );
   setText(
     $('dictation-sharing'),
-    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、參考的歷史對話、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「LLM」分頁更改。錄音不會傳送。')}`,
+    `${t('AI 模式會把你說的文字、選取或剛輸入的文字、參考的歷史對話、翻譯詞典和系統提示詞傳送到：')}${local ? t('這部 Mac 上的伺服器') : receiver}${t('。供應商在「AI 模型」分頁更改。錄音不會傳送。')}`,
   );
+  const to = `${local ? t('這部 Mac 上的伺服器') : receiver}`;
+  for (const [id, text] of [
+    ['sharing-note-tag', local ? t('文字交給這部 Mac 上的伺服器（雲端 model 仍會傳出）') : `${t('會把文字傳送到')} ${to}　·　${t('處理別人的說話前，先取得同意')}`],
+    ['dictation-sharing-tag', local ? t('文字交給這部 Mac 上的伺服器（雲端 model 仍會傳出）') : `${t('AI 模式會把文字傳送到')} ${to}`],
+    ['llm-note-tag', local ? t('文字交給這部 Mac 上的伺服器（雲端 model 仍會傳出）') : `${t('翻譯、AI 模式和總結會把文字傳送到')} ${to}`],
+  ]) {
+    $(id).textContent = text;
+    $(id).parentElement.classList.toggle('send', !local);
+    $(id).parentElement.classList.toggle('local', local);
+  }
   $('url-warning').hidden = !selfHosted || local || url?.protocol !== 'http:';
 }
 
@@ -662,6 +673,8 @@ function showAll() {
     group.querySelector(`[value="${value}"]`).checked = true;
   }
   $('translation-settings').hidden = settings.display === 'source';
+  $('translation-send').hidden = settings.display === 'source';
+  $('source-only').hidden = settings.display !== 'source';
   const column = settings.place === 'left' || settings.place === 'right';
   $('column-settings').hidden = !column;
   $('edge-settings').hidden = column;
@@ -1091,6 +1104,11 @@ listen('notice', ({ payload }) => {
   if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');
 });
 listen('settings', ({ payload }) => {
+  // The teleprompter can choose the microphone.
+  if (settings.microphone !== payload.microphone) {
+    settings.microphone = payload.microphone;
+    $('microphone').value = settings.microphone ?? '';
+  }
   // The menu bar can change the display mode; everything else is edited here.
   if (settings.display === payload.display) return;
   settings.display = payload.display;

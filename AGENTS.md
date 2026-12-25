@@ -119,7 +119,7 @@ The interface is in Traditional Chinese and English, independent of the caption 
 
 `docs/` is a static page without a build step, in colloquial Cantonese (`index.html`), written Chinese (`written.html`) and English (`en.html`). Change all three together; they share `style.css` and `page.js`, which contains no text to translate. It must load nothing from other sites and make no sound before a click.
 
-`fonts/hand.woff2` is [辰宇落雁體](https://github.com/Chenyu-otf/chenyuluoyan_thin) with only the printable ASCII characters and those in the pages, their script and style sheet. After changing text, make it again, or new characters fall back to the system font: `pyftsubset <font>.ttf --text-file=<characters> --layout-features='*' --name-IDs='*' --name-languages='*' --flavor=woff2`. Its licence reserves its name, so then rename the family, full and PostScript names (IDs 1, 3, 4, 6 and 16) to `Page Hand` with `fontTools` before publishing it.
+`fonts/hand.woff2` is [辰宇落雁體](https://github.com/Chenyu-otf/chenyuluoyan_thin) for the headings, with only the printable ASCII characters and those of `h1`–`h3`, `strong` and `b` in the pages. After changing one of these, make it again, or new characters fall back to the system font: `pyftsubset <font>.ttf --text-file=<characters> --layout-features='*' --name-IDs='*' --name-languages='*' --flavor=woff2`. Its licence reserves its name, so then rename the family, full and PostScript names (IDs 1, 3, 4, 6 and 16) to `Page Hand` with `fontTools` before publishing it.
 
 The app icon is drawn in `icons/icon.svg`, and `icons/icon-small.svg` for 32 pixels and less. After changing them, render every size of `icons/icon.icns`, `icons/icon.png` (512 pixels) and `docs/icon.png` (256 pixels) again.
 

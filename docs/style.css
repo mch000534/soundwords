@@ -1,8 +1,10 @@
-/* Chiron GoRound TC (SIL Open Font License, see fonts/OFL.txt), with only the characters of the headings. */
+/* 辰宇落雁體 (SIL Open Font License, see fonts/OFL.txt), with only the characters of the pages: make it again
+   when the text changes. The licence reserves its name, hence another one here. It is drawn small, so it is
+   scaled up. */
 @font-face {
-  font-family: "Heading";
-  src: url("fonts/heading.woff2") format("woff2");
-  font-weight: 400 900;
+  font-family: "Page Hand";
+  src: url("fonts/hand.woff2") format("woff2");
+  size-adjust: 118%;
   font-display: swap;
 }
 
@@ -16,8 +18,8 @@
   --green: #0c6a4c;
   --red: #d6312b;
   --white: #fff;
-  --heading: "Heading", "PingFang HK", "Noto Sans HK", sans-serif;
-  --body: -apple-system, "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
+  --heading: "Page Hand", "PingFang HK", "Noto Sans HK", sans-serif;
+  --body: "Page Hand", -apple-system, "PingFang HK", "Noto Sans HK", "Microsoft JhengHei", sans-serif;
   --gap: clamp(72px, 11vw, 136px);
 }
 
@@ -245,7 +247,7 @@ nav div a:hover {
 
 .fine {
   color: var(--soft);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .get {
@@ -408,7 +410,7 @@ nav div a:hover {
 
 .typed dt {
   color: var(--soft);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .typed dl {
@@ -462,7 +464,7 @@ nav div a:hover {
 
 .prompter dt {
   color: #a9c4b8;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .prompter dd {

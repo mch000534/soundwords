@@ -66,7 +66,7 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
 
-From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset their position, open the teleprompter, open the settings and quit.
+From the menu bar icon you can start or stop listening, choose what to show and move or reset the captions; use voice input, transcribe files, open the teleprompter or the history and recordings; open the settings and quit.
 
 ### Caption position
 
@@ -404,7 +404,7 @@ Switch to a faster model, and compare times with **Test Translation**. If the LL
 Check the server address, and make sure the app is allowed in System Settings › Privacy & Security › Local Network.
 
 **The captions cover something**
-Choose another side under **Caption Look › Caption position**, or choose **Move Captions** from the menu bar icon and drag them. To undo that, choose **Reset Caption Position**.
+Choose another side under **Caption Look › Caption position**, or choose **Caption Position › Move Captions** from the menu bar icon and drag them. To undo that, choose **Reset Caption Position**.
 
 ## Limitations
 

@@ -1,7 +1,7 @@
 use anyhow::Result;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Manager, Wry, include_image};
+use tauri::{AppHandle, Emitter, Manager, Wry, include_image};
 
 use crate::app::{self, Notice, State};
 use crate::language::t;
@@ -22,9 +22,12 @@ struct Tray {
     dictate: MenuItem<Wry>,
     display: Submenu<Wry>,
     displays: [(Display, CheckMenuItem<Wry>); 3],
+    position: Submenu<Wry>,
     unlock: CheckMenuItem<Wry>,
     reset: MenuItem<Wry>,
+    files: MenuItem<Wry>,
     prompter: MenuItem<Wry>,
+    records: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
@@ -50,18 +53,20 @@ pub fn create(app: &AppHandle) -> Result<()> {
         &[&displays[0].1, &displays[1].1, &displays[2].1],
     )?;
     let (reset, settings, quit) = (item("reset")?, item("settings")?, item("quit")?);
-    let prompter = item("prompter")?;
+    let (files, prompter, records) = (item("files")?, item("prompter")?, item("records")?);
+    let position = Submenu::with_items(app, "", true, &[&unlock, &reset])?;
     let menu = Menu::with_items(
         app,
         &[
             &listen,
-            &dictate,
-            &PredefinedMenuItem::separator(app)?,
             &display,
-            &unlock,
-            &reset,
+            &position,
             &PredefinedMenuItem::separator(app)?,
+            &dictate,
+            &files,
             &prompter,
+            &records,
+            &PredefinedMenuItem::separator(app)?,
             &settings,
             &quit,
         ],
@@ -84,9 +89,12 @@ pub fn create(app: &AppHandle) -> Result<()> {
         dictate,
         display,
         displays,
+        position,
         unlock,
         reset,
+        files,
         prompter,
+        records,
         settings,
         quit,
     });
@@ -127,6 +135,12 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
         "reset" => overlay::reset_position(app)?,
         "settings" => {
             app::open_settings(app)?;
+            unsafe { come_forward() }
+        }
+        // Both are panels of the settings window.
+        "files" | "records" => {
+            app::open_settings(app)?;
+            app.emit_to("settings", "open-tab", id)?;
             unsafe { come_forward() }
         }
         "prompter" => prompter::open(app)?,
@@ -175,11 +189,16 @@ pub fn sync(app: &AppHandle) {
     });
     let _ = tray.dictate.set_enabled(state.settings().dictation.enabled);
     let _ = tray.icon.set_tooltip(Some(t("有聲有字", "SoundWords")));
-    let _ = tray.display.set_text(t("顯示", "Show"));
+    let _ = tray.display.set_text(t("顯示內容", "Show"));
+    let _ = tray.position.set_text(t("字幕位置", "Caption Position"));
     let _ = tray.unlock.set_text(t("移動字幕", "Move Captions"));
     let _ = tray
         .reset
         .set_text(t("還原字幕位置", "Reset Caption Position"));
+    let _ = tray.files.set_text(t("檔案轉錄…", "Transcribe Files…"));
+    let _ = tray
+        .records
+        .set_text(t("紀錄與錄音…", "History & Recordings…"));
     let _ = tray.prompter.set_text(t("提詞器…", "Teleprompter…"));
     let _ = tray.settings.set_text(t("設定…", "Settings…"));
     let _ = tray.quit.set_text(t("結束", "Quit"));

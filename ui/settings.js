@@ -1115,6 +1115,8 @@ listen('settings', ({ payload }) => {
   showAll();
 });
 listen('recent', showRecent);
+// The menu bar opens some panels directly.
+listen('open-tab', ({ payload }) => openTab($(`tab-${payload}`)));
 listen('unlocked', ({ payload }) => {
   unlocked = payload;
   showUnlocked();

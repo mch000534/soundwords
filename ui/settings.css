@@ -325,6 +325,8 @@ input[type="text"],
 input[type="password"],
 select {
   min-width: 0;
+  /* Or a long option widens the whole panel. */
+  overflow: hidden;
   height: 28px;
   padding: 0 8px;
   border: 1px solid var(--line);

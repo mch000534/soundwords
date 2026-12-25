@@ -329,7 +329,7 @@ nav div a:hover {
   text-align: center;
 }
 
-.tones button {
+.tones ol button {
   display: block;
   width: 100%;
   padding: 0;
@@ -339,7 +339,7 @@ nav div a:hover {
   cursor: pointer;
 }
 
-.tones button:hover b {
+.tones ol button:hover b {
   color: var(--red);
 }
 
@@ -359,6 +359,29 @@ nav div a:hover {
   width: 100%;
   height: auto;
   overflow: visible;
+}
+
+.tones h3 {
+  margin-top: clamp(48px, 7vw, 80px);
+}
+
+.tones h3 + p {
+  max-width: 34em;
+  margin-top: 16px;
+}
+
+.tones ol.nine {
+  grid-template-columns: repeat(9, 1fr);
+  margin-bottom: 24px;
+}
+
+.nine b {
+  font-size: clamp(30px, 4.4vw, 48px);
+}
+
+.nine small {
+  display: block;
+  font-size: 13px;
 }
 
 /* What it does. */
@@ -633,7 +656,8 @@ footer {
     text-align: start;
   }
 
-  .tones ol {
+  .tones ol,
+  .tones ol.nine {
     grid-template-columns: repeat(3, 1fr);
     row-gap: 28px;
   }

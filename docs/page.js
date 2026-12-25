@@ -137,6 +137,13 @@ words.forEach(({ cell, pitch, text, points }) =>
     say(text.textContent, [points]);
     redraw(pitch);
   }));
+const nine = document.getElementById('hear-nine');
+nine.hidden = false;
+nine.addEventListener('click', () => {
+  const sung = tones.filter(({ pitch }) => pitch.closest('.nine'));
+  say(sung.map(({ text }) => text.textContent).join(''), sung.map(({ pitch }) => pointsOf(pitch)));
+  sung.forEach(({ pitch }, i) => redraw(pitch, i * 340));
+});
 const hear = document.getElementById('hear');
 hear.hidden = document.getElementById('hint').hidden = false;
 hear.addEventListener('click', () => {
@@ -185,14 +192,17 @@ const fade = (span, hidden) => (span.style.opacity = hidden ? 0 : '');
 const drop = (span, hidden) => (span.style.display = hidden ? 'none' : '');
 
 if (!still.matches) {
-  scene(document.querySelector('.tones ol'), (part) =>
-    tones.forEach(({ pitch, text }, i) => {
-      const own = clamp(part * 3.5 - i * 0.5);
-      pitch.style.strokeDashoffset = 1 - own;
-      pitch.style.opacity = own ? '' : 0;
-      text.style.translate = `0 ${(0.2 * (1 - own)).toFixed(3)}em`;
-      text.style.opacity = own;
-    }));
+  all('.tones ol').forEach((list) => {
+    const own = tones.filter(({ pitch }) => list.contains(pitch));
+    scene(list, (part) =>
+      own.forEach(({ pitch, text }, i) => {
+        const drawn = clamp(part * (own.length + 1) * 0.5 - i * 0.5);
+        pitch.style.strokeDashoffset = 1 - drawn;
+        pitch.style.opacity = drawn ? '' : 0;
+        text.style.translate = `0 ${(0.2 * (1 - drawn)).toFixed(3)}em`;
+        text.style.opacity = drawn;
+      }));
+  });
 
   const [said, translated] = all('.screen p');
   const spoken = letters(said);

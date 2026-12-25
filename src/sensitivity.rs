@@ -6,7 +6,7 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::engine::SAMPLE_RATE;
-use crate::voice_isolation::VoiceIsolation;
+use crate::voice_isolation::{self, VoiceIsolation};
 
 /// Each step above 0 makes the microphone this much louder, in dB.
 const BOOST: f32 = 4.0;
@@ -115,6 +115,15 @@ impl Filter {
             self.isolation = None;
         }
         Ok(self.adjust(samples))
+    }
+
+    /// How late sounds come out right now, in samples.
+    pub fn delay(&self) -> usize {
+        let isolation = self
+            .isolation
+            .as_ref()
+            .map_or(0, |_| voice_isolation::DELAY);
+        isolation + self.waiting.len()
     }
 
     fn adjust(&mut self, mut samples: Vec<f32>) -> Vec<f32> {
@@ -231,6 +240,7 @@ mod tests {
     fn changes_reach_a_running_recording_without_losing_sound() {
         let mut filter = filter(-5);
         assert!(filter.adjust(vec![0.9; 800]).is_empty());
+        assert_eq!(filter.delay(), 800);
         filter.sensitivity.set(0, false);
         assert_eq!(filter.adjust(vec![0.5; 800]).len(), 1600);
         assert_eq!(filter.adjust(vec![0.5; 800]).len(), 800);
@@ -256,6 +266,7 @@ mod tests {
         let isolated = filter.apply(samples.clone()).unwrap();
         assert_eq!(isolated.len(), 800);
         assert_ne!(isolated, samples);
+        assert_eq!(filter.delay(), voice_isolation::DELAY);
         filter.sensitivity.set(0, false);
         assert_eq!(filter.apply(samples.clone()).unwrap(), samples);
     }

@@ -297,6 +297,11 @@ impl Capture {
         Ok(samples)
     }
 
+    /// How late the microphone's sound is in what `read` returns, in samples.
+    pub fn delay(&self) -> usize {
+        self.filter.delay()
+    }
+
     fn read_system(&mut self, wait: Duration) -> Result<Vec<f32>> {
         let Some(system) = &mut self.system else {
             return Ok(Vec::new());

@@ -18,6 +18,9 @@ unsafe extern "C" {
     fn voice_isolation_close(handle: *mut c_void);
 }
 
+/// How late the result is, in samples.
+pub const DELAY: usize = SAMPLE_RATE as usize * 60 / 1000;
+
 /// Takes noise and reverberation out of 16 kHz mono audio. It cannot tell people apart: someone further
 /// away only gets quieter.
 pub struct VoiceIsolation(*mut c_void);
@@ -44,7 +47,7 @@ impl VoiceIsolation {
         Ok(Self(handle))
     }
 
-    /// Returns as many samples as it is given, but late by about 60 ms.
+    /// Returns as many samples as it is given, but late by about `DELAY`.
     pub fn apply(&mut self, samples: &[f32]) -> Result<Vec<f32>> {
         let mut result = vec![0.0; samples.len()];
         check(unsafe {

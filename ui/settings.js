@@ -113,7 +113,7 @@ function confirmFirst(button, [label, question], action, needed = () => true) {
   };
   const ask = (asking) => {
     button.classList.toggle('asking', asking);
-    button.textContent = t(asking ? question : label);
+    setText(button, asking ? question : label);
     for (const event of ['pointerdown', 'focusin']) {
       if (asking) document.addEventListener(event, elsewhere, true);
       else document.removeEventListener(event, elsewhere, true);
@@ -1104,8 +1104,8 @@ listen('notice', ({ payload }) => {
   if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');
 });
 listen('settings', ({ payload }) => {
-  // The teleprompter can choose the microphone.
-  if (settings.microphone !== payload.microphone) {
+  // The teleprompter can choose the microphone. While something is about to be saved, this is older.
+  if (saveTimer === undefined && settings.microphone !== payload.microphone) {
     settings.microphone = payload.microphone;
     $('microphone').value = settings.microphone ?? '';
   }
@@ -1117,6 +1117,7 @@ listen('settings', ({ payload }) => {
 listen('recent', showRecent);
 // The menu bar opens some panels directly.
 listen('open-tab', ({ payload }) => openTab($(`tab-${payload}`)));
+if (location.hash) openTab($(`tab-${location.hash.slice(1)}`));
 listen('unlocked', ({ payload }) => {
   unlocked = payload;
   showUnlocked();

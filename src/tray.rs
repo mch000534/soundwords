@@ -1,7 +1,7 @@
 use anyhow::Result;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
-use tauri::{AppHandle, Emitter, Manager, Wry, include_image};
+use tauri::{AppHandle, Manager, Wry, include_image};
 
 use crate::app::{self, Notice, State};
 use crate::language::t;
@@ -139,8 +139,7 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
         }
         // Both are panels of the settings window.
         "files" | "records" => {
-            app::open_settings(app)?;
-            app.emit_to("settings", "open-tab", id)?;
+            app::open_settings_at(app, Some(id))?;
             unsafe { come_forward() }
         }
         "prompter" => prompter::open(app)?,

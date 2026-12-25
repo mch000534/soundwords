@@ -459,7 +459,6 @@ fn set_film(app: &AppHandle, film: Film) {
     change(app, |status| status.film = film);
 }
 
-/// Turns the chosen camera on, unless it is.
 /// Listens to the chosen microphone while the panel with its level meter is open, so that the user can see
 /// that it hears them before starting. Whatever else listens moves the meter itself.
 pub fn meter(app: &AppHandle, on: bool) {
@@ -509,6 +508,7 @@ pub fn meter(app: &AppHandle, on: bool) {
     });
 }
 
+/// Turns the chosen camera on, unless it is.
 fn open_camera(app: &AppHandle) -> Result<()> {
     static OPENED: AtomicU64 = AtomicU64::new(0);
     let state = app.state::<State>();

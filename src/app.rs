@@ -268,14 +268,31 @@ fn title() -> &'static str {
 }
 
 pub fn open_settings(app: &AppHandle) -> Result<()> {
+    open_settings_at(app, None)
+}
+
+/// Opens the settings, at this panel if there is one.
+pub fn open_settings_at(app: &AppHandle, panel: Option<&str>) -> Result<()> {
     let window = match app.get_webview_window("settings") {
-        Some(window) => window,
-        None => WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("settings.html".into()))
-            .title(title())
-            .inner_size(820.0, 640.0)
-            .min_inner_size(700.0, 440.0)
-            .center()
-            .build()?,
+        Some(window) => {
+            if let Some(panel) = panel {
+                window.emit_to("settings", "open-tab", panel)?;
+            }
+            window
+        }
+        // A page that is still loading would miss the event.
+        None => {
+            let page = match panel {
+                Some(panel) => format!("settings.html#{panel}"),
+                None => "settings.html".into(),
+            };
+            WebviewWindowBuilder::new(app, "settings", WebviewUrl::App(page.into()))
+                .title(title())
+                .inner_size(820.0, 640.0)
+                .min_inner_size(700.0, 440.0)
+                .center()
+                .build()?
+        }
     };
     window.center()?;
     window.show()?;

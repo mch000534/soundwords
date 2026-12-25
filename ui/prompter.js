@@ -1,0 +1,679 @@
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = (id) => document.getElementById(id);
+
+/** How far down the window the line to read is; the same as in prompter.css. */
+const GUIDE = 0.35;
+/** How long after the last turn of the wheel the speaker is taken to have found their place, in ms. */
+const SETTLED = 700;
+/** How long the controls stay after the mouse has moved, in ms. */
+const AWAKE = 2500;
+/** About how quickly the text gets to a new place, in ms. */
+const EASE = 260;
+const FORMATS = { size: (v) => `${v} px`, margin: (v) => `${v}%` };
+
+let options;
+let sentences = [];
+/** The element of each sentence. */
+let elements = [];
+/** What each says about how it was read, so that only changes are drawn. */
+let drawn = [];
+/** The element of what was added before each sentence, by its number. */
+let additions = new Map();
+let status = { phase: 'off', recording: false, view: null };
+/** The next sentence to read. */
+let current = 0;
+/** Characters in the script, as `speed` counts them. */
+let length = 0;
+
+/** What is at the guide, in pixels from the first line, and where to go from there when following. */
+let offset = 0;
+let target = 0;
+/** Whether the text scrolls at a fixed speed right now, and backwards. */
+let rolling = false;
+let reverse = false;
+/** The user is looking for a place. */
+let searching;
+let counting;
+let lastFrame;
+let awakeTimer;
+let optionTimer;
+let scriptTimer;
+/** What is being written to the script file; there may be more to come. */
+let writing = Promise.resolve();
+
+const following = () => options.follow;
+const active = () => status.phase !== 'off';
+const reading = () => rolling || status.phase === 'listening';
+
+function showMessage(text, isError = false) {
+  setText($('message'), text);
+  $('message').classList.toggle('error', isError);
+  $('reveal').hidden = true;
+}
+
+/** Shows why something failed. Returns whether it worked. */
+async function attempt(action) {
+  try {
+    await action();
+    return true;
+  } catch (error) {
+    showMessage(error, true);
+    return false;
+  }
+}
+
+// The script
+
+const lineHeight = () => options.size * 1.5;
+/** Where an element's first line is, compared with that of the script. Not affected by mirroring. */
+function line(element) {
+  // The box of the words is lower than that of the line.
+  const leading = (lineHeight() - element.getClientRects()[0].height) / 2;
+  return element.offsetTop - leading - $('script').firstElementChild.offsetTop;
+}
+const end = () => Math.max(0, $('script').lastElementChild.offsetTop + $('script').lastElementChild.offsetHeight - $('script').firstElementChild.offsetTop);
+
+function drawScript() {
+  const paragraphs = [];
+  elements = sentences.map(({ text, first }, index) => {
+    if (first || !paragraphs.length) paragraphs.push(document.createElement('p'));
+    const element = document.createElement('span');
+    element.className = 'sentence';
+    element.classList.toggle('spaced', /[\w.,!?;:'")]$/.test(text));
+    element.dataset.index = index;
+    element.textContent = text;
+    paragraphs.at(-1).append(element);
+    return element;
+  });
+  $('script').replaceChildren(...paragraphs);
+  drawn = sentences.map(() => 'unread');
+  additions = new Map();
+  $('empty').hidden = sentences.length > 0;
+  // As someone reads: a character of Chinese, or a word of English for about two.
+  const words = sentences.map(({ text }) => text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]|[^\W_]+/g) ?? []);
+  length = words.flat().reduce((sum, word) => sum + (/^\w{2,}$/.test(word) ? 2 : 1), 0);
+}
+
+/** Draws a sentence the way it was read. */
+function drawSentence(index, mark, said) {
+  const state = said === undefined ? mark : `current ${said}`;
+  if (drawn[index] === state) return;
+  drawn[index] = state;
+  const element = elements[index];
+  element.classList.remove('read', 'reworded', 'skipped', 'current');
+  const { text } = sentences[index];
+  if (said === undefined) {
+    if (mark !== 'unread') element.classList.add(mark);
+    element.textContent = text;
+    return;
+  }
+  element.classList.add('current');
+  const characters = [...text];
+  const parts = [characters.slice(0, said), characters.slice(said)].map((part, last) => {
+    const span = document.createElement('span');
+    span.className = last ? 'rest' : 'said';
+    span.textContent = part.join('');
+    return span;
+  });
+  element.replaceChildren(...parts);
+}
+
+function drawAdditions(added) {
+  const texts = new Map();
+  for (const { at, text } of options.show_added ? added : []) {
+    texts.set(at, texts.has(at) ? `${texts.get(at)}，${text}` : text);
+  }
+  for (const [at, element] of additions) {
+    if (texts.has(at)) continue;
+    element.remove();
+    additions.delete(at);
+  }
+  for (const [at, text] of texts) {
+    let element = additions.get(at);
+    if (!element) {
+      element = document.createElement('span');
+      element.className = 'added';
+      if (at > 0) elements[at - 1].after(element);
+      else elements[0].before(element);
+      additions.set(at, element);
+    }
+    if (element.textContent !== text) element.textContent = text;
+  }
+}
+
+/** The element whose first line belongs at the guide. */
+function anchor() {
+  if (current >= elements.length) return undefined;
+  const rest = elements[current].querySelector('.rest');
+  return rest?.textContent ? rest : elements[current];
+}
+
+const place = () => {
+  const element = anchor();
+  return element ? line(element) : end();
+};
+
+function drawView() {
+  const { view } = status;
+  if (!elements.length) return;
+  // Something added further up must not move the line that is being read.
+  const before = elements[Math.min(current, elements.length - 1)];
+  const was = line(before);
+  if (view) {
+    current = view.current;
+    for (const [index, mark] of view.marks.entries()) {
+      drawSentence(index, mark, index === current ? view.said : undefined);
+    }
+    drawAdditions(view.added);
+  } else {
+    for (const index of sentences.keys()) drawSentence(index, 'unread', following() && index === current ? 0 : undefined);
+    drawAdditions([]);
+  }
+  offset += line(before) - was;
+  if (!searching && following()) target = place();
+}
+
+// Scrolling
+
+function render() {
+  $('script').style.transform = `translateY(${-offset}px)`;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const elapsed = Math.min(100, now - (lastFrame ?? now));
+  lastFrame = now;
+  if (!elements.length) return;
+  if (rolling && !searching) {
+    const perSecond = ((options.speed / 60) * end()) / Math.max(1, length);
+    offset += ((reverse ? -1 : 1) * perSecond * elapsed) / 1000;
+    if (offset <= 0 && reverse) setRolling(false);
+    if (offset >= end() && !reverse) setRolling(false);
+    offset = Math.min(Math.max(offset, 0), end());
+  } else if (following() && !searching && Math.abs(target - offset) > 0.1) {
+    offset += (target - offset) * (1 - Math.exp(-elapsed / EASE));
+  }
+  render();
+}
+
+/** The sentence at the guide. */
+function sentenceThere() {
+  const limit = offset + lineHeight() / 2;
+  const next = elements.findIndex((element) => line(element) > limit);
+  return Math.max(0, (next < 0 ? elements.length : next) - 1);
+}
+
+/** Goes on from a sentence that the user has chosen. */
+function moveTo(index) {
+  current = Math.min(Math.max(index, 0), elements.length - 1);
+  if (active()) invoke('seek_prompter', { sentence: current });
+  // The app answers with the same.
+  if (status.view) status.view = { ...status.view, current, said: 0 };
+  drawView();
+  target = place();
+  if (!following()) offset = target;
+}
+
+$('stage').addEventListener(
+  'wheel',
+  (event) => {
+    if (!elements.length) return;
+    event.preventDefault();
+    offset = Math.min(Math.max(offset + event.deltaY, 0), end());
+    clearTimeout(searching);
+    searching = setTimeout(() => {
+      searching = undefined;
+      if (!following()) return;
+      // Still in the sentence being read.
+      if (sentenceThere() === current) target = offset;
+      else moveTo(sentenceThere());
+    }, SETTLED);
+  },
+  { passive: false },
+);
+$('script').addEventListener('click', (event) => {
+  const sentence = event.target.closest('.sentence');
+  if (sentence) moveTo(Number(sentence.dataset.index));
+});
+
+// Starting and stopping
+
+function setRolling(on) {
+  rolling = on;
+  invoke('keep_awake', { on: on || active() });
+  showControls();
+}
+
+function stopCounting() {
+  clearInterval(counting);
+  counting = undefined;
+  $('countdown').hidden = true;
+}
+
+/** Counts down, if the user wants that, and then does something. */
+function countDown(action) {
+  stopCounting();
+  if (!options.countdown) return action();
+  let left = 3;
+  $('countdown').textContent = left;
+  $('countdown').hidden = false;
+  counting = setInterval(() => {
+    left -= 1;
+    $('countdown').textContent = left;
+    if (left > 0) return;
+    stopCounting();
+    showControls();
+    action();
+  }, 1000);
+  showControls();
+}
+
+function play() {
+  if (!elements.length) return openEditor();
+  if (counting) {
+    stopCounting();
+    return showControls();
+  }
+  if (!following()) {
+    if (rolling) return setRolling(false);
+    if (!reverse && offset >= end()) offset = 0;
+    showMessage('');
+    return countDown(() => setRolling(true));
+  }
+  if (status.phase === 'listening') return invoke('pause_prompter', { on: true });
+  if (status.phase === 'paused') return countDown(() => invoke('pause_prompter', { on: false }));
+  if (!active()) begin();
+}
+
+async function begin() {
+  showMessage('');
+  await saved();
+  if (current >= elements.length) current = 0;
+  if (await attempt(() => invoke('start_prompter', { from: current }))) invoke('keep_awake', { on: true });
+}
+
+function stop() {
+  stopCounting();
+  setRolling(false);
+  if (active()) invoke('stop_prompter');
+}
+
+function restart() {
+  current = 0;
+  target = 0;
+  reverse = false;
+  // A new start is the only thing that clears what the app knows about how the script was read.
+  if (active()) {
+    showMessage('');
+    invoke('stop_prompter');
+  }
+  stopCounting();
+  setRolling(false);
+  forget = true;
+  if (!active()) clearMarks();
+}
+
+/** Whether to clear the marks once the app has stopped listening. */
+let forget = false;
+function clearMarks() {
+  forget = false;
+  status.view = null;
+  current = 0;
+  drawView();
+  target = 0;
+}
+
+async function onStatus(next) {
+  const before = status;
+  status = next;
+  if (next.phase === 'off' && before.phase !== 'off') {
+    stopCounting();
+    invoke('keep_awake', { on: rolling });
+    if (forget) clearMarks();
+    const { saved } = await invoke('prompter');
+    if (saved.length) {
+      showMessage(`${t('已儲存 ')}${saved.join(t('、'))}`);
+      $('reveal').hidden = false;
+    }
+  }
+  if (next.phase === 'paused' && ['loading', 'installing'].includes(before.phase)) {
+    countDown(() => invoke('pause_prompter', { on: false }));
+  }
+  if (next.phase !== before.phase) {
+    if (next.phase === 'loading') showMessage('正在載入語音模型…');
+    else if (next.phase === 'installing') showMessage('正在下載 Apple 的語音模型…');
+    else if (active()) showMessage('');
+    showControls();
+  }
+  drawView();
+}
+
+function showControls() {
+  document.body.classList.toggle('reading', reading() && $('panel').hidden);
+  const busy = status.phase === 'loading' || status.phase === 'installing';
+  setText($('play'), counting ? '取消倒數' : reading() ? '暫停' : status.phase === 'paused' ? '繼續' : '開始');
+  $('play').disabled = busy;
+  $('stop').hidden = !active();
+  $('speed-controls').hidden = following();
+  $('reverse').setAttribute('aria-pressed', reverse);
+  $('recording').hidden = !(status.recording && status.phase === 'listening');
+  $('speed').value = options.speed;
+  $('speed-value').textContent = `${options.speed}${t(' 字／分鐘')}`;
+  for (const input of document.getElementsByName('follow')) {
+    input.checked = (input.value === 'voice') === following();
+    input.disabled = active() || rolling;
+  }
+  // They only count from the next start.
+  for (const name of ['record', 'subtitles', 'locale', 'other']) {
+    document.querySelector(`[data-option="${name}"]`).disabled = active();
+  }
+  $('translate').disabled = active() || translating;
+}
+
+function wake() {
+  document.body.classList.add('awake');
+  clearTimeout(awakeTimer);
+  awakeTimer = setTimeout(() => document.body.classList.remove('awake'), AWAKE);
+}
+document.addEventListener('pointermove', wake);
+
+$('play').addEventListener('click', play);
+$('stop').addEventListener('click', stop);
+$('restart').addEventListener('click', restart);
+$('reveal').addEventListener('click', () => attempt(() => invoke('show_prompter_files')));
+
+// Options
+
+function setSpeed(speed) {
+  options.speed = Math.min(Math.max(speed, 40), 600);
+  showControls();
+  saveOptions();
+}
+
+function setReverse(on) {
+  reverse = on;
+  showControls();
+}
+
+function showOptions() {
+  const root = document.documentElement.style;
+  root.setProperty('--size', `${options.size}px`);
+  root.setProperty('--margin', `${options.margin}%`);
+  $('guide').hidden = !options.guide;
+  $('mirror').classList.toggle('vertical', options.flip_vertical);
+  $('mirror').classList.toggle('horizontal', options.flip_horizontal);
+  for (const input of document.querySelectorAll('[data-option]')) {
+    const value = options[input.dataset.option];
+    if (input.type === 'checkbox') input.checked = value;
+    else input.value = value;
+    const format = FORMATS[input.dataset.option];
+    if (format) input.nextElementSibling.textContent = format(value);
+  }
+  $('subtitles-row').hidden = !options.record;
+  showControls();
+}
+
+function saveOptions() {
+  optionTimer ??= setTimeout(saveOptionsNow, 80);
+}
+
+async function saveOptionsNow() {
+  clearTimeout(optionTimer);
+  optionTimer = undefined;
+  await attempt(() => invoke('save_prompter', { options }));
+}
+
+/** Writes what has been changed, for something that needs it. */
+async function saved() {
+  if (optionTimer) await saveOptionsNow();
+  await saveScriptNow();
+}
+
+/** Changes the layout, and keeps the same words at the guide. */
+function relayout(change) {
+  if (!elements.length) return change();
+  const element = following() ? anchor() : elements[sentenceThere()];
+  const height = lineHeight();
+  const within = element ? (offset - line(element)) / height : 0;
+  change();
+  offset = element ? line(element) + within * lineHeight() : end();
+  target = following() ? place() : offset;
+}
+
+for (const input of document.querySelectorAll('[data-option]')) {
+  input.addEventListener(input.type === 'range' ? 'input' : 'change', async () => {
+    const name = input.dataset.option;
+    options[name] = input.type === 'checkbox' ? input.checked : input.type === 'range' ? Number(input.value) : input.value;
+    relayout(showOptions);
+    if (name === 'show_added') drawView();
+    saveOptions();
+    if (name === 'other') {
+      await saveOptionsNow();
+      showTranslation();
+    }
+  });
+}
+for (const input of document.getElementsByName('follow')) {
+  input.addEventListener('change', () => {
+    if (!following()) current = sentenceThere();
+    options.follow = input.value === 'voice';
+    if (following()) current = elements.length ? sentenceThere() : 0;
+    if (status.view) status.view = { ...status.view, current, said: 0 };
+    drawView();
+    showOptions();
+    saveOptions();
+  });
+}
+$('speed').addEventListener('input', () => setSpeed(Number($('speed').value)));
+$('reverse').addEventListener('click', () => setReverse(!reverse));
+
+function setPanel(open) {
+  $('panel').hidden = !open;
+  $('options').setAttribute('aria-expanded', open);
+  if (open) showTranslation();
+  showControls();
+}
+$('options').addEventListener('click', () => setPanel($('panel').hidden));
+
+let fullScreen = false;
+async function setFullScreen(on) {
+  if (!(await attempt(() => invoke('set_full_screen', { on })))) return;
+  fullScreen = on;
+  setText($('full-screen'), on ? '離開全螢幕' : '全螢幕');
+}
+$('full-screen').addEventListener('click', () => setFullScreen(!fullScreen));
+
+// The other language
+
+let translating = false;
+
+async function showTranslation() {
+  const { untranslated, hears_others } = await invoke('prompter');
+  $('locale-row').hidden = hears_others;
+  $('engine-note').hidden = hears_others || !options.other;
+  $('translate-row').hidden = !options.other;
+  if (translating) return;
+  $('translate').hidden = untranslated === 0;
+  setText($('translate-status'), untranslated ? '講稿有句子未翻譯' : '講稿已翻譯');
+}
+
+$('translate').addEventListener('click', async () => {
+  translating = true;
+  showControls();
+  setText($('translate-status'), '翻譯中…');
+  await saved();
+  await attempt(() => invoke('translate_script'));
+  translating = false;
+  showControls();
+  showTranslation();
+});
+listen('prompter-translation', ({ payload }) => {
+  if (translating) $('translate-status').textContent = `${t('翻譯中…')} ${Math.round(payload * 100)}%`;
+});
+
+// The editor
+
+function showCount() {
+  const count = [...$('text').value].filter((character) => /\S/.test(character)).length;
+  $('count').textContent = `${count}${t(' 字')}`;
+}
+
+function openEditor() {
+  stop();
+  setPanel(false);
+  $('editor').hidden = false;
+  showClear();
+  showCount();
+  $('text').focus();
+}
+
+/** Writes the script if it has been changed, after anything that is still being written. */
+function saveScriptNow() {
+  if (!scriptTimer) return writing;
+  clearTimeout(scriptTimer);
+  scriptTimer = undefined;
+  const text = $('text').value;
+  writing = writing.then(() => attempt(() => invoke('save_script', { text })));
+  return writing;
+}
+
+function onScript() {
+  showCount();
+  clearTimeout(scriptTimer);
+  scriptTimer = setTimeout(saveScriptNow, 400);
+}
+
+let edited = false;
+function changeScript() {
+  edited = true;
+  onScript();
+}
+
+async function closeEditor() {
+  await saveScriptNow();
+  $('editor').hidden = true;
+  if (!edited) return;
+  edited = false;
+  const state = await invoke('prompter');
+  sentences = state.sentences;
+  status.view = null;
+  current = 0;
+  offset = 0;
+  target = 0;
+  drawScript();
+  drawView();
+}
+
+/** Clearing asks first, and is only done by a second click. */
+let asking = false;
+function showClear() {
+  $('clear').classList.toggle('asking', asking);
+  setText($('clear'), asking ? '確定清除？' : '清除');
+}
+$('clear').addEventListener('click', () => {
+  if (!asking && $('text').value.trim()) {
+    asking = true;
+    return showClear();
+  }
+  asking = false;
+  showClear();
+  $('text').value = '';
+  changeScript();
+  $('text').focus();
+});
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (!asking || event.target === $('clear')) return;
+    asking = false;
+    showClear();
+  },
+  true,
+);
+
+$('text').addEventListener('input', changeScript);
+$('edit').addEventListener('click', openEditor);
+$('empty-edit').addEventListener('click', openEditor);
+$('done').addEventListener('click', closeEditor);
+$('import').addEventListener('click', () =>
+  attempt(async () => {
+    const text = await invoke('import_script');
+    if (text === null) return;
+    // In place of the text, but so that ⌘Z brings that back.
+    $('text').focus();
+    $('text').select();
+    document.execCommand('insertText', false, text);
+  }),
+);
+
+// Keys, which are also what remote controls for presentations send
+
+document.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (!$('editor').hidden) {
+    if (event.key === 'Escape' && !event.isComposing) closeEditor();
+    return;
+  }
+  // Those of the control that has the focus come first.
+  if (event.target.closest('input, select, #panel') || (event.key === ' ' && event.target.closest('button'))) {
+    if (event.key === 'Escape') setPanel(false);
+    return;
+  }
+  const actions = following()
+    ? {
+        ArrowUp: () => moveTo(current - 1),
+        ArrowLeft: () => moveTo(current - 1),
+        ArrowDown: () => moveTo(current + 1),
+        ArrowRight: () => moveTo(current + 1),
+      }
+    : {
+        ArrowUp: () => setSpeed(options.speed + 10),
+        ArrowDown: () => setSpeed(options.speed - 10),
+        ArrowLeft: () => setReverse(true),
+        ArrowRight: () => setReverse(false),
+      };
+  Object.assign(actions, {
+    ' ': play,
+    PageUp: () => moveTo((following() ? current : sentenceThere()) - 1),
+    PageDown: () => moveTo((following() ? current : sentenceThere()) + 1),
+    Home: restart,
+    f: () => setFullScreen(!fullScreen),
+    Escape: () => {
+      if (!$('panel').hidden) setPanel(false);
+      else if (fullScreen) setFullScreen(false);
+      else stop();
+    },
+  });
+  const action = actions[event.key];
+  if (!action || !elements.length) return;
+  event.preventDefault();
+  action();
+});
+
+addEventListener('resize', () => relayout(() => {}));
+
+listen('prompter', ({ payload }) => onStatus(payload));
+listen('notice', ({ payload }) => {
+  if (payload.kind === 'error') showMessage(payload.detail ?? payload.text, true);
+});
+listen('settings', ({ payload }) => {
+  setLanguage(payload.language);
+  showControls();
+  if (!$('panel').hidden) showTranslation();
+});
+
+invoke('prompter').then((state) => {
+  options = state.settings.prompter;
+  sentences = state.sentences;
+  status = state.status;
+  setLanguage(state.settings.language);
+  $('text').value = state.script;
+  drawScript();
+  showOptions();
+  showClear();
+  drawView();
+  offset = target;
+  wake();
+  requestAnimationFrame(frame);
+});

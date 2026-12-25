@@ -18,6 +18,7 @@ use crate::history::History;
 use crate::jobs::{self, Jobs};
 use crate::language::t;
 use crate::llm::{Client, Endpoint, Provider};
+use crate::prompter::{self, Prompter};
 use crate::recorder::RecordOptions;
 use crate::records::{self, Records};
 use crate::relay::Relay;
@@ -52,6 +53,7 @@ pub struct State {
     pub update: Mutex<updates::Found>,
     pub jobs: Jobs,
     pub records: Records,
+    pub prompter: Prompter,
     pub corrections: Corrections,
     pub sensitivity: Sensitivity,
     /// Where to join the captions that were started last.
@@ -89,6 +91,7 @@ impl State {
             dictation: Dictation::default(),
             update: Mutex::default(),
             jobs: Jobs::default(),
+            prompter: Prompter::default(),
             keys: Mutex::default(),
             next_caption: AtomicU64::new(1),
             preview: AtomicBool::new(false),
@@ -205,6 +208,11 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         && let Some(window) = app.get_webview_window("settings")
     {
         window.set_title(title())?;
+    }
+    if before.language != after.language
+        && let Some(window) = app.get_webview_window("prompter")
+    {
+        window.set_title(prompter::title())?;
     }
     if before.place != after.place
         || before.style.width != after.style.width
@@ -331,6 +339,19 @@ pub fn run() {
             commands::copy_record,
             commands::export_record,
             commands::summarize_record,
+            commands::open_prompter,
+            commands::prompter,
+            commands::save_prompter,
+            commands::save_script,
+            commands::import_script,
+            commands::translate_script,
+            commands::start_prompter,
+            commands::pause_prompter,
+            commands::seek_prompter,
+            commands::stop_prompter,
+            commands::keep_awake,
+            commands::set_full_screen,
+            commands::show_prompter_files,
         ])
         .setup(|app| {
             app.set_activation_policy(ActivationPolicy::Accessory);
@@ -353,6 +374,9 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == "prompter" && matches!(event, WindowEvent::Destroyed) {
+                prompter::closed(window.app_handle());
+            }
             if window.label() != "settings" {
                 return;
             }

@@ -1047,6 +1047,7 @@ for (const input of document.querySelectorAll('[data-style]')) {
   });
 }
 
+$('open-prompter').addEventListener('click', () => invoke('open_prompter').catch((error) => showHint(error, true)));
 $('reset').addEventListener('click', () => invoke('reset_position'));
 $('move').addEventListener('click', () => invoke('set_unlocked', { on: !unlocked }));
 

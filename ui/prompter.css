@@ -1,0 +1,406 @@
+:root {
+  color-scheme: dark;
+  --page: #0b0c0f;
+  --card: #1d1f25;
+  --line: rgb(255 255 255 / 0.12);
+  --text: #f4f4f6;
+  --dim: #a4a5ad;
+  --control: rgb(255 255 255 / 0.12);
+  --fill: #2f5fd0;
+  --danger: #ff6b6b;
+  --now: #ffd54a;
+  --skipped: #ff9b57;
+  --reworded: #7fd6c2;
+  --added: #9db8ff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 13px/1.5 -apple-system, "PingFang HK", sans-serif;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#stage,
+#mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+#mirror.vertical {
+  transform: scaleY(-1);
+}
+
+#mirror.horizontal {
+  transform: scaleX(-1);
+}
+
+#mirror.vertical.horizontal {
+  transform: scale(-1);
+}
+
+/* Its first line is at the guide when it has not been scrolled; see `line` in prompter.js. */
+#script {
+  position: relative;
+  padding: 35vh var(--margin) 65vh;
+  font-size: var(--size);
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  will-change: transform;
+}
+
+#script p {
+  margin: 0 0 0.6em;
+}
+
+.sentence {
+  cursor: pointer;
+}
+
+/* Latin sentences need a space between them, which their text does not have. */
+.sentence.spaced::after {
+  content: " ";
+}
+
+/* Each looks different without colours as well, as some cameras and eyes do not see them. */
+.read,
+.current .said {
+  opacity: 0.38;
+}
+
+/* Heavier strokes instead of a heavier font, which would move the words. */
+.current .rest,
+#legend .current {
+  color: var(--now);
+  -webkit-text-stroke: 0.028em currentColor;
+  text-decoration: underline solid 0.05em;
+  text-underline-offset: 0.2em;
+}
+
+.skipped {
+  color: var(--skipped);
+  text-decoration: underline dashed 0.06em;
+  text-underline-offset: 0.2em;
+}
+
+.reworded {
+  color: var(--reworded);
+  opacity: 0.7;
+  text-decoration: underline dotted 0.09em;
+  text-underline-offset: 0.2em;
+}
+
+.added {
+  color: var(--added);
+  font-size: 0.62em;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.added::before {
+  content: "〔＋";
+}
+
+.added::after {
+  content: "〕";
+}
+
+#guide {
+  position: absolute;
+  top: 35vh;
+  left: 0;
+  width: 100%;
+  height: calc(var(--size) * 1.5);
+  border-block: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(255 255 255 / 0.05);
+  pointer-events: none;
+}
+
+#guide::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  border: 11px solid transparent;
+  border-left: 16px solid var(--now);
+  transform: translateY(-50%);
+  content: "";
+}
+
+#empty,
+#countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+
+#empty {
+  background: var(--page);
+  color: var(--dim);
+  font-size: 15px;
+}
+
+#countdown {
+  background: rgb(0 0 0 / 0.55);
+  font-size: 30vh;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+#state {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 90%;
+  transform: translateX(-50%);
+}
+
+#state > span {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgb(40 42 50 / 0.94);
+}
+
+#state > span:empty {
+  display: none;
+}
+
+#message.error {
+  background: #8f1d1d;
+}
+
+#state > #recording {
+  flex: none;
+  background: #c02626;
+  font-weight: 600;
+}
+
+#recording::before {
+  content: "● ";
+}
+
+#bar {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(29 31 37 / 0.94);
+  transition: opacity 0.3s;
+}
+
+/* Out of the way while someone is reading, until the mouse moves or a key goes to it. */
+.reading:not(.awake) #bar:not(:focus-within) {
+  opacity: 0;
+}
+
+.reading:not(.awake) {
+  cursor: none;
+}
+
+.space {
+  flex: 1;
+}
+
+#speed-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#speed {
+  width: 120px;
+}
+
+#speed-value {
+  min-width: 76px;
+  color: var(--dim);
+}
+
+button,
+select {
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+}
+
+button:disabled {
+  opacity: 0.45;
+}
+
+button.primary,
+button[aria-pressed="true"],
+button[aria-expanded="true"] {
+  background: var(--fill);
+  color: #fff;
+}
+
+button.asking {
+  background: #c02626;
+  color: #fff;
+}
+
+:is(button, select, input, textarea):focus-visible,
+.segments label:has(:focus-visible) {
+  outline: 2px solid #8fb0ff;
+  outline-offset: 1px;
+}
+
+.segments {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--control);
+}
+
+.segments label {
+  padding: 2px 10px;
+  border-radius: 6px;
+}
+
+.segments label:has(:checked) {
+  background: rgb(255 255 255 / 0.2);
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+#panel {
+  position: absolute;
+  right: 12px;
+  /* Above the bar, which can take two lines. */
+  bottom: 104px;
+  width: 350px;
+  max-height: calc(100% - 150px);
+  padding: 4px 16px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+#panel h2 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.row > span {
+  flex: 1;
+}
+
+.row output {
+  min-width: 44px;
+  color: var(--dim);
+  text-align: right;
+}
+
+.row select {
+  max-width: 170px;
+}
+
+.note {
+  margin: 6px 0 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0;
+  padding: 0;
+  font-size: 15px;
+  list-style: none;
+}
+
+#legend .added {
+  font-size: 1em;
+}
+
+#editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--page);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.head strong {
+  font-size: 15px;
+}
+
+#count {
+  color: var(--dim);
+}
+
+#text {
+  flex: 1;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: 18px/1.7 -apple-system, "PingFang HK", sans-serif;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #bar {
+    transition: none;
+  }
+}

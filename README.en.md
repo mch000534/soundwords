@@ -18,6 +18,7 @@ Up to v0.7.0 it was called 即時字幕 (Cantonese Captions). When updating, qui
 - **Global keyboard shortcuts**: start listening, switch what is shown, move the captions or open the settings from any app, with keys you can change.
 - **Chinese and English interface**: switch between Traditional Chinese and English in the settings.
 - **Save the original (optional)**: keep each session as a WAV recording and a timestamped TXT. Off by default.
+- **Teleprompter**: shows your script and scrolls along as you speak, even if you reword, add, skip or repeat something. It can record at the same time and write SRT subtitles.
 - **History (optional)**: keep the text, translation and times of each session, to search, edit, summarize or export as TXT and SRT later. Off by default.
 
 ## Requirements
@@ -65,7 +66,7 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 
 The first time you use the Apple engine, macOS may download its Cantonese speech model.
 
-From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset their position, open the settings and quit.
+From the menu bar icon you can start or stop listening, choose what to show, move the captions, reset their position, open the teleprompter, open the settings and quit.
 
 ### Caption position
 
@@ -225,6 +226,43 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 
 This is separate from **Save the original**, which puts recordings and TXT files in a folder of your choice, for you to manage.
 
+### Teleprompter
+
+1. Choose **Teleprompter…** from the menu bar icon, or press **Open the Teleprompter** under **Teleprompter** in Settings.
+2. Press **Edit Script** to type or paste your script, or open a TXT, DOCX, RTF or HTML file, and then press **Done**.
+3. Choose how it scrolls and press **Start**:
+   - **Follow my voice** listens to you, and keeps the sentence you are reading at the guide.
+   - **Fixed speed** scrolls by a number of characters a minute, also backwards, and does not use the microphone.
+
+While following your voice, it deals with differences from the script like this:
+
+| You | It |
+|-----|----|
+| Say colloquial Cantonese for written Chinese (嘅 for 的), or a similar word (所以 for 因此), or are misheard as a homophone | Goes on |
+| Add something that is not in the script | Stays where it is, and shows what you added in italics, which you can turn off |
+| Skip sentences or whole parts | Moves there once a few words make the place clear, and marks what you skipped |
+| Say an earlier sentence again | Goes back to it |
+| Say the same sentence in another language | Finds that sentence; see below |
+
+When it is unsure, it does not move. You can scroll or click a sentence at any time, and it goes on from there. The marks only change how the script is shown, never the script itself; **Back to Start** clears them.
+
+**Switching languages halfway**: under **Display & Recording**, choose the **Language I may switch to** and press **Translate Script**. The LLM translates the script beforehand, and everything after that happens on your Mac. After you change the script, only the changed sentences need to be translated again. Apple's engine only understands one language, so this needs Qwen3-ASR or a custom model.
+
+**Recording and subtitles** (off by default): turn this on under **Display & Recording** to record (WAV) while it follows your voice, and to get SRT subtitles. They can have what you really said, the wording of the script (more accurate, with only the sentences you read) or both, and go to the folder chosen under **Save Original**. Nothing is recorded during a pause. Sentences you say again are kept, to choose from when editing.
+
+**Beam splitters**: the text can be flipped vertically and horizontally.
+
+| Key | Action |
+|-----|--------|
+| Space | Start or pause |
+| Page Up, Page Down (presentation remotes) | Previous or next sentence |
+| Arrow keys | Previous or next sentence while following your voice; at a fixed speed, ↑ ↓ change the speed and ← → the direction |
+| Home | Back to the start |
+| F | Full screen |
+| Esc | Leave full screen, or stop |
+
+It uses the microphone and engine chosen under **Sound**. While it follows your voice, captions stop, voice input is not available and files wait. Qwen3-ASR on the CPU only updates when you pause, so it scrolls later; Apple's engine or a custom model works better.
+
 ## Data and privacy
 
 | Data | Location |
@@ -244,6 +282,7 @@ This is separate from **Save the original**, which puts recordings and TXT files
 - With translation on, the **text** of each caption is sent to the LLM provider you chose, along with as many earlier captions and their translations as you chose under **Conversation History** (3 by default), your dictionary and your system prompt. To keep everything on your Mac, set **Show** to **Original**, or use Ollama on this Mac with a local model.
 - Voice input in AI mode sends the **text** you said, the text you selected, the text just typed in the same session, the original text of as many translated captions as you chose under **Conversation History**, your dictionary and your system prompt to the LLM provider you chose. With AI mode off, everything stays on your Mac: even with caption translation on, captions show only the original while you dictate and are not sent. What others say in that time is not translated either.
 - Files are transcribed on your Mac. Only if you choose translated subtitles or a summary is the **text** of the transcript sent to the LLM provider you chose, with your dictionary and your system prompt. The file and its sound are never sent.
+- The teleprompter's script and its translation are kept in `~/Library/Application Support/local.st.captions/`, which only your macOS account can read. While it follows your voice, neither the sound nor the text leaves your Mac, and no sound is saved unless you turn on recording. Only when you press **Translate Script** are the script, your dictionary and your system prompt sent to your LLM provider.
 - Get people's consent before translating or summarizing what they say, as it is sent to the LLM provider.
 - **Recent** keeps the last 20 voice inputs in memory only, until you quit the app.
 - **History** is off by default. When on, the text, translation and times of every caption are kept in unencrypted text files in `~/Library/Application Support/local.st.captions/records/`, which only your macOS account can read. Neither the sound nor what you dictate with voice input is kept. Records are deleted after 30 days (you can choose from 7 days to a year, or never), and you can delete one or all of them at any time. Only when you press **Summarize** are the original text of that record, your dictionary and your system prompt sent to your LLM provider.
@@ -288,6 +327,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |
+| `src/prompter.rs`, `tracker.rs` | The teleprompter: listening, recording and subtitles; comparing speech with the script |
 | `src/records.rs` | The history of captions: keeping, searching, editing, exporting and expiry |
 | `src/recorder.rs`, `settings.rs`, `fonts.rs` | Saving the original, settings and Keychain, font list |
 | `swift/AppleSpeech.swift`, `FileSpeech.swift`, `MediaFile.swift` | Bridges to Apple's Speech framework and AVFoundation, compiled by `build.rs` |
@@ -305,6 +345,9 @@ cargo run --release --example replay -- apple recording.wav
 
 # Transcribe a file and print its SRT
 cargo run --release --example transcribe -- apple recording.m4a
+
+# Read out WAV files to the teleprompter, and see how it follows the script
+cargo run --release --example prompt -- apple script.txt recording.wav
 
 # Measure the character error rate
 cargo run --release --example score -- apple test-folder
@@ -358,4 +401,4 @@ Captions, translations and summaries are generated automatically and can be wron
 
 This project is under the [MIT License](LICENSE).
 
-The bundled Silero voice detection model (`assets/silero_vad.onnx`) is also under the MIT License. Dependencies, MLX (MIT) and the separately downloaded models are under their own licenses.
+The bundled Silero voice detection model (`assets/silero_vad.onnx`) is also under the MIT License. The Cantonese readings (`assets/jyutping.txt`) are from the Unicode Consortium's Unihan database, under the Unicode License in that file. Dependencies, MLX (MIT) and the separately downloaded models are under their own licenses.

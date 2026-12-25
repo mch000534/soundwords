@@ -13,6 +13,7 @@ use crate::files::create_private;
 use crate::jobs;
 use crate::language::Language;
 use crate::llm::{Endpoint, Guide, Provider, Term};
+use crate::prompter;
 use crate::records;
 use crate::session::EngineKind;
 use crate::shortcuts::Shortcuts;
@@ -171,6 +172,7 @@ pub struct Settings {
     /// For transcribing files.
     pub files: jobs::Options,
     pub records: records::Options,
+    pub prompter: prompter::Options,
     pub style: Style,
     pub place: Place,
     /// `None` until the user drags them away from `place`.
@@ -207,6 +209,7 @@ impl Default for Settings {
             dictation: dictation::Options::default(),
             files: jobs::Options::default(),
             records: records::Options::default(),
+            prompter: prompter::Options::default(),
             style: Style::default(),
             place: Place::default(),
             position: None,

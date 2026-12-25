@@ -37,6 +37,10 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 6.5a7.5 7.5 0 1 1-1 3.5M3 3v3.5h3.5M10 6v4.5l3 1.5" /></svg>
             <span>收音紀錄</span>
           </button>
+          <button role="tab" id="tab-prompter" aria-controls="prompter" aria-selected="false" tabindex="-1">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="11" rx="2" /><path d="M6 6.500h8M6 9h8M6 11.500h4M10 14v3M7 17h6" /></svg>
+            <span>提詞器</span>
+          </button>
           <button role="tab" id="tab-llm" aria-controls="llm" aria-selected="false" tabindex="-1">
             <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="2" /><path d="M8 2.5V5M12 2.5V5M8 15v2.500M12 15v2.500M2.500 8H5M2.500 12H5M15 8h2.500M15 12h2.500" /></svg>
             <span>LLM</span>
@@ -297,6 +301,18 @@
             </select>
           </label>
           <p class="note" id="file-engine-note"></p>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="prompter" aria-labelledby="tab-prompter" hidden>
+        <section>
+          <div class="row">
+            <span>提詞器</span>
+            <button id="open-prompter" class="primary">打開提詞器</button>
+          </div>
+          <p class="note">在螢幕上顯示講稿，並跟隨你說話自動捲動。說錯、改用字詞、加插、跳過或重講都可以；沒有把握時會停在原位。</p>
+          <p class="note">使用「聲音」所選的咪高峰和語音引擎。提詞期間，字幕、語音輸入和檔案轉錄會停止或等候。</p>
+          <p class="note">講稿只存在這部 Mac，跟隨說話時聲音和文字都不會離開這部 Mac。只有在提詞器按「翻譯講稿」時，講稿才會傳送到你在「LLM」所選的供應商。</p>
         </section>
       </div>
 

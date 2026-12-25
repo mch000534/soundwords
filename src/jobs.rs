@@ -483,7 +483,7 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
         &mut Control {
             cancel,
             // Two of these at once would make captions fall behind.
-            paused: &|| state.listening() || state.dictation.busy(),
+            paused: &|| state.listening() || state.dictation.busy() || state.prompter.busy(),
             report: &mut |step| {
                 let (stage, progress) = match step {
                     Step::Installing => (Stage::Installing, 0.0),

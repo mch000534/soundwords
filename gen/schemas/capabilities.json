@@ -1,1 +1,1 @@
-{"main":{"identifier":"main","description":"","local":true,"windows":["overlay","settings"],"permissions":["core:event:default"]}}
+{"main":{"identifier":"main","description":"","local":true,"windows":["overlay","settings","prompter"],"permissions":["core:event:default"]}}

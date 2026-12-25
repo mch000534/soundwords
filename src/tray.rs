@@ -7,7 +7,7 @@ use crate::app::{self, Notice, State};
 use crate::language::t;
 use crate::recorder::RecordOptions;
 use crate::settings::Display;
-use crate::{captions, dictation, overlay, quit, updates};
+use crate::{captions, dictation, overlay, prompter, quit, updates};
 
 unsafe extern "C" {
     fn come_forward();
@@ -24,6 +24,7 @@ struct Tray {
     displays: [(Display, CheckMenuItem<Wry>); 3],
     unlock: CheckMenuItem<Wry>,
     reset: MenuItem<Wry>,
+    prompter: MenuItem<Wry>,
     settings: MenuItem<Wry>,
     quit: MenuItem<Wry>,
 }
@@ -49,6 +50,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         &[&displays[0].1, &displays[1].1, &displays[2].1],
     )?;
     let (reset, settings, quit) = (item("reset")?, item("settings")?, item("quit")?);
+    let prompter = item("prompter")?;
     let menu = Menu::with_items(
         app,
         &[
@@ -59,6 +61,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
             &unlock,
             &reset,
             &PredefinedMenuItem::separator(app)?,
+            &prompter,
             &settings,
             &quit,
         ],
@@ -83,6 +86,7 @@ pub fn create(app: &AppHandle) -> Result<()> {
         displays,
         unlock,
         reset,
+        prompter,
         settings,
         quit,
     });
@@ -125,6 +129,7 @@ pub fn choose(app: &AppHandle, id: &str) -> Result<()> {
             app::open_settings(app)?;
             unsafe { come_forward() }
         }
+        "prompter" => prompter::open(app)?,
         "update" => updates::open(app)?,
         "quit" => quit::quit(app),
         _ => {}
@@ -140,7 +145,8 @@ pub fn sync(app: &AppHandle) {
     };
     let listening = state.listening();
     let dictating = state.dictation.busy();
-    let image = if listening || dictating {
+    let prompting = state.prompter.busy();
+    let image = if listening || dictating || prompting {
         include_image!("icons/tray-active.png")
     } else {
         include_image!("icons/tray-idle.png")
@@ -149,6 +155,7 @@ pub fn sync(app: &AppHandle) {
     let record = *state.record.lock().unwrap();
     let _ = tray.icon.set_title(Some(match (listening, record) {
         _ if dictating => t("語音輸入中", "Voice input"),
+        _ if state.prompter.recording() => t("錄音中", "Recording"),
         (true, RecordOptions { audio: true, .. }) => t("錄音中", "Recording"),
         (true, RecordOptions { text: true, .. }) => t("記錄中", "Saving text"),
         (true, _) if state.settings().records.keep => t("記錄中", "Saving text"),
@@ -171,6 +178,7 @@ pub fn sync(app: &AppHandle) {
     let _ = tray
         .reset
         .set_text(t("還原字幕位置", "Reset Caption Position"));
+    let _ = tray.prompter.set_text(t("提詞器…", "Teleprompter…"));
     let _ = tray.settings.set_text(t("設定…", "Settings…"));
     let _ = tray.quit.set_text(t("結束", "Quit"));
     let listed = tray.menu.get("update").is_some();

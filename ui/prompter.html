@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8" />
+    <title>提詞器</title>
+    <link rel="stylesheet" href="prompter.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="mirror">
+        <div id="script"></div>
+        <div id="guide" aria-hidden="true"></div>
+      </div>
+      <div id="empty" hidden>
+        <p>貼上或開啟講稿，就可以開始提詞。</p>
+        <button id="empty-edit" class="primary">輸入講稿</button>
+      </div>
+      <div id="countdown" role="status" hidden></div>
+    </div>
+
+    <div id="state" role="status">
+      <span id="recording" hidden>錄音中</span>
+      <span id="message"></span>
+      <button id="reveal" hidden>在 Finder 顯示</button>
+    </div>
+
+    <div id="bar" role="toolbar" aria-label="提詞器">
+      <button id="edit">編輯講稿</button>
+      <div class="segments" role="radiogroup" aria-label="捲動方式">
+        <label><input type="radio" name="follow" value="voice" />跟隨說話</label>
+        <label><input type="radio" name="follow" value="speed" />固定速度</label>
+      </div>
+      <button id="play" class="primary" title="空白鍵">開始</button>
+      <button id="stop" hidden>結束</button>
+      <button id="restart" title="回到講稿開頭，並清除標示">重頭開始</button>
+      <div id="speed-controls">
+        <button id="reverse" aria-pressed="false">倒播</button>
+        <input id="speed" type="range" min="40" max="600" step="10" aria-label="速度" />
+        <output id="speed-value" for="speed"></output>
+      </div>
+      <span class="space"></span>
+      <button id="options" aria-expanded="false" aria-controls="panel">顯示與錄音</button>
+      <button id="full-screen">全螢幕</button>
+    </div>
+
+    <aside id="panel" hidden>
+      <h2>顯示</h2>
+      <label class="row"><span>字體大小</span><input data-option="size" type="range" min="24" max="160" step="2" /><output></output></label>
+      <label class="row"><span>左右邊距</span><input data-option="margin" type="range" min="0" max="35" step="1" /><output></output></label>
+      <label class="row"><span>視線引導線</span><input data-option="guide" type="checkbox" role="switch" /></label>
+      <label class="row"><span>開始前倒數 3 秒</span><input data-option="countdown" type="checkbox" role="switch" /></label>
+      <label class="row"><span>上下反轉</span><input data-option="flip_vertical" type="checkbox" role="switch" /></label>
+      <label class="row"><span>左右反轉</span><input data-option="flip_horizontal" type="checkbox" role="switch" /></label>
+      <label class="row"><span>保持在其他視窗上面</span><input data-option="on_top" type="checkbox" role="switch" /></label>
+
+      <h2>跟隨說話</h2>
+      <label class="row"><span>顯示加插的內容</span><input data-option="show_added" type="checkbox" role="switch" /></label>
+      <ul id="legend">
+        <li><span class="read">已講</span></li>
+        <li><span class="current">正在講</span></li>
+        <li><span class="skipped">跳過</span></li>
+        <li><span class="reworded">用其他字詞或語言講</span></li>
+        <li><span class="added">加插的內容</span></li>
+      </ul>
+      <label class="row" id="locale-row">
+        <span>朗讀語言</span>
+        <select data-option="locale">
+          <option value="zh-HK">廣東話</option>
+          <option value="zh-TW">國語（繁體）</option>
+          <option value="zh-CN">普通話（簡體）</option>
+          <option value="en-US">英文</option>
+          <option value="ja-JP">日文</option>
+          <option value="ko-KR">韓文</option>
+        </select>
+      </label>
+      <label class="row">
+        <span>可能轉用的語言</span>
+        <select data-option="other">
+          <option value="">沒有</option>
+          <option value="en">英文</option>
+          <option value="spoken Cantonese in Traditional Chinese characters">廣東話</option>
+          <option value="mandarin">普通話</option>
+          <option value="ja">日文</option>
+          <option value="ko">韓文</option>
+        </select>
+      </label>
+      <div class="row" id="translate-row" hidden>
+        <span id="translate-status"></span>
+        <button id="translate">翻譯講稿</button>
+      </div>
+      <p class="note">用另一種語言講同一句時，App 會用預先翻譯好的講稿尋找位置。按「翻譯講稿」時，講稿、翻譯詞典和系統提示詞會傳送到你在「LLM」所選的供應商；你說的話只在這部 Mac 處理，不會傳送。</p>
+      <p class="note" id="engine-note" hidden>Apple 內置引擎只聽得懂所選的朗讀語言。要中途轉用另一種語言，請在設定的「聲音」改用 Qwen3-ASR 或自選模型。</p>
+
+      <h2>錄音</h2>
+      <label class="row"><span>跟隨說話時同時錄音</span><input data-option="record" type="checkbox" role="switch" /></label>
+      <label class="row" id="subtitles-row">
+        <span>SRT 字幕</span>
+        <select data-option="subtitles">
+          <option value="spoken">實際說的話</option>
+          <option value="script">講稿原文</option>
+          <option value="both">兩者</option>
+        </select>
+      </label>
+      <p class="note">預設關閉。錄音（WAV）和字幕會存到設定的「保存原文」所選的資料夾。「講稿原文」只包括有講的句子。暫停期間不會錄音，重講的句子會保留。</p>
+    </aside>
+
+    <div id="editor" role="dialog" aria-modal="true" aria-labelledby="editor-title" hidden>
+      <div class="head">
+        <strong id="editor-title">講稿</strong>
+        <span id="count"></span>
+        <span class="space"></span>
+        <button id="import">開啟檔案…</button>
+        <button id="clear"></button>
+        <button id="done" class="primary">完成</button>
+      </div>
+      <textarea id="text" spellcheck="false" aria-labelledby="editor-title" placeholder="在這裡輸入或貼上講稿"></textarea>
+      <p class="note">自動儲存在這部 Mac。支援 TXT、DOCX、RTF 和 HTML 檔案，只會讀取文字。</p>
+    </div>
+
+    <script src="i18n.js"></script>
+    <script src="prompter.js"></script>
+  </body>
+</html>

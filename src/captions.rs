@@ -13,6 +13,7 @@ use crate::engine::{Event, SAMPLE_RATE};
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
 use crate::model;
+use crate::prompter;
 use crate::recorder::{self, RecordOptions};
 use crate::records;
 use crate::relay::Relay;
@@ -50,6 +51,7 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
         microphone: settings.microphone,
         model,
         voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
+        locale: "zh-HK".into(),
         record: RecordOptions {
             audio: settings.save_audio,
             text: settings.save_text,
@@ -63,6 +65,9 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
 
 pub fn start(app: &AppHandle) {
     let state = app.state::<State>();
+    if state.prompter.busy() {
+        return app::notify_error(app, &anyhow!(prompter::already_listening()));
+    }
     let settings = state.settings();
     let engine = settings.engine;
     let config = match config(&state, settings) {

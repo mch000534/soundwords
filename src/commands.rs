@@ -21,8 +21,10 @@ use crate::sensitivity::Level;
 use crate::session::EngineKind;
 use crate::settings::Settings;
 use crate::subtitles::transcript;
+use crate::tracker::{Sentence, sentences};
 use crate::{
-    captions, dictation, login, model, overlay, recorder, records, shortcuts, tray, typing, updates,
+    captions, dictation, login, model, overlay, prompter, recorder, records, shortcuts, tray,
+    typing, updates,
 };
 
 type Reply<T> = Result<T, String>;
@@ -76,8 +78,11 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> Reply<()> {
         // The settings window does not know about captions dragged since it last looked. Moving them to
         // another edge undoes that.
         let position = current.position.filter(|_| current.place == settings.place);
+        // Those belong to the teleprompter's own window.
+        let prompter = current.prompter.clone();
         *current = Settings {
             position,
+            prompter,
             ..settings
         };
     })
@@ -222,7 +227,8 @@ pub fn remove_model(app: AppHandle, engine: EngineKind, link: String) -> Reply<(
         .any(|model| model.chosen && model.engine == engine && model.link == link);
     let transcribing =
         model::folder_of(engine, &link, &state.data).is_ok_and(|folder| state.jobs.using(&folder));
-    if transcribing || in_use && (state.listening() || state.dictation.busy()) {
+    let listening = state.listening() || state.dictation.busy() || state.prompter.busy();
+    if transcribing || in_use && listening {
         return Err(t(
             "這個模型正在使用，請先停止收音或檔案轉錄",
             "This model is in use. Stop listening or transcribing first.",
@@ -534,4 +540,100 @@ pub fn export_record(app: AppHandle, id: u64, format: records::Format) -> Reply<
 #[tauri::command(async)]
 pub fn summarize_record(app: AppHandle, id: u64) -> Reply<()> {
     records::summarize(&app, id).map_err(explain)
+}
+
+#[tauri::command]
+pub fn open_prompter(app: AppHandle) -> Reply<()> {
+    prompter::open(&app).map_err(explain)
+}
+
+#[derive(Serialize)]
+pub struct Prompter {
+    settings: Settings,
+    script: String,
+    sentences: Vec<Sentence>,
+    status: prompter::Status,
+    /// How many sentences the other language still lacks.
+    untranslated: usize,
+    /// Whether the engine can hear that language at all.
+    hears_others: bool,
+    /// The names of the files that the last recording left.
+    saved: Vec<String>,
+}
+
+/// Everything the teleprompter's window shows.
+#[tauri::command(async)]
+pub fn prompter(app: AppHandle) -> Prompter {
+    let state = app.state::<State>();
+    let settings = state.settings();
+    let script = prompter::script(&state.data);
+    Prompter {
+        sentences: sentences(&script),
+        script,
+        status: prompter::status(&app),
+        untranslated: prompter::untranslated(&state.data, &settings.prompter),
+        hears_others: prompter::hears_others(settings.engine),
+        saved: prompter::saved(&app),
+        settings,
+    }
+}
+
+#[tauri::command]
+pub fn save_prompter(app: AppHandle, options: prompter::Options) -> Reply<()> {
+    if let Some(window) = app.get_webview_window("prompter") {
+        let _ = window.set_always_on_top(options.on_top);
+    }
+    app::change_settings(&app, |settings| settings.prompter = options).map_err(explain)
+}
+
+#[tauri::command(async)]
+pub fn save_script(app: AppHandle, text: String) -> Reply<()> {
+    prompter::save_script(&app.state::<State>().data, &text).map_err(explain)
+}
+
+#[tauri::command]
+pub fn import_script() -> Reply<Option<String>> {
+    prompter::import().map_err(explain)
+}
+
+#[tauri::command]
+pub async fn translate_script(app: AppHandle) -> Reply<()> {
+    prompter::translate(&app).await.map_err(explain)
+}
+
+#[tauri::command]
+pub fn start_prompter(app: AppHandle, from: usize) -> Reply<()> {
+    prompter::start(&app, from).map_err(explain)
+}
+
+#[tauri::command]
+pub fn pause_prompter(app: AppHandle, on: bool) {
+    prompter::pause(&app, on);
+}
+
+#[tauri::command]
+pub fn seek_prompter(app: AppHandle, sentence: usize) {
+    prompter::seek(&app, sentence);
+}
+
+#[tauri::command]
+pub fn stop_prompter(app: AppHandle) {
+    prompter::stop(&app);
+}
+
+#[tauri::command(async)]
+pub fn keep_awake(app: AppHandle, on: bool) {
+    prompter::keep_awake(&app, on);
+}
+
+#[tauri::command]
+pub fn set_full_screen(window: tauri::WebviewWindow, on: bool) -> Reply<()> {
+    window
+        .set_simple_fullscreen(on)
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command(async)]
+pub fn show_prompter_files(app: AppHandle) -> Reply<()> {
+    prompter::reveal(&app).map_err(explain)
 }

@@ -34,6 +34,8 @@ pub struct Config {
     /// Folder of the Qwen model; unused by Apple's engine.
     pub model: PathBuf,
     pub voice_model: PathBuf,
+    /// The language to listen for, which only Apple's engine has to know.
+    pub locale: String,
     pub record: RecordOptions,
     pub recordings_dir: PathBuf,
     pub corrections: Corrections,
@@ -54,7 +56,7 @@ pub fn no_microphone() -> &'static str {
 pub fn engine(config: &Config) -> Result<Box<dyn Engine>> {
     let splitter = Splitter::new(&config.voice_model)?;
     let engine: Box<dyn Engine> = match config.engine {
-        EngineKind::Apple => Box::new(Apple::new("zh-HK", splitter)),
+        EngineKind::Apple => Box::new(Apple::new(&config.locale, splitter)),
         EngineKind::Qwen | EngineKind::Mlx => Box::new(Qwen::load(&config.model, splitter)?),
     };
     Ok(Box::new(Corrected {

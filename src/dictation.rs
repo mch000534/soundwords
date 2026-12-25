@@ -24,7 +24,7 @@ use crate::llm::{self, Exchange, Term};
 use crate::relay::{Relay, TAIL};
 use crate::session::{self, Config};
 use crate::typing::{Badge, Control};
-use crate::{apple, captions, shortcuts, tray, typing};
+use crate::{apple, captions, prompter, shortcuts, tray, typing};
 
 /// How much longer than the end of a phrase the user has to pause in AI mode, as the LLM does better
 /// with whole thoughts.
@@ -352,6 +352,7 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
             "Turn on voice input in Settings first"
         )
     );
+    ensure!(!state.prompter.busy(), prompter::already_listening());
     ensure!(typing::allowed(true), typing::not_allowed());
     ensure!(!typing::secret(), typing::password_field());
     let mode = if settings.dictation.ai && state.endpoint(&settings).is_some() {

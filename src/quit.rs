@@ -9,7 +9,7 @@ use tauri::{AppHandle, Manager};
 
 use crate::app::{self, State};
 use crate::language::t;
-use crate::{captions, dictation, jobs};
+use crate::{captions, dictation, jobs, prompter};
 
 unsafe extern "C" {
     fn watch_quit(allowed: extern "C" fn() -> bool);
@@ -45,6 +45,7 @@ pub fn quit(app: &AppHandle) {
 pub fn finish(app: &AppHandle) {
     const PATIENCE: Duration = Duration::from_secs(4);
     dictation::cancel(app);
+    prompter::closed(app);
     captions::stop_and_wait(app, PATIENCE);
     app.state::<State>().jobs.stop_and_wait(PATIENCE);
 }

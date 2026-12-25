@@ -1,6 +1,6 @@
 # AGENTS.md
 
-有聲有字 (crate `st-captions`) is a macOS menu bar app that turns speech, mostly Cantonese, into text: captions floating over the screen, voice input in any app, and transcripts and subtitles of files, optionally translated by an LLM. Its English name is SoundWords. It was called 即時字幕 (Cantonese Captions) up to v0.7.0; the bundle identifier `local.st.captions` stays, as settings, API keys and permissions depend on it. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework, Core Audio and the clipboard, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
+有聲有字 (crate `st-captions`) is a macOS menu bar app that turns speech, mostly Cantonese, into text: captions floating over the screen, voice input in any app, transcripts and subtitles of files, and a teleprompter that follows the speaker, optionally translated by an LLM. Its English name is SoundWords. It was called 即時字幕 (Cantonese Captions) up to v0.7.0; the bundle identifier `local.st.captions` stays, as settings, API keys and permissions depend on it. It is a Tauri 2 app in Rust, with small Swift bridges to Apple's Speech framework, Core Audio and the clipboard, a Swift package that runs models with MLX and a plain HTML/CSS/JS interface that has no build step. It needs macOS 26 and its SDK, and is only built and tested on Apple silicon.
 
 ## Commands
 
@@ -15,6 +15,7 @@ cargo fmt
 cargo run --example devices                                  # list microphones
 cargo run --release --example replay -- apple recording.wav  # feed a WAV to an engine in real time
 cargo run --release --example transcribe -- apple talk.m4a    # print the subtitles of an audio or video file
+cargo run --release --example prompt -- apple script.txt recording.wav  # show how the teleprompter follows it
 cargo run --release --example score -- apple folder          # character error rate; see README for the folder layout
 ```
 
@@ -76,6 +77,16 @@ Both engines use `Splitter` (Silero voice detection) to decide where a caption e
 
 `records.rs` keeps the captions of each session, if the user wants that: one file per session in `records/`, to which every caption, translation and change is added as a line of JSON, so that a crash loses nothing that was finished. `Event::Span` comes right before each `Event::Final` and says when it was spoken. Never keep what was dictated, in either mode (`Heard::dictated` in `captions.rs`). A translation can arrive after its record was deleted, and must not bring it back. `ui/records.js` shows a record that is still growing, so it changes the lines in place rather than drawing them again.
 
+### Teleprompter
+
+`prompter.rs` has a session of its own, `Take`, which feeds an `Engine` to a `Tracker` (`tracker.rs`) and keeps the recording. It cannot run together with captions or voice input. `ui/prompter.js` does all the scrolling; at a fixed speed, Rust has no part in it.
+
+- `Tracker` only deals with text. It aligns the last words that were heard with the whole script (Smith–Waterman), after both have been turned into the same form: Simplified characters, `SAME` for wordings that mean the same, and Cantonese readings (`assets/jyutping.txt`) for homophones. `needed` says how good an alignment has to be: little to go on, much to jump. When in doubt, stay. Check a change to these numbers with `examples/prompt.rs` and real recordings as well as the tests.
+- Another language works by having the LLM translate the script beforehand (`Translations`, by sentence). What is said never leaves the Mac, so do not send it to an LLM.
+- Audio that comes in during a pause goes neither to the recorder nor to the engine, which gives the WAV and the times of the captions (`Event::Span`) the same clock. Keep it that way, or the subtitles drift.
+- The script itself is never changed by what is said; `View` only says how to show it.
+- `Settings::prompter` is only changed by the teleprompter's window; `save_settings` keeps it, like `position`.
+
 ### Translation
 
 `llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
@@ -84,8 +95,8 @@ Redirects are refused on purpose, since following one could send the API key els
 
 ### State and windows
 
-- `app::State` holds everything shared. Change settings through `app::change_settings`, which saves them, emits `settings` to both windows and applies side effects such as restarting the session. `State::update` only saves.
-- The two windows are `ui/settings.*` and `ui/overlay.*`. The settings window sends its whole settings object to `save_settings`; `position` is the exception, because only the overlay changes it.
+- `app::State` holds everything shared. Change settings through `app::change_settings`, which saves them, emits `settings` to all windows and applies side effects such as restarting the session. `State::update` only saves.
+- The windows are `ui/settings.*`, `ui/overlay.*` and, once opened, `ui/prompter.*`. The settings window sends its whole settings object to `save_settings`; `position` is the exception, because only the overlay changes it.
 - `Settings::place` is the edge of the screen the captions are at, and `position` where the user dragged them from there, which choosing another edge undoes. At the left and right they are a column that keeps earlier captions (`isColumn` in `overlay.js`), with its own `side_*` styles.
 - The settings are split into panels, one per tab in the sidebar. An error can be in a panel that is not showing, so give it a dot on its tab in `settings.css`.
 - A new Tauri command goes in `commands.rs` and must be registered in the `invoke_handler` in `app.rs`.
@@ -100,8 +111,8 @@ Redirects are refused on purpose, since following one could send the API key els
 The interface is in Traditional Chinese and English, independent of the caption and translation languages.
 
 - Rust: wrap every user-visible string in `language::t("中文", "English")`.
-- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts (`settings.js`, `files.js`, `records.js`), use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
-- `tests/language.rs` fails when a Chinese string in the HTML, `settings.js`, `files.js` or `records.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
+- Web: `ui/i18n.js` maps the Chinese text to English. Fixed HTML text is found automatically; in scripts (`settings.js`, `files.js`, `records.js`, `prompter.js`), use `setText(element, chinese)`, which also redraws on a language change, or `t(chinese)`.
+- `tests/language.rs` fails when a Chinese string in the HTML, `settings.js`, `files.js`, `records.js` or `prompter.js` is missing from that map. It reads single-quoted strings line by line, so keep Chinese text in single quotes on one line rather than in template literals.
 - Rust tests rely on the default, Chinese. The language is global to the process, so tests that change it belong in `tests/language.rs`.
 
 ## Landing page

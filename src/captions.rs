@@ -10,6 +10,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::app::{self, Notice, State};
 use crate::audio::Source;
 use crate::engine::{Event, SAMPLE_RATE};
+use crate::history::Era;
 use crate::language::t;
 use crate::llm::{Endpoint, Exchange, Guide};
 use crate::model;
@@ -75,16 +76,16 @@ pub fn start(app: &AppHandle) {
         Err(error) => return app::notify_error(app, &error),
     };
     let stop = Arc::new(AtomicBool::new(false));
-    {
+    let conversation = {
         let mut session = state.session.lock().unwrap();
         if session.is_some() {
             return;
         }
         *session = Some(stop.clone());
-    }
+        // The last conversation may have been about something else.
+        state.history.begin()
+    };
     let unfinished = state.unfinished.add();
-    // The last conversation may have been about something else.
-    state.history.clear();
     state.fell_behind.store(false, Ordering::Relaxed);
     *state.record.lock().unwrap() = config.record;
     *state.relay.lock().unwrap() = config.relay.clone();
@@ -103,6 +104,7 @@ pub fn start(app: &AppHandle) {
         let record = state.records.begin();
         let mut heard = Heard {
             record,
+            conversation,
             span: (0, 0),
             unrecorded: false,
             id: state.next_caption(),
@@ -148,6 +150,8 @@ pub fn stop(app: &AppHandle) {
 struct Heard {
     /// Where to keep it, if the user wants that.
     record: u64,
+    /// From `History::begin`. Another session can have begun by the time of the last caption.
+    conversation: u64,
     /// See `Event::Span`.
     span: (usize, usize),
     /// Whether keeping it has failed.
@@ -219,7 +223,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
         Event::Span(start, end) => heard.span = (start, end),
         Event::Final(text) => {
             // Before the settings, so that a change in between counts as one.
-            let era = state.history.era();
+            let era = state.history.era(heard.conversation);
             let translator = translator(&state).filter(|_| !heard.confidential(&state));
             let translating = translator.is_some();
             let _ = app.emit(
@@ -269,7 +273,7 @@ fn outdated(id: u64, current: u64, latest: usize) -> bool {
 /// Also keeps the translation if the caption is in a record. `era` is that of the history when it was heard.
 async fn translate(
     app: AppHandle,
-    (id, record, era): (u64, Option<u64>, u64),
+    (id, record, era): (u64, Option<u64>, Era),
     endpoint: Endpoint,
     guide: Guide,
     source: String,
@@ -299,7 +303,7 @@ async fn translate(
         return;
     }
     let receiver = endpoint.receiver();
-    let history = if era == state.history.era() {
+    let history = if state.history.is_current(era) {
         state
             .history
             .before(id, state.settings().history, &receiver)

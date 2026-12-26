@@ -80,9 +80,11 @@ pub fn save_settings(app: AppHandle, settings: Settings) -> Reply<()> {
         let position = current.position.filter(|_| current.place == settings.place);
         // Those belong to the teleprompter's own window.
         let prompter = current.prompter.clone();
+        let key_moves = current.key_moves.clone();
         *current = Settings {
             position,
             prompter,
+            key_moves,
             ..settings
         };
     })

@@ -174,8 +174,9 @@ pub struct Settings {
     /// User-selected recording folder; `None` uses the app data folder.
     pub recordings_dir: Option<String>,
     pub accounts: HashMap<Provider, Account>,
-    /// Whether keys for servers of the user's own have been filed by address; see `file_keys_by_address`.
-    pub keys_by_address: bool,
+    /// Keys of older versions that still have to be moved, and the `key_name` each belongs to. `None` until that
+    /// has been looked at; see `file_keys_by_address`.
+    pub key_moves: Option<HashMap<Provider, String>>,
     pub dictation: dictation::Options,
     /// For transcribing files.
     pub files: jobs::Options,
@@ -216,7 +217,7 @@ impl Default for Settings {
             save_text: false,
             recordings_dir: None,
             accounts: HashMap::new(),
-            keys_by_address: false,
+            key_moves: None,
             dictation: dictation::Options::default(),
             files: jobs::Options::default(),
             records: records::Options::default(),
@@ -355,26 +356,147 @@ pub fn delete_key(name: &str) -> Result<()> {
     Ok(passwords::delete_generic_password(KEYCHAIN_SERVICE, name)?)
 }
 
-/// Up to v0.12.0, the user's own servers had one key whatever their address. It belongs to the address that is
-/// set when this runs for the first time, before the user can change it.
-pub fn file_keys_by_address(settings: &Settings) -> Result<()> {
-    for provider in [Provider::Ollama, Provider::Custom] {
-        // Without an account, the user has never set it up.
-        if !settings.accounts.contains_key(&provider) {
-            continue;
+/// Where API keys are kept, which tests replace.
+trait Keys {
+    fn find(&self, name: &str) -> Result<Option<String>>;
+    fn store(&mut self, name: &str, key: &str) -> Result<()>;
+    fn delete(&mut self, name: &str) -> Result<()>;
+}
+
+struct Keychain;
+
+impl Keys for Keychain {
+    fn find(&self, name: &str) -> Result<Option<String>> {
+        find_key(name)
+    }
+    fn store(&mut self, name: &str, key: &str) -> Result<()> {
+        store_key(name, key)
+    }
+    fn delete(&mut self, name: &str) -> Result<()> {
+        delete_key(name)
+    }
+}
+
+impl Settings {
+    /// Up to v0.12.0, the user's own servers had one key whatever their address. It belongs to the address that
+    /// was set when a version that files them by address first ran. That is written down before anything is
+    /// moved, as the Keychain can refuse and the user can change the address before the next try.
+    pub fn file_keys_by_address(&mut self, path: &Path) {
+        if self.key_moves.is_none() {
+            self.key_moves = Some(self.plan_key_moves());
+            // If this fails, the plan is saved with the next change of the settings.
+            if self.save(path).is_err() {
+                return;
+            }
         }
-        let old = format!("{provider:?}").to_lowercase();
-        if let Some(key) = find_key(&old)? {
-            store_key(&settings.key_name(provider), &key)?;
-            delete_key(&old)?;
+        if self.move_keys(&mut Keychain) {
+            // If this fails, the next start finds nothing left to move.
+            let _ = self.save(path);
         }
     }
-    Ok(())
+
+    fn plan_key_moves(&self) -> HashMap<Provider, String> {
+        [Provider::Ollama, Provider::Custom]
+            .into_iter()
+            // Without an account, the user has never set it up.
+            .filter(|provider| self.accounts.contains_key(provider))
+            .map(|provider| (provider, self.key_name(provider)))
+            .collect()
+    }
+
+    /// Returns whether any move is done. The others stay planned.
+    fn move_keys(&mut self, keys: &mut impl Keys) -> bool {
+        let Some(moves) = &mut self.key_moves else {
+            return false;
+        };
+        let planned = moves.len();
+        moves.retain(|provider, name| {
+            let old = format!("{provider:?}").to_lowercase();
+            move_key(keys, &old, name).is_err()
+        });
+        moves.len() < planned
+    }
+}
+
+fn move_key(keys: &mut impl Keys, old: &str, new: &str) -> Result<()> {
+    let Some(key) = keys.find(old)? else {
+        return Ok(());
+    };
+    // One that is there already is newer, or the same.
+    if keys.find(new)?.is_none() {
+        keys.store(new, &key)?;
+    }
+    keys.delete(old)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct FakeKeys {
+        kept: HashMap<String, String>,
+        locked: bool,
+        /// Refuses to delete.
+        stuck: bool,
+    }
+
+    impl Keys for FakeKeys {
+        fn find(&self, name: &str) -> Result<Option<String>> {
+            anyhow::ensure!(!self.locked, "locked");
+            Ok(self.kept.get(name).cloned())
+        }
+        fn store(&mut self, name: &str, key: &str) -> Result<()> {
+            anyhow::ensure!(!self.locked, "locked");
+            self.kept.insert(name.into(), key.into());
+            Ok(())
+        }
+        fn delete(&mut self, name: &str) -> Result<()> {
+            anyhow::ensure!(!self.locked && !self.stuck, "locked");
+            self.kept.remove(name);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn an_older_key_only_ever_moves_to_the_address_it_was_for() {
+        let at = |url: &str| {
+            let account = Account {
+                url: url.into(),
+                ..Account::default()
+            };
+            HashMap::from([(Provider::Custom, account)])
+        };
+        let (a, b) = ("custom https://a.example/v1", "custom https://b.example/v1");
+        let mut settings = Settings {
+            accounts: at("https://a.example/v1"),
+            ..Settings::default()
+        };
+        let mut keys = FakeKeys {
+            kept: HashMap::from([("custom".into(), "old".into())]),
+            locked: true,
+            ..FakeKeys::default()
+        };
+        settings.key_moves = Some(settings.plan_key_moves());
+        assert!(!settings.move_keys(&mut keys));
+
+        // The user goes on with another server before the next start.
+        settings.accounts = at("https://b.example/v1");
+        let json = serde_json::to_string(&settings).unwrap();
+        let mut settings: Settings = serde_json::from_str(&json).unwrap();
+        keys.locked = false;
+        keys.store(b, "new").unwrap();
+        keys.stuck = true;
+        assert!(!settings.move_keys(&mut keys), "the old one is still there");
+        // Meanwhile, the first server gets another key as well.
+        keys.store(a, "newer").unwrap();
+        keys.stuck = false;
+        assert!(settings.move_keys(&mut keys));
+        let kept = [(a.into(), "newer".into()), (b.into(), "new".into())];
+        assert_eq!(keys.kept, HashMap::from(kept));
+        assert_eq!(settings.key_moves, Some(HashMap::new()));
+        assert!(!settings.move_keys(&mut keys));
+    }
 
     #[test]
     fn a_key_belongs_to_the_address_it_was_saved_for() {

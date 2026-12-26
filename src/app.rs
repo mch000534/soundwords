@@ -70,11 +70,7 @@ impl State {
     fn new(data: PathBuf) -> Result<Self> {
         let path = data.join("settings.json");
         let mut settings = Settings::load(&path);
-        // If the Keychain does not cooperate, the next start tries again.
-        if !settings.keys_by_address && settings::file_keys_by_address(&settings).is_ok() {
-            settings.keys_by_address = true;
-            settings.save(&path)?;
-        }
+        settings.file_keys_by_address(&path);
         language::set(settings.language);
         let corrections = Corrections::default();
         corrections.set(&settings.guide().glossary);
@@ -208,11 +204,20 @@ pub fn listening_changed(app: &AppHandle) {
 /// Changes the settings and brings everything that depends on them up to date.
 pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> Result<()> {
     let state = app.state::<State>();
-    let before = state.update(change)?;
-    let after = state.settings();
-    if before.dictation.ai && !after.dictation.ai {
-        state.dictation.turn_ai_off();
+    let mut after = None;
+    let before = state.update(|settings| {
+        change(settings);
+        after = Some(settings.clone());
+    });
+    // Even if they could not be saved, as they apply from now on.
+    if let Some(after) = &after {
+        state.jobs.withdraw(after);
+        if !after.dictation.ai {
+            state.dictation.turn_ai_off();
+        }
     }
+    let before = before?;
+    let after = state.settings();
     app.emit("settings", &after)?;
     tray::sync(app);
     if before.language != after.language

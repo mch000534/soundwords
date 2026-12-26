@@ -289,22 +289,13 @@ impl Client {
                 bail!(t("LLM 的回覆太長", "The LLM's reply is too long"));
             }
             for line in lines.push(&chunk) {
-                let delta = match read_event(&line)? {
-                    Part::Text(delta, last) => {
-                        ended |= last;
-                        delta
-                    }
-                    Part::End => {
-                        ended = true;
-                        continue;
-                    }
-                    Part::Damaged => {
-                        whole = false;
-                        continue;
-                    }
-                    Part::Other => continue,
-                };
-                written.push_str(&delta);
+                let part = read_event(&line)?;
+                ended |= part.ended;
+                whole &= !part.doubtful;
+                if part.text.is_empty() {
+                    continue;
+                }
+                written.push_str(&part.text);
                 let visible = without_thinking(&written);
                 if !visible.is_empty() {
                     on_text(visible);
@@ -590,38 +581,44 @@ impl Written {
 }
 
 /// What one line of a server-sent event stream has.
-enum Part {
-    /// More of the reply, and whether that is the end of it.
-    Text(String, bool),
-    End,
-    /// Something that should have been readable.
-    Damaged,
-    Other,
+#[derive(Default)]
+struct Part {
+    /// More of the reply.
+    text: String,
+    /// The reply ends here.
+    ended: bool,
+    /// The reply cannot be relied on to be complete, whatever comes after this.
+    doubtful: bool,
 }
 
 fn read_event(line: &str) -> Result<Part> {
     let Some(data) = line.strip_prefix("data:").map(str::trim) else {
-        return Ok(Part::Other);
+        return Ok(Part::default());
     };
     if data == "[DONE]" {
-        return Ok(Part::End);
+        return Ok(Part {
+            ended: true,
+            ..Part::default()
+        });
     }
     let Ok(event) = serde_json::from_str::<Value>(data) else {
-        return Ok(if data.is_empty() {
-            Part::Other
-        } else {
-            Part::Damaged
+        return Ok(Part {
+            doubtful: !data.is_empty(),
+            ..Part::default()
         });
     };
     if let Some(message) = error_message(&event) {
         return Err(anyhow!(message).context(t("LLM 中途出錯", "The LLM failed midway")));
     }
-    let stopped = event
+    let reason = event
         .pointer("/choices/0/finish_reason")
         .or_else(|| event.pointer("/delta/stop_reason"))
         .and_then(Value::as_str)
         .filter(|reason| !reason.is_empty());
-    match stopped {
+    let finished = match reason {
+        None => event.get("type").and_then(Value::as_str) == Some("message_stop"),
+        // The last one is from Hugging Face's server.
+        Some("stop" | "end_turn" | "stop_sequence" | "eos_token") => true,
         Some("length" | "max_tokens" | "model_context_window_exceeded") => bail!(t(
             "文字太長，LLM 未能完成回覆",
             "The text is too long for the LLM to finish its reply"
@@ -630,19 +627,18 @@ fn read_event(line: &str) -> Result<Part> {
             "LLM 拒絕完成這個回覆",
             "The LLM declined to finish this reply"
         )),
-        _ => {}
-    }
-    let ended =
-        stopped.is_some() || event.get("type").and_then(Value::as_str) == Some("message_stop");
+        // An error, a tool that was never offered, or something new.
+        Some(_) => false,
+    };
     let text = event
         .pointer("/choices/0/delta/content")
         .or_else(|| event.pointer("/delta/text"))
         .and_then(Value::as_str)
-        .filter(|text| !text.is_empty());
-    Ok(match text {
-        Some(text) => Part::Text(text.to_owned(), ended),
-        None if ended => Part::End,
-        None => Part::Other,
+        .unwrap_or_default();
+    Ok(Part {
+        text: text.to_owned(),
+        ended: finished,
+        doubtful: reason.is_some() && !finished,
     })
 }
 

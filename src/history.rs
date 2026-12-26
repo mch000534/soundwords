@@ -2,7 +2,6 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::llm::Exchange;
 
@@ -19,23 +18,51 @@ struct Entry {
 /// The latest captions that have been translated, kept in memory only. Each is only sent again to where it
 /// was translated, which tells that LLM nothing new about the user.
 #[derive(Default)]
-pub struct History {
-    entries: Mutex<VecDeque<Entry>>,
-    /// Counts up each time it is cleared.
-    era: AtomicU64,
+pub struct History(Mutex<Inner>);
+
+#[derive(Default)]
+struct Inner {
+    entries: VecDeque<Entry>,
+    now: Era,
+}
+
+/// What a caption belongs to.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Era {
+    /// Counts up with each session of the captions.
+    conversation: u64,
+    /// Counts up each time the instructions for translations change.
+    wording: u64,
 }
 
 impl History {
-    /// Ask for it before looking at the settings that a caption is translated with.
-    pub fn era(&self) -> u64 {
-        self.era.load(Ordering::SeqCst)
+    /// Clears it for a new conversation, and returns which one that is. The one before may still have its last
+    /// caption to finish.
+    pub fn begin(&self) -> u64 {
+        let mut inner = self.0.lock().unwrap();
+        inner.entries.clear();
+        inner.now.conversation += 1;
+        inner.now.conversation
     }
 
-    /// `caption` counts up with each caption. Translations can finish in another order. One from before the
-    /// history was cleared belongs to another conversation, or was made with other instructions.
-    pub fn add(&self, era: u64, caption: u64, receiver: String, exchange: Exchange) {
-        let mut entries = self.entries.lock().unwrap();
-        if era != self.era() {
+    /// Ask for it before looking at the settings that a caption is translated with. `conversation` is from
+    /// `begin`.
+    pub fn era(&self, conversation: u64) -> Era {
+        Era {
+            conversation,
+            ..self.0.lock().unwrap().now
+        }
+    }
+
+    pub fn is_current(&self, era: Era) -> bool {
+        self.0.lock().unwrap().now == era
+    }
+
+    /// `caption` counts up with each caption. Translations can finish in another order. One of another era
+    /// belongs to another conversation, or was made with other instructions.
+    pub fn add(&self, era: Era, caption: u64, receiver: String, exchange: Exchange) {
+        let Inner { entries, now } = &mut *self.0.lock().unwrap();
+        if era != *now {
             return;
         }
         let place = entries.partition_point(|entry| entry.caption < caption);
@@ -52,8 +79,9 @@ impl History {
 
     /// The last `count` captions before this one that the receiver knows, oldest first.
     pub fn before(&self, caption: u64, count: usize, receiver: &str) -> Vec<Exchange> {
-        let entries = self.entries.lock().unwrap();
-        let mut found: Vec<Exchange> = entries
+        let inner = self.0.lock().unwrap();
+        let mut found: Vec<Exchange> = inner
+            .entries
             .iter()
             .rev()
             .filter(|entry| entry.caption < caption && entry.receiver == receiver)
@@ -64,10 +92,11 @@ impl History {
         found
     }
 
+    /// For when the instructions change.
     pub fn clear(&self) {
-        let mut entries = self.entries.lock().unwrap();
-        self.era.fetch_add(1, Ordering::SeqCst);
-        entries.clear();
+        let mut inner = self.0.lock().unwrap();
+        inner.entries.clear();
+        inner.now.wording += 1;
     }
 }
 
@@ -80,7 +109,7 @@ mod tests {
         let history = History::default();
         let add = |caption: u64| {
             history.add(
-                history.era(),
+                history.era(0),
                 caption,
                 "a".into(),
                 Exchange {
@@ -110,11 +139,19 @@ mod tests {
             source: source.into(),
             translation: String::new(),
         };
-        let era = history.era();
+        let first = history.begin();
+        let era = history.era(first);
         history.clear();
-        history.add(era, 1, "a".into(), exchange("上一段"));
+        history.add(era, 1, "a".into(), exchange("舊的指示"));
+        let second = history.begin();
+        // Heard before the first one was stopped, but only recognized now.
+        let late = history.era(first);
+        assert!(!history.is_current(late));
+        history.add(late, 2, "a".into(), exchange("上一段"));
         assert!(history.before(9, 9, "a").is_empty());
-        history.add(history.era(), 2, "a".into(), exchange("這一段"));
+        let era = history.era(second);
+        assert!(history.is_current(era));
+        history.add(era, 3, "a".into(), exchange("這一段"));
         assert_eq!(history.before(9, 9, "a")[0].source, "這一段");
     }
 
@@ -126,7 +163,7 @@ mod tests {
                 source: caption.to_string(),
                 translation: String::new(),
             };
-            history.add(0, caption, receiver.into(), exchange);
+            history.add(Era::default(), caption, receiver.into(), exchange);
         }
         let known = |receiver| -> Vec<String> {
             let exchanges = history.before(9, 9, receiver);

@@ -206,22 +206,25 @@ impl Dictation {
     /// Goes on without the LLM. A request that it is working on is dropped, and nothing said from now on, nor
     /// the phrase being said, leaves this Mac.
     pub fn turn_ai_off(&self) {
-        self.go_original();
-        if let Some(active) = &*self.active.lock().unwrap() {
+        if self.go_original()
+            && let Some(active) = &*self.active.lock().unwrap()
+        {
             show(active);
         }
     }
 
-    fn go_original(&self) {
+    /// Returns whether that changes anything.
+    fn go_original(&self) -> bool {
         let mut active = self.active.lock().unwrap();
         let Some(active) = active.as_mut().filter(|active| active.mode == Mode::Ai) else {
-            return;
+            return false;
         };
         active.mode = Mode::Original;
         active.privacy.confidential.store(true, Ordering::Relaxed);
         if active.privacy.recording.load(Ordering::Relaxed) {
             self.confidential.lock().unwrap().count(true);
         }
+        true
     }
 
     fn mode(&self, id: u64) -> Mode {

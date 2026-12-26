@@ -485,6 +485,10 @@ async fn only_a_complete_reply_may_replace_what_the_user_wrote() {
     let claude = r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"一半"}}"#;
     let filtered = r#"{"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#;
     let refused = r#"{"type":"message_delta","delta":{"stop_reason":"refusal"}}"#;
+    let failed = r#"{"choices":[{"delta":{},"finish_reason":"error"}]}"#;
+    let tool = r#"{"choices":[{"delta":{"content":"。"},"finish_reason":"tool_calls"}]}"#;
+    let paused = r#"{"type":"message_delta","delta":{"stop_reason":"pause_turn"}}"#;
+    let message_stop = r#"{"type":"message_stop"}"#;
     let stopped = r#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
     let finished = r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#;
     let (open_ai, anthropic) = (Provider::Custom, Provider::Anthropic);
@@ -498,11 +502,19 @@ async fn only_a_complete_reply_may_replace_what_the_user_wrote() {
             vec![half, "{\"choices\":[{", stopped],
             stopped_midway,
         ),
+        (open_ai, vec![half, failed], stopped_midway),
+        (open_ai, vec![half, failed, "[DONE]"], stopped_midway),
+        (open_ai, vec![half, tool, stopped, "[DONE]"], stopped_midway),
+        (
+            anthropic,
+            vec![claude, paused, message_stop],
+            stopped_midway,
+        ),
         (open_ai, vec![half, filtered, "[DONE]"], declined),
         (anthropic, vec![claude, refused], declined),
         (open_ai, vec![half, stopped], Ok("一半")),
         (open_ai, vec![half, "[DONE]"], Ok("一半")),
-        (anthropic, vec![claude, finished], Ok("一半")),
+        (anthropic, vec![claude, finished, message_stop], Ok("一半")),
     ] {
         let stream: String = events
             .iter()

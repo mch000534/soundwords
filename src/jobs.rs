@@ -93,7 +93,8 @@ pub struct Summary {
 }
 
 /// What the user agreed to when they started a file: what is sent to an LLM, and to which. The settings can
-/// change while it waits or is being transcribed, but that is for the files after it.
+/// change while it waits or is being transcribed, but that is for the files after it. What they turn off is
+/// taken out of it for good, see `Jobs::withdraw`.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct Consent {
     translate: bool,
@@ -119,6 +120,13 @@ impl Consent {
             summarize: same && self.summarize && now.summarize,
             receiver: self.receiver.clone(),
         }
+    }
+
+    /// Takes out what is turned off now. Choosing another LLM withdraws nothing from this one, but `left` is
+    /// empty for as long as that is chosen.
+    fn withdraw(&mut self, now: &Self) {
+        self.translate &= now.translate;
+        self.summarize &= now.summarize;
     }
 
     /// Whether something was not done only because the user has chosen another LLM since.
@@ -158,6 +166,22 @@ pub struct Outcome {
 }
 
 impl Jobs {
+    /// Call this with every change of the settings: turning something on again is for files started after that.
+    pub fn withdraw(&self, settings: &Settings) {
+        let now = Consent::of(settings);
+        for job in &mut self.0.lock().unwrap().jobs {
+            job.consent.withdraw(&now);
+        }
+    }
+
+    /// Nothing for a file that is not in the list anymore.
+    fn consent(&self, id: u64) -> Consent {
+        let mut list = self.0.lock().unwrap();
+        list.find(id)
+            .map(|job| job.consent.clone())
+            .unwrap_or_default()
+    }
+
     pub fn list(&self) -> Vec<Summary> {
         let list = self.0.lock().unwrap();
         list.jobs.iter().map(|job| job.shown.clone()).collect()
@@ -308,9 +332,10 @@ pub fn add(app: &AppHandle, paths: Vec<PathBuf>) {
 /// Starts one file, or all that are waiting for it.
 pub fn start(app: &AppHandle, id: Option<u64>) {
     let state = app.state::<State>();
-    let consent = Consent::of(&state.settings());
     let idle = {
         let mut list = state.jobs.0.lock().unwrap();
+        // While holding the lock, so that `withdraw` comes after it if they change right now.
+        let consent = Consent::of(&state.settings());
         for job in &mut list.jobs {
             let stage = job.shown.stage;
             let wanted = match id {
@@ -425,7 +450,7 @@ fn update(app: &AppHandle, id: u64, change: impl FnOnce(&mut Job)) {
 fn work(app: &AppHandle) {
     let state = app.state::<State>();
     loop {
-        let (id, path, cancel, consent, mut lines, summary) = {
+        let (id, path, cancel, mut lines, summary) = {
             let mut list = state.jobs.0.lock().unwrap();
             let mut jobs = list.jobs.iter_mut();
             let Some(job) = jobs.find(|job| job.shown.stage == Stage::Queued) else {
@@ -438,7 +463,6 @@ fn work(app: &AppHandle) {
                 job.shown.id,
                 job.path.clone(),
                 job.cancel.clone(),
-                job.consent.clone(),
                 job.lines.clone(),
                 job.summary.clone(),
             )
@@ -469,7 +493,7 @@ fn work(app: &AppHandle) {
         // The transcript is there, whatever happens to the rest.
         let result = tauri::async_runtime::block_on(async {
             tokio::select! {
-                result = enrich(app, id, &consent, &mut lines, &summary) => result,
+                result = enrich(app, id, &mut lines, &summary) => result,
                 () = until_set(&cancel) => Ok(()),
             }
         });
@@ -547,37 +571,31 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
 }
 
 /// Waits until the user takes back a part of their consent.
-async fn until_withdrawn(app: &AppHandle, consent: &Consent, part: fn(&Consent) -> bool) {
-    while part(&consent.left(&Consent::of(&app.state::<State>().settings()))) {
+async fn until_withdrawn(app: &AppHandle, id: u64, part: fn(&Consent) -> bool) {
+    let state = app.state::<State>();
+    while part(&state.jobs.consent(id).left(&Consent::of(&state.settings()))) {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
 }
 
-/// Fails if the user has chosen another LLM, which they have not agreed to for this file.
-fn check_receiver(consent: &Consent, now: &Consent) -> Result<()> {
+/// What may be sent now. Fails if the user has chosen another LLM, which they have not agreed to for this file.
+fn allowed(consent: &Consent, settings: &Settings) -> Result<Consent> {
+    let now = Consent::of(settings);
     ensure!(
-        !consent.moved(now),
+        !consent.moved(&now),
         t(
             "開始之後更改了 AI 供應商或 model，所以沒有傳送這個檔案的文字。要用新的設定，請再開始一次",
             "The AI provider or model was changed after this file was started, so its text was not sent. To use the new one, start it again."
         )
     );
-    Ok(())
+    Ok(consent.left(&now))
 }
 
 /// Adds the translation and the summary, if the user wants them and they are not there yet.
-async fn enrich(
-    app: &AppHandle,
-    id: u64,
-    consent: &Consent,
-    lines: &mut [Line],
-    summary: &str,
-) -> Result<()> {
+async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> Result<()> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let now = Consent::of(&settings);
-    check_receiver(consent, &now)?;
-    let left = consent.left(&now);
+    let left = allowed(&state.jobs.consent(id), &settings)?;
     let translate = left.translate;
     let summarize = left.summarize && summary.trim().is_empty();
     if !translate && !summarize {
@@ -617,13 +635,12 @@ async fn enrich(
         });
         result = tokio::select! {
             biased;
-            () = until_withdrawn(app, consent, |left| left.translate) => Ok(()),
+            () = until_withdrawn(app, id, |left| left.translate) => Ok(()),
             result = translated => result,
         };
     }
-    let now = Consent::of(&state.settings());
-    check_receiver(consent, &now)?;
-    if summarize && consent.left(&now).summarize {
+    let left = allowed(&state.jobs.consent(id), &state.settings())?;
+    if summarize && left.summarize {
         stage(Stage::Summarizing);
         let text = transcript(lines);
         let written = digest::summarize(&llm, &guide, settings.language, &text, |progress| {
@@ -631,8 +648,8 @@ async fn enrich(
         });
         let written = tokio::select! {
             biased;
-            () = until_withdrawn(app, consent, |left| left.summarize) => {
-                return check_receiver(consent, &Consent::of(&state.settings())).and(result);
+            () = until_withdrawn(app, id, |left| left.summarize) => {
+                return allowed(&state.jobs.consent(id), &state.settings()).and(result);
             }
             written = written => written?,
         };
@@ -669,7 +686,49 @@ mod tests {
         assert!(!both.moved(&consent(false, false, "b")));
         // Another LLM.
         assert_eq!(both.left(&consent(true, true, "b")), local);
-        assert!(check_receiver(&both, &consent(true, true, "b")).is_err());
-        assert!(check_receiver(&both, &both).is_ok());
+        assert!(both.moved(&consent(true, true, "b")) && !both.moved(&both));
+    }
+
+    #[test]
+    fn turning_something_on_again_does_not_bring_back_consent() {
+        let settings = |summary, model: &str| {
+            let mut settings = Settings::default();
+            settings.files.translated = Translated::Both;
+            settings.files.summary = summary;
+            let account = settings.accounts.entry(settings.provider).or_default();
+            account.model = model.into();
+            settings
+        };
+        let on = settings(true, "m");
+        let jobs = Jobs::default();
+        jobs.0.lock().unwrap().jobs.push(Job {
+            path: "a.wav".into(),
+            consent: Consent::of(&on),
+            lines: Vec::new(),
+            summary: String::new(),
+            cancel: Arc::default(),
+            model: None,
+            shown: Summary {
+                id: 1,
+                name: "a".into(),
+                stage: Stage::Queued,
+                progress: 0.0,
+                problem: None,
+                translated: false,
+                summarized: false,
+                saved: false,
+            },
+        });
+        // Looking at another LLM and coming back is not a withdrawal.
+        jobs.withdraw(&settings(true, "other"));
+        assert!(allowed(&jobs.consent(1), &settings(true, "other")).is_err());
+        jobs.withdraw(&on);
+        assert_eq!(allowed(&jobs.consent(1), &on).unwrap(), Consent::of(&on));
+
+        jobs.withdraw(&settings(false, "m"));
+        jobs.withdraw(&on);
+        let left = allowed(&jobs.consent(1), &on).unwrap();
+        assert!(left.translate && !left.summarize);
+        assert_eq!(jobs.consent(2), Consent::default(), "removed");
     }
 }

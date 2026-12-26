@@ -100,7 +100,8 @@ pub fn set_listening(app: AppHandle, on: bool) {
 
 #[tauri::command(async)]
 pub fn has_key(app: AppHandle, provider: Provider) -> bool {
-    app.state::<State>().key(provider).is_some()
+    let state = app.state::<State>();
+    state.key(&state.settings(), provider).is_some()
 }
 
 #[tauri::command(async)]
@@ -115,7 +116,7 @@ pub fn save_key(app: AppHandle, provider: Provider, key: String) -> Reply<()> {
 pub async fn list_models(app: AppHandle) -> Reply<Vec<String>> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let endpoint = settings.endpoint(state.key(settings.provider));
+    let endpoint = settings.endpoint(state.key(&settings, settings.provider));
     state.llm.models(&endpoint).await.map_err(explain)
 }
 
@@ -130,7 +131,7 @@ pub struct Trial {
 pub async fn try_translation(app: AppHandle) -> Reply<Trial> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let endpoint = settings.endpoint(state.key(settings.provider));
+    let endpoint = settings.endpoint(state.key(&settings, settings.provider));
     let source = "佢哋話聽日先至得閒，不如我哋而家去食嘢先啦";
     let started = Instant::now();
     let translation = state

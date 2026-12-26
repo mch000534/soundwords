@@ -406,12 +406,14 @@ function showProvider() {
 /** Loads what depends on the provider: whether it has a key, and its models. */
 async function loadProvider() {
   const { provider } = settings;
+  const { url } = account();
+  const elsewhere = () => provider !== settings.provider || url !== account().url;
   models = [];
   hasKey = false;
   setText($('model-note'), '');
   showProvider();
   const found = await invoke('has_key', { provider });
-  if (provider !== settings.provider) return;
+  if (elsewhere()) return;
   hasKey = found;
   showProvider();
   if (hasKey || (provider in SELF_HOSTED && (provider === 'ollama' || account().url))) await loadModels();
@@ -419,16 +421,18 @@ async function loadProvider() {
 
 async function loadModels() {
   const { provider } = settings;
+  const { url } = account();
+  const elsewhere = () => provider !== settings.provider || url !== account().url;
   const note = $('model-note');
   note.classList.remove('error');
   setText(note, '正在載入 model 清單…');
   try {
     const found = await invoke('list_models');
-    if (provider !== settings.provider) return;
+    if (elsewhere()) return;
     models = found;
     setText(note, models.length ? '' : '這個供應商沒有可用的 model。');
   } catch (error) {
-    if (provider !== settings.provider) return;
+    if (elsewhere()) return;
     note.classList.add('error');
     setText(note, error);
   }
@@ -873,10 +877,11 @@ $('dictation-enabled').addEventListener('change', async (event) => {
   await saveNow();
   showDictation();
 });
-$('dictation-ai').addEventListener('change', (event) => {
+$('dictation-ai').addEventListener('change', async (event) => {
   settings.dictation.ai = event.target.checked;
+  // Only then is it true that nothing is sent.
+  await saveNow();
   showDictation();
-  save();
 });
 $('show-status').addEventListener('change', (event) => {
   settings.dictation.show_status = event.target.checked;
@@ -1006,14 +1011,16 @@ $('provider').addEventListener('change', async (event) => {
 });
 $('url').addEventListener('change', async (event) => {
   account().url = event.target.value.trim();
-  showSharing();
   await saveNow();
-  loadModels();
+  // Each address has a key of its own.
+  loadProvider();
 });
 
 async function saveKey() {
   const key = hasKey ? '' : $('key').value.trim();
   if (!hasKey && !key) return;
+  // The app files the key under the address it knows.
+  await saveNow();
   try {
     await invoke('save_key', { provider: settings.provider, key });
     await loadProvider();

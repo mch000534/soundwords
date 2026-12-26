@@ -160,7 +160,12 @@ function onTranslation({ id, text, finished }) {
   if (text) {
     caption.translation.textContent = text;
     caption.element.classList.add('has-translation');
-  } else if (finished) caption.element.classList.add('untranslated');
+  } else if (finished) {
+    // It has failed, perhaps halfway. The original is all there is, and must not stay hidden.
+    caption.translation.textContent = '';
+    caption.element.classList.remove('has-translation');
+    caption.element.classList.add('untranslated');
+  }
   if (finished) caption.settled = performance.now();
   touched();
 }

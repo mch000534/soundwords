@@ -218,6 +218,8 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
         }
         Event::Span(start, end) => heard.span = (start, end),
         Event::Final(text) => {
+            // Before the settings, so that a change in between counts as one.
+            let era = state.history.era();
             let translator = translator(&state).filter(|_| !heard.confidential(&state));
             let translating = translator.is_some();
             let _ = app.emit(
@@ -239,7 +241,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
                 records::changed(app);
             }
             if let Some((endpoint, guide)) = translator {
-                let caption = (id, record);
+                let caption = (id, record, era);
                 tauri::async_runtime::spawn(translate(app.clone(), caption, endpoint, guide, text));
             }
             heard.id = state.next_caption();
@@ -264,10 +266,10 @@ fn outdated(id: u64, current: u64, latest: usize) -> bool {
     current.saturating_sub(id) > latest as u64
 }
 
-/// Also keeps the translation if the caption is in a record.
+/// Also keeps the translation if the caption is in a record. `era` is that of the history when it was heard.
 async fn translate(
     app: AppHandle,
-    (id, record): (u64, Option<u64>),
+    (id, record, era): (u64, Option<u64>, u64),
     endpoint: Endpoint,
     guide: Guide,
     source: String,
@@ -297,9 +299,13 @@ async fn translate(
         return;
     }
     let receiver = endpoint.receiver();
-    let history = state
-        .history
-        .before(id, state.settings().history, &receiver);
+    let history = if era == state.history.era() {
+        state
+            .history
+            .before(id, state.settings().history, &receiver)
+    } else {
+        Vec::new()
+    };
     let result = state
         .llm
         .translate(&endpoint, &guide, &history, &source, |text| {
@@ -332,7 +338,7 @@ async fn translate(
                 source,
                 translation,
             };
-            state.history.add(id, receiver, exchange);
+            state.history.add(era, id, receiver, exchange);
         }
         Err(error) => {
             let _ = app.emit(

@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::llm::Exchange;
 
@@ -18,12 +19,25 @@ struct Entry {
 /// The latest captions that have been translated, kept in memory only. Each is only sent again to where it
 /// was translated, which tells that LLM nothing new about the user.
 #[derive(Default)]
-pub struct History(Mutex<VecDeque<Entry>>);
+pub struct History {
+    entries: Mutex<VecDeque<Entry>>,
+    /// Counts up each time it is cleared.
+    era: AtomicU64,
+}
 
 impl History {
-    /// `caption` counts up with each caption. Translations can finish in another order.
-    pub fn add(&self, caption: u64, receiver: String, exchange: Exchange) {
-        let mut entries = self.0.lock().unwrap();
+    /// Ask for it before looking at the settings that a caption is translated with.
+    pub fn era(&self) -> u64 {
+        self.era.load(Ordering::SeqCst)
+    }
+
+    /// `caption` counts up with each caption. Translations can finish in another order. One from before the
+    /// history was cleared belongs to another conversation, or was made with other instructions.
+    pub fn add(&self, era: u64, caption: u64, receiver: String, exchange: Exchange) {
+        let mut entries = self.entries.lock().unwrap();
+        if era != self.era() {
+            return;
+        }
         let place = entries.partition_point(|entry| entry.caption < caption);
         let entry = Entry {
             caption,
@@ -38,7 +52,7 @@ impl History {
 
     /// The last `count` captions before this one that the receiver knows, oldest first.
     pub fn before(&self, caption: u64, count: usize, receiver: &str) -> Vec<Exchange> {
-        let entries = self.0.lock().unwrap();
+        let entries = self.entries.lock().unwrap();
         let mut found: Vec<Exchange> = entries
             .iter()
             .rev()
@@ -51,7 +65,9 @@ impl History {
     }
 
     pub fn clear(&self) {
-        self.0.lock().unwrap().clear();
+        let mut entries = self.entries.lock().unwrap();
+        self.era.fetch_add(1, Ordering::SeqCst);
+        entries.clear();
     }
 }
 
@@ -64,6 +80,7 @@ mod tests {
         let history = History::default();
         let add = |caption: u64| {
             history.add(
+                history.era(),
                 caption,
                 "a".into(),
                 Exchange {
@@ -87,6 +104,21 @@ mod tests {
     }
 
     #[test]
+    fn a_late_translation_does_not_bring_back_the_last_conversation() {
+        let history = History::default();
+        let exchange = |source: &str| Exchange {
+            source: source.into(),
+            translation: String::new(),
+        };
+        let era = history.era();
+        history.clear();
+        history.add(era, 1, "a".into(), exchange("上一段"));
+        assert!(history.before(9, 9, "a").is_empty());
+        history.add(history.era(), 2, "a".into(), exchange("這一段"));
+        assert_eq!(history.before(9, 9, "a")[0].source, "這一段");
+    }
+
+    #[test]
     fn captions_only_go_to_where_they_were_translated() {
         let history = History::default();
         for (caption, receiver) in [(1, "local"), (2, "cloud"), (3, "local")] {
@@ -94,7 +126,7 @@ mod tests {
                 source: caption.to_string(),
                 translation: String::new(),
             };
-            history.add(caption, receiver.into(), exchange);
+            history.add(0, caption, receiver.into(), exchange);
         }
         let known = |receiver| -> Vec<String> {
             let exchanges = history.before(9, 9, receiver);

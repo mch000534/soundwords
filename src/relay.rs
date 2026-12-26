@@ -33,8 +33,8 @@ struct Door {
 struct Guest {
     events: Sender<Event>,
     leave: Arc<AtomicBool>,
-    /// What the guest hears must stay on this Mac.
-    confidential: bool,
+    /// What the guest hears must stay on this Mac, which can become so during the visit.
+    confidential: Arc<AtomicBool>,
     stage: Stage,
 }
 
@@ -52,7 +52,11 @@ enum Stage {
 impl Relay {
     /// Passes on what is said from now until `leave` is set, and then closes the channel. If it closes
     /// before that, the captions have stopped. Returns `None` if they cannot be shared right now.
-    pub fn join(&self, leave: Arc<AtomicBool>, confidential: bool) -> Option<Receiver<Event>> {
+    pub fn join(
+        &self,
+        leave: Arc<AtomicBool>,
+        confidential: Arc<AtomicBool>,
+    ) -> Option<Receiver<Event>> {
         let mut door = self.door.lock().unwrap();
         if !door.open {
             return None;
@@ -121,7 +125,7 @@ impl Host {
             .guest
             .as_ref()
             .filter(|guest| guest.stage != Stage::Joining);
-        let confidential = guest.is_some_and(|guest| guest.confidential);
+        let confidential = guest.is_some_and(|guest| guest.confidential.load(Ordering::Relaxed));
         self.relay
             .confidential
             .store(confidential, Ordering::Relaxed);
@@ -192,6 +196,27 @@ mod tests {
         fn finish(self: Box<Self>, _: Emit) {}
     }
 
+    fn secret(on: bool) -> Arc<AtomicBool> {
+        Arc::new(AtomicBool::new(on))
+    }
+
+    #[test]
+    fn a_visit_can_become_confidential() {
+        let relay = Relay::default();
+        let confidential = secret(false);
+        let mut host = Host::new(relay.clone());
+        host.open();
+        let _events = relay.join(Arc::default(), confidential.clone()).unwrap();
+        let mut engine = Fake::default();
+        for _ in 0..3 {
+            step(&mut host, &mut engine);
+        }
+        assert!(relay.dictated() && !relay.confidential());
+        confidential.store(true, Ordering::Relaxed);
+        step(&mut host, &mut engine);
+        assert!(relay.confidential());
+    }
+
     fn step(host: &mut Host, engine: &mut Fake) {
         host.prepare(engine);
         engine.poll(&mut |event| host.pass_on(&event));
@@ -203,7 +228,7 @@ mod tests {
         let relay = Relay::default();
         let leave = Arc::new(AtomicBool::new(false));
         assert!(
-            relay.join(leave.clone(), true).is_none(),
+            relay.join(leave.clone(), secret(true)).is_none(),
             "not listening yet"
         );
 
@@ -214,7 +239,7 @@ mod tests {
             ..Fake::default()
         };
         step(&mut host, &mut engine);
-        let events = relay.join(leave.clone(), true).unwrap();
+        let events = relay.join(leave.clone(), secret(true)).unwrap();
         step(&mut host, &mut engine);
         step(&mut host, &mut engine);
         assert!(events.try_recv().is_err(), "the caption from before");
@@ -245,9 +270,9 @@ mod tests {
         let relay = Relay::default();
         let host = Host::new(relay.clone());
         host.open();
-        let events = relay.join(Arc::default(), false).unwrap();
+        let events = relay.join(Arc::default(), secret(false)).unwrap();
         drop(host);
         assert!(events.recv().is_err());
-        assert!(relay.join(Arc::default(), false).is_none());
+        assert!(relay.join(Arc::default(), secret(false)).is_none());
     }
 }

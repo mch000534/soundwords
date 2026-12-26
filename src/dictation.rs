@@ -83,7 +83,9 @@ enum Phase {
 
 struct Active {
     id: u64,
+    /// The user can turn AI mode off in between, but not on.
     mode: Mode,
+    privacy: Privacy,
     phase: Phase,
     stop: Arc<AtomicBool>,
     /// Goes on for as long as the user holds down the Control key.
@@ -144,6 +146,15 @@ pub struct Recent {
     pub text: String,
 }
 
+/// Whether what is dictated must stay on this Mac. Only changed while holding the lock on
+/// `Dictation::active`.
+#[derive(Clone, Default)]
+struct Privacy {
+    confidential: Arc<AtomicBool>,
+    /// Whether it has a recording of its own, rather than that of the captions.
+    recording: Arc<AtomicBool>,
+}
+
 /// When the user dictated, next to captions that may have heard it as well.
 #[derive(Default)]
 struct Recordings {
@@ -183,11 +194,39 @@ impl Dictation {
         self.active.lock().unwrap().is_some()
     }
 
-    fn recording(&self, mode: Mode, on: bool) {
+    fn recording(&self, privacy: &Privacy, on: bool) {
+        let _active = self.active.lock().unwrap();
+        privacy.recording.store(on, Ordering::Relaxed);
         self.recordings.lock().unwrap().count(on);
-        if mode != Mode::Ai {
+        if privacy.confidential.load(Ordering::Relaxed) {
             self.confidential.lock().unwrap().count(on);
         }
+    }
+
+    /// Goes on without the LLM. A request that it is working on is dropped, and nothing said from now on, nor
+    /// the phrase being said, leaves this Mac.
+    pub fn turn_ai_off(&self) {
+        self.go_original();
+        if let Some(active) = &*self.active.lock().unwrap() {
+            show(active);
+        }
+    }
+
+    fn go_original(&self) {
+        let mut active = self.active.lock().unwrap();
+        let Some(active) = active.as_mut().filter(|active| active.mode == Mode::Ai) else {
+            return;
+        };
+        active.mode = Mode::Original;
+        active.privacy.confidential.store(true, Ordering::Relaxed);
+        if active.privacy.recording.load(Ordering::Relaxed) {
+            self.confidential.lock().unwrap().count(true);
+        }
+    }
+
+    fn mode(&self, id: u64) -> Mode {
+        self.update(id, |active| active.mode)
+            .unwrap_or(Mode::Original)
     }
 
     /// Whether a caption that is finished now, and began then, can have something said in confidence.
@@ -376,9 +415,14 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
         state.current_caption(),
         Queue::new(queue),
     ));
+    let privacy = Privacy::default();
+    privacy
+        .confidential
+        .store(mode == Mode::Original, Ordering::Relaxed);
     let active = Active {
         id,
         mode,
+        privacy: privacy.clone(),
         phase: Phase::Listening,
         show_status,
         stop: stop.clone(),
@@ -400,14 +444,14 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
     shortcuts::set_escape(app, true);
     tray::sync(app);
     let app = app.clone();
-    thread::spawn(move || record(&app, id, mode, &config, &stop, phrases, typist));
+    thread::spawn(move || record(&app, id, &privacy, &config, &stop, phrases, typist));
     Ok(())
 }
 
 fn record(
     app: &AppHandle,
     id: u64,
-    mode: Mode,
+    privacy: &Privacy,
     config: &Config,
     stop: &AtomicBool,
     phrases: UnboundedSender<Phrase>,
@@ -433,11 +477,11 @@ fn record(
         });
     };
     let relay = state.relay.lock().unwrap().clone();
-    let shared = listen_along(&relay, mode, stop, &mut on_speech).transpose();
+    let shared = listen_along(&relay, privacy, stop, &mut on_speech).transpose();
     let listened = shared.unwrap_or_else(|| {
-        state.dictation.recording(mode, true);
+        state.dictation.recording(privacy, true);
         let listened = listen(config, stop, &mut on_speech);
-        state.dictation.recording(mode, false);
+        state.dictation.recording(privacy, false);
         listened
     });
     drop(phrases);
@@ -503,12 +547,12 @@ pub enum End {
 /// before the user does.
 fn listen_along(
     relay: &Relay,
-    mode: Mode,
+    privacy: &Privacy,
     stop: &AtomicBool,
     on_speech: &mut dyn FnMut(Speech),
 ) -> Result<Option<End>> {
     let leave = Arc::new(AtomicBool::new(false));
-    let Some(events) = relay.join(leave.clone(), mode == Mode::Original) else {
+    let Some(events) = relay.join(leave.clone(), privacy.confidential.clone()) else {
         return Ok(None);
     };
     let mut end = End::Asked;
@@ -755,11 +799,12 @@ enum Reply {
 }
 
 /// Types each phrase as it comes in. Those said while an earlier one is processed go together.
-/// The LLM gets to see the captions before `caption`: later ones can have what is being dictated.
+/// The LLM gets to see the captions before `caption`: later ones can have what is being dictated. `began` is
+/// the mode at the start, which the user can change from AI to the original.
 async fn type_phrases(
     app: AppHandle,
     id: u64,
-    mode: Mode,
+    began: Mode,
     caption: u64,
     mut queue: Queue,
 ) -> Typed {
@@ -769,7 +814,7 @@ async fn type_phrases(
     let mut pieces: Vec<Piece> = Vec::new();
     let mut place = 0;
     let mut finished = Instant::now();
-    if mode == Mode::Ai {
+    if began == Mode::Ai {
         let selected = async_runtime::spawn_blocking(|| {
             typing::selection(typing::current_app(), false).is_some()
         });
@@ -782,13 +827,14 @@ async fn type_phrases(
     while queue.wait().await {
         // Pasting does not work while the user holds down other keys.
         let held = dictation.update(id, |active| active.held) == Some(true);
-        while mode == Mode::Ai
+        while dictation.mode(id) == Mode::Ai
             && !held
             && dictation.update(id, |active| active.paused()) == Some(false)
         {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         let (count, source, target) = queue.take(held).await;
+        let mode = dictation.mode(id);
         let touched = dictation.update(id, |active| {
             active.watch();
             active.thinking = mode == Mode::Ai;
@@ -800,14 +846,22 @@ async fn type_phrases(
             place = target;
         }
         let material = match mode {
-            Mode::Original => Material::Nothing,
+            Mode::Original if began == Mode::Original => Material::Nothing,
+            // What is selected was to be changed by the LLM, not to be replaced by what was said.
+            Mode::Original => material(target, &[]).await,
             Mode::Ai => material(target, &pieces).await,
         };
         let selected = matches!(material, Material::Selected(_));
         let read = Instant::now();
         let reply = match mode {
+            Mode::Original if selected => Err(ai_is_off()),
             Mode::Original => Ok(Reply::Text(source.clone())),
-            Mode::Ai => rewrite(&app, &source, &material, caption).await,
+            Mode::Ai => tokio::select! {
+                // First, so that nothing is sent if it is off already.
+                biased;
+                () = off(dictation, id) => Err(ai_is_off()),
+                reply = rewrite(&app, &source, &material, caption) => reply,
+            },
         };
         let (reply, blocked) = match reply {
             // The user may have selected something else, which must not be replaced.
@@ -920,6 +974,17 @@ async fn type_phrases(
     typed
 }
 
+fn ai_is_off() -> Error {
+    anyhow!(t("AI 模式已關閉", "AI mode has been turned off"))
+}
+
+/// Waits until the user turns AI mode off.
+async fn off(dictation: &Dictation, id: u64) {
+    while dictation.mode(id) == Mode::Ai {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 async fn material(app: i32, pieces: &[Piece]) -> Material {
     let selection = async_runtime::spawn_blocking(move || typing::selection(app, true));
     if let Ok(Some(selection)) = selection.await {
@@ -961,6 +1026,7 @@ async fn rewrite(
 ) -> Result<Reply> {
     let state = app.state::<State>();
     let settings = state.settings();
+    ensure!(settings.dictation.ai, ai_is_off());
     let endpoint = state.endpoint(&settings).context(t(
         "未設定 LLM，請在設定的「AI 模型」填寫",
         "No LLM is set up. Add one under AI Model in Settings.",
@@ -1122,6 +1188,48 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn turning_ai_off_keeps_the_rest_on_this_mac() {
+        let dictation = Dictation::default();
+        let privacy = Privacy::default();
+        let task = tokio::spawn(async {});
+        *dictation.active.lock().unwrap() = Some(Active {
+            id: 7,
+            mode: Mode::Ai,
+            privacy: privacy.clone(),
+            phase: Phase::Listening,
+            stop: Arc::default(),
+            held: false,
+            show_status: false,
+            heard: Instant::now(),
+            thinking: false,
+            said: VecDeque::new(),
+            selected: false,
+            partial: String::new(),
+            typing: false,
+            touched: None,
+            task: task.abort_handle(),
+        });
+        let since = Instant::now();
+        dictation.recording(&privacy, true);
+        assert!(dictation.dictated(since) && !dictation.overheard(since));
+        let waiting = off(&dictation, 7);
+        dictation.go_original();
+        assert!(dictation.overheard(since), "with a recording of its own");
+        assert!(
+            privacy.confidential.load(Ordering::Relaxed),
+            "along with the captions"
+        );
+        tokio::time::timeout(Duration::from_secs(1), waiting)
+            .await
+            .expect("a request is dropped");
+        // Twice changes nothing, and what was counted is taken back.
+        dictation.go_original();
+        dictation.recording(&privacy, false);
+        assert_eq!(dictation.confidential.lock().unwrap().running, 0);
+        assert_eq!(dictation.recordings.lock().unwrap().running, 0);
+    }
+
     #[test]
     fn each_pause_ends_a_phrase() {
         let mut ear = Ear::default();
@@ -1252,12 +1360,14 @@ mod tests {
         let dictation = Dictation::default();
         let before = Instant::now();
         assert!(!dictation.overheard(before));
-        dictation.recording(Mode::Ai, true);
+        let (with_ai, original) = (Privacy::default(), Privacy::default());
+        original.confidential.store(true, Ordering::Relaxed);
+        dictation.recording(&with_ai, true);
         assert!(dictation.dictated(before) && !dictation.overheard(before));
-        dictation.recording(Mode::Ai, false);
-        dictation.recording(Mode::Original, true);
+        dictation.recording(&with_ai, false);
+        dictation.recording(&original, true);
         assert!(dictation.overheard(Instant::now()));
-        dictation.recording(Mode::Original, false);
+        dictation.recording(&original, false);
         assert!(dictation.overheard(before));
         assert!(!dictation.overheard(Instant::now() + LAG));
     }

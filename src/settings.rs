@@ -174,6 +174,8 @@ pub struct Settings {
     /// User-selected recording folder; `None` uses the app data folder.
     pub recordings_dir: Option<String>,
     pub accounts: HashMap<Provider, Account>,
+    /// Whether keys for servers of the user's own have been filed by address; see `file_keys_by_address`.
+    pub keys_by_address: bool,
     pub dictation: dictation::Options,
     /// For transcribing files.
     pub files: jobs::Options,
@@ -214,6 +216,7 @@ impl Default for Settings {
             save_text: false,
             recordings_dir: None,
             accounts: HashMap::new(),
+            keys_by_address: false,
             dictation: dictation::Options::default(),
             files: jobs::Options::default(),
             records: records::Options::default(),
@@ -284,17 +287,36 @@ impl Settings {
         }
     }
 
+    /// The address of a provider's server.
+    fn url(&self, provider: Provider) -> &str {
+        let account = self.accounts.get(&provider);
+        let own = account.map_or("", |account| account.url.trim());
+        if provider.self_hosted() && !own.is_empty() {
+            own
+        } else {
+            provider.default_url()
+        }
+    }
+
+    /// What a provider's key is filed under. The user's own servers have one for each address, as the key for
+    /// one must not go to another.
+    pub fn key_name(&self, provider: Provider) -> String {
+        let name = format!("{provider:?}").to_lowercase();
+        if !provider.self_hosted() {
+            return name;
+        }
+        let url = self.url(provider);
+        let url = reqwest::Url::parse(url).map_or_else(|_| url.to_owned(), String::from);
+        format!("{name} {}", url.trim_end_matches('/'))
+    }
+
     pub fn endpoint(&self, key: Option<String>) -> Endpoint {
         let account = self
             .accounts
             .get(&self.provider)
             .cloned()
             .unwrap_or_default();
-        let url = if self.provider.self_hosted() && !account.url.trim().is_empty() {
-            account.url.trim().to_owned()
-        } else {
-            self.provider.default_url().to_owned()
-        };
+        let url = self.url(self.provider).to_owned();
         Endpoint {
             provider: self.provider,
             url,
@@ -306,34 +328,85 @@ impl Settings {
 
 const KEYCHAIN_SERVICE: &str = "local.st.captions";
 
-fn keychain_account(provider: Provider) -> String {
-    format!("{provider:?}").to_lowercase()
+/// `name` is from `Settings::key_name`.
+pub fn load_key(name: &str) -> Option<String> {
+    find_key(name).ok().flatten()
 }
 
-pub fn load_key(provider: Provider) -> Option<String> {
-    let key =
-        passwords::get_generic_password(KEYCHAIN_SERVICE, &keychain_account(provider)).ok()?;
-    String::from_utf8(key).ok()
+/// Returns `None` if there is no such key, and an error if macOS would not say.
+fn find_key(name: &str) -> Result<Option<String>> {
+    const NOT_FOUND: i32 = -25300;
+    match passwords::get_generic_password(KEYCHAIN_SERVICE, name) {
+        Ok(key) => Ok(Some(String::from_utf8(key)?)),
+        Err(error) if error.code() == NOT_FOUND => Ok(None),
+        Err(error) => Err(error.into()),
+    }
 }
 
-pub fn store_key(provider: Provider, key: &str) -> Result<()> {
+pub fn store_key(name: &str, key: &str) -> Result<()> {
     Ok(passwords::set_generic_password(
         KEYCHAIN_SERVICE,
-        &keychain_account(provider),
+        name,
         key.as_bytes(),
     )?)
 }
 
-pub fn delete_key(provider: Provider) -> Result<()> {
-    Ok(passwords::delete_generic_password(
-        KEYCHAIN_SERVICE,
-        &keychain_account(provider),
-    )?)
+pub fn delete_key(name: &str) -> Result<()> {
+    Ok(passwords::delete_generic_password(KEYCHAIN_SERVICE, name)?)
+}
+
+/// Up to v0.12.0, the user's own servers had one key whatever their address. It belongs to the address that is
+/// set when this runs for the first time, before the user can change it.
+pub fn file_keys_by_address(settings: &Settings) -> Result<()> {
+    for provider in [Provider::Ollama, Provider::Custom] {
+        // Without an account, the user has never set it up.
+        if !settings.accounts.contains_key(&provider) {
+            continue;
+        }
+        let old = format!("{provider:?}").to_lowercase();
+        if let Some(key) = find_key(&old)? {
+            store_key(&settings.key_name(provider), &key)?;
+            delete_key(&old)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_key_belongs_to_the_address_it_was_saved_for() {
+        let name = |provider, url: &str| {
+            let account = Account {
+                url: url.into(),
+                ..Account::default()
+            };
+            let settings = Settings {
+                accounts: HashMap::from([(provider, account)]),
+                ..Settings::default()
+            };
+            settings.key_name(provider)
+        };
+        let first = name(Provider::Custom, "https://a.example/v1");
+        assert_eq!(first, "custom https://a.example/v1");
+        assert_eq!(name(Provider::Custom, " https://A.example/v1/ "), first);
+        for other in [
+            "https://b.example/v1",
+            "http://a.example/v1",
+            "https://a.example:8443/v1",
+            "",
+        ] {
+            assert_ne!(name(Provider::Custom, other), first, "{other}");
+        }
+        assert_eq!(
+            name(Provider::Ollama, ""),
+            "ollama http://localhost:11434/v1"
+        );
+        // Those with an address of their own keep the name that their keys already have.
+        assert_eq!(name(Provider::OpenAi, "https://b.example"), "openai");
+    }
 
     #[test]
     fn older_files_keep_their_values_and_gain_defaults() {

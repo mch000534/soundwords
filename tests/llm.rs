@@ -478,3 +478,46 @@ async fn a_reply_that_was_cut_off_is_an_error() {
         assert_eq!(error.to_string(), "文字太長，LLM 未能完成回覆");
     }
 }
+
+#[tokio::test]
+async fn only_a_complete_reply_may_replace_what_the_user_wrote() {
+    let half = r#"{"choices":[{"delta":{"content":"一半"}}]}"#;
+    let claude = r#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"一半"}}"#;
+    let filtered = r#"{"choices":[{"delta":{},"finish_reason":"content_filter"}]}"#;
+    let refused = r#"{"type":"message_delta","delta":{"stop_reason":"refusal"}}"#;
+    let stopped = r#"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#;
+    let finished = r#"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#;
+    let (open_ai, anthropic) = (Provider::Custom, Provider::Anthropic);
+    let stopped_midway = Err("LLM 的回覆中途停止，未能確定是否完整");
+    let declined = Err("LLM 拒絕完成這個回覆");
+    for (provider, events, expected) in [
+        (open_ai, vec![half], stopped_midway),
+        (anthropic, vec![claude], stopped_midway),
+        (
+            open_ai,
+            vec![half, "{\"choices\":[{", stopped],
+            stopped_midway,
+        ),
+        (open_ai, vec![half, filtered, "[DONE]"], declined),
+        (anthropic, vec![claude, refused], declined),
+        (open_ai, vec![half, stopped], Ok("一半")),
+        (open_ai, vec![half, "[DONE]"], Ok("一半")),
+        (anthropic, vec![claude, finished], Ok("一半")),
+    ] {
+        let stream: String = events
+            .iter()
+            .map(|event| format!("data: {event}\n\n"))
+            .collect();
+        let (url, _) = serve(vec![(200, vec![stream.into()])]).await;
+        let reply = Client::new()
+            .unwrap()
+            .rewrite(&endpoint(provider, &url), "", "x", |_| {})
+            .await
+            .map_err(|error| error.to_string());
+        assert_eq!(
+            reply.as_deref().map_err(String::as_str),
+            expected,
+            "{events:?}"
+        );
+    }
+}

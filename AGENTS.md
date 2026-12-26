@@ -57,6 +57,7 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 
 `dictation.rs` types into the app the user is in, one phrase at each pause. `record` hears the phrases on its own thread and queues them for `type_phrases`, so that typing does not hold up the recording. In `Mode::Ai` it waits for a longer pause; while the Control key is held, it waits until the end. While captions listen to the microphone alone, it uses their text through `relay.rs` (`listen_along`): the session cuts the caption with `Engine::cut` when voice input starts and ends, so that it gets only what was said in between. Otherwise, or if the captions stop, it has its own session (`listen`).
 
+- The user can turn AI mode off while dictating (`Dictation::turn_ai_off`): ask `Dictation::mode` each time, never keep the mode from the start.
 - Without AI mode, nothing dictated may leave the Mac: `Heard::confidential` in `captions.rs` keeps captions that can contain it from being translated.
 - `Active` in `State::dictation` is the one that is running. Whoever takes it out ends it, so go through `update` before doing anything the user could have cancelled.
 - Tell the windows about it while holding its lock, or they may hear of changes in the wrong order. Do not hold it while registering shortcuts or pasting: both wait for the main thread, which may want the lock.
@@ -73,7 +74,7 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 - **Apple** has a session of its own for files (`swift/FileSpeech.swift`) that gives the time of every word. It pushes back when it has enough audio, so a long file is never in memory at once.
 - **Qwen** decodes what lies between two pauses (`Qwen::next_spoken`), whose times `Splitter::span` knows. `subtitles::spread` estimates those of the words in between.
 
-`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
+`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. `Consent` holds what the user agreed to send, and to which LLM, when they started a file; later settings can only take that back. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
 
 ### Records
 
@@ -94,9 +95,11 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 
 ### Translation
 
-`llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
+`llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. A translation that arrives after it was cleared is left out (`History::era`). It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
 
 With two-way translation (`Settings::back`), `direction.rs` decides from the writing which way each caption goes, and divides one in which both people speak. Only what it cannot tell is left to the LLM: small models then tend to repeat a caption, or to translate both sides into the same language.
+
+A stream that ends without the server saying that the reply is complete fails in `rewrite` and `converse`, whose result can replace what the user has. Captions make do with it.
 
 Redirects are refused on purpose, since following one could send the API key elsewhere.
 
@@ -110,7 +113,7 @@ Redirects are refused on purpose, since following one could send the API key els
 - `Settings` uses `#[serde(default)]`, so new fields need a default but no migration. An unreadable file is renamed to `settings.corrupt.json`.
 - Whether the app opens at login is kept by macOS, not in the settings (`login.rs`). The app turns it on only once, so that it stays off when the user turns it off anywhere.
 - `updates.rs` only tells the user about a new version, as an app that is not notarized cannot safely replace itself. An automatic check that fails says nothing.
-- API keys live only in the macOS Keychain, never in the settings file.
+- API keys live only in the macOS Keychain, never in the settings file. Those for the user's own servers are filed by address (`Settings::key_name`), so that a new address never gets the key of another.
 - Report failures with `app::notify_error`: the overlay shows only the top-level message, as others may see the screen, and the settings window shows the full error chain. Put server-supplied text in the cause, not the summary.
 
 ### Interface language

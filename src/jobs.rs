@@ -92,8 +92,45 @@ pub struct Summary {
     saved: bool,
 }
 
+/// What the user agreed to when they started a file: what is sent to an LLM, and to which. The settings can
+/// change while it waits or is being transcribed, but that is for the files after it.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Consent {
+    translate: bool,
+    summarize: bool,
+    /// See `Endpoint::receiver`.
+    receiver: String,
+}
+
+impl Consent {
+    fn of(settings: &Settings) -> Self {
+        Self {
+            translate: settings.files.translated != Translated::None,
+            summarize: settings.files.summary,
+            receiver: settings.endpoint(None).receiver(),
+        }
+    }
+
+    /// What is left of it now. It can be taken back at any time, but not be extended.
+    fn left(&self, now: &Self) -> Self {
+        let same = self.receiver == now.receiver;
+        Self {
+            translate: same && self.translate && now.translate,
+            summarize: same && self.summarize && now.summarize,
+            receiver: self.receiver.clone(),
+        }
+    }
+
+    /// Whether something was not done only because the user has chosen another LLM since.
+    fn moved(&self, now: &Self) -> bool {
+        self.receiver != now.receiver
+            && (self.translate && now.translate || self.summarize && now.summarize)
+    }
+}
+
 struct Job {
     path: PathBuf,
+    consent: Consent,
     lines: Vec<Line>,
     summary: String,
     cancel: Arc<AtomicBool>,
@@ -256,6 +293,7 @@ pub fn add(app: &AppHandle, paths: Vec<PathBuf>) {
             };
             list.jobs.push(Job {
                 path,
+                consent: Consent::default(),
                 lines: Vec::new(),
                 summary: String::new(),
                 cancel: Arc::default(),
@@ -270,6 +308,7 @@ pub fn add(app: &AppHandle, paths: Vec<PathBuf>) {
 /// Starts one file, or all that are waiting for it.
 pub fn start(app: &AppHandle, id: Option<u64>) {
     let state = app.state::<State>();
+    let consent = Consent::of(&state.settings());
     let idle = {
         let mut list = state.jobs.0.lock().unwrap();
         for job in &mut list.jobs {
@@ -280,6 +319,7 @@ pub fn start(app: &AppHandle, id: Option<u64>) {
             };
             if wanted {
                 job.shown.stage = Stage::Queued;
+                job.consent = consent.clone();
                 job.shown.problem = None;
                 job.cancel = Arc::default();
             }
@@ -385,7 +425,7 @@ fn update(app: &AppHandle, id: u64, change: impl FnOnce(&mut Job)) {
 fn work(app: &AppHandle) {
     let state = app.state::<State>();
     loop {
-        let (id, path, cancel, mut lines, summary) = {
+        let (id, path, cancel, consent, mut lines, summary) = {
             let mut list = state.jobs.0.lock().unwrap();
             let mut jobs = list.jobs.iter_mut();
             let Some(job) = jobs.find(|job| job.shown.stage == Stage::Queued) else {
@@ -398,6 +438,7 @@ fn work(app: &AppHandle) {
                 job.shown.id,
                 job.path.clone(),
                 job.cancel.clone(),
+                job.consent.clone(),
                 job.lines.clone(),
                 job.summary.clone(),
             )
@@ -428,7 +469,7 @@ fn work(app: &AppHandle) {
         // The transcript is there, whatever happens to the rest.
         let result = tauri::async_runtime::block_on(async {
             tokio::select! {
-                result = enrich(app, id, &mut lines, &summary) => result,
+                result = enrich(app, id, &consent, &mut lines, &summary) => result,
                 () = until_set(&cancel) => Ok(()),
             }
         });
@@ -505,12 +546,40 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
     )
 }
 
+/// Waits until the user takes back a part of their consent.
+async fn until_withdrawn(app: &AppHandle, consent: &Consent, part: fn(&Consent) -> bool) {
+    while part(&consent.left(&Consent::of(&app.state::<State>().settings()))) {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+/// Fails if the user has chosen another LLM, which they have not agreed to for this file.
+fn check_receiver(consent: &Consent, now: &Consent) -> Result<()> {
+    ensure!(
+        !consent.moved(now),
+        t(
+            "開始之後更改了 AI 供應商或 model，所以沒有傳送這個檔案的文字。要用新的設定，請再開始一次",
+            "The AI provider or model was changed after this file was started, so its text was not sent. To use the new one, start it again."
+        )
+    );
+    Ok(())
+}
+
 /// Adds the translation and the summary, if the user wants them and they are not there yet.
-async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> Result<()> {
+async fn enrich(
+    app: &AppHandle,
+    id: u64,
+    consent: &Consent,
+    lines: &mut [Line],
+    summary: &str,
+) -> Result<()> {
     let state = app.state::<State>();
     let settings = state.settings();
-    let translate = settings.files.translated != Translated::None;
-    let summarize = settings.files.summary && summary.trim().is_empty();
+    let now = Consent::of(&settings);
+    check_receiver(consent, &now)?;
+    let left = consent.left(&now);
+    let translate = left.translate;
+    let summarize = left.summarize && summary.trim().is_empty();
     if !translate && !summarize {
         return Ok(());
     }
@@ -534,7 +603,7 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
     let mut result = Ok(());
     if translate {
         stage(Stage::Translating);
-        result = digest::translate(&llm, &guide, lines, |progress, lines| {
+        let translated = digest::translate(&llm, &guide, lines, |progress, lines| {
             update(app, id, |job| {
                 // Only what is new, as the user may be changing the rest.
                 for (line, done) in job.lines.iter_mut().zip(lines) {
@@ -545,20 +614,62 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
                 job.shown.progress = progress;
                 job.shown.saved = false;
             });
-        })
-        .await;
+        });
+        result = tokio::select! {
+            biased;
+            () = until_withdrawn(app, consent, |left| left.translate) => Ok(()),
+            result = translated => result,
+        };
     }
-    if summarize {
+    let now = Consent::of(&state.settings());
+    check_receiver(consent, &now)?;
+    if summarize && consent.left(&now).summarize {
         stage(Stage::Summarizing);
         let text = transcript(lines);
         let written = digest::summarize(&llm, &guide, settings.language, &text, |progress| {
             update(app, id, |job| job.shown.progress = progress);
-        })
-        .await?;
+        });
+        let written = tokio::select! {
+            biased;
+            () = until_withdrawn(app, consent, |left| left.summarize) => {
+                return check_receiver(consent, &Consent::of(&state.settings())).and(result);
+            }
+            written = written => written?,
+        };
         update(app, id, |job| {
             job.summary = written.trim().to_owned();
             job.shown.saved = false;
         });
     }
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_only_sent_as_agreed_when_it_was_started() {
+        let consent = |translate, summarize, receiver: &str| Consent {
+            translate,
+            summarize,
+            receiver: receiver.into(),
+        };
+        let local = consent(false, false, "a");
+        let both = consent(true, true, "a");
+        // Turned on for the next file.
+        assert_eq!(local.left(&both), local);
+        assert!(!local.moved(&consent(true, true, "b")));
+        // Taken back, all or a part.
+        assert_eq!(both.left(&local), local);
+        assert_eq!(
+            both.left(&consent(false, true, "a")),
+            consent(false, true, "a")
+        );
+        assert!(!both.moved(&consent(false, false, "b")));
+        // Another LLM.
+        assert_eq!(both.left(&consent(true, true, "b")), local);
+        assert!(check_receiver(&both, &consent(true, true, "b")).is_err());
+        assert!(check_receiver(&both, &both).is_ok());
+    }
 }

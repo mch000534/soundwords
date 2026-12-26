@@ -160,7 +160,8 @@ impl Apple {
     }
 
     fn send(&self, pcm: &[i16]) {
-        if !pcm.is_empty() {
+        // Without a handle, the recognizer has been told that there is no more.
+        if !pcm.is_empty() && !self.handle.is_null() {
             unsafe { apple_speech_push(self.handle, pcm.as_ptr(), pcm.len() as isize) };
         }
     }
@@ -269,8 +270,10 @@ impl Engine for Apple {
     }
 
     fn finish(mut self: Box<Self>, emit: Emit) {
-        if let Some(request) = &self.request {
-            self.send(&request.held);
+        // The request itself stays, as its answer says where the caption ends.
+        if let Some(request) = &mut self.request {
+            let held = std::mem::take(&mut request.held);
+            self.send(&held);
         }
         if !self.handle.is_null() {
             unsafe { apple_speech_stop(self.handle) };
@@ -286,5 +289,51 @@ impl Engine for Apple {
             }
         }
         self.close(0, emit);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+
+    #[test]
+    fn an_answer_after_the_end_sends_no_more_audio() {
+        let voice_model = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/silero_vad.onnx");
+        let (sender, messages) = mpsc::channel();
+        let now = Instant::now();
+        let engine = Box::new(Apple {
+            // As after `apple_speech_stop`: Swift would crash on it.
+            handle: std::ptr::null_mut(),
+            messages,
+            splitter: Splitter::new(Path::new(voice_model)).unwrap(),
+            ready: true,
+            finalized: String::new(),
+            volatile: "聽日".into(),
+            changed: now,
+            request: Some(Request {
+                split: 0,
+                made: now,
+                flushed: now,
+                cut: false,
+                held: vec![1; 800],
+            }),
+            cut: false,
+        });
+        for message in [
+            Message::Final("聽日見".into()),
+            Message::Final("拜拜".into()),
+            Message::Closed,
+        ] {
+            sender.send(message).ok().unwrap();
+        }
+        let mut captions = Vec::new();
+        engine.finish(&mut |event| {
+            if let Event::Final(text) = event {
+                captions.push(text);
+            }
+        });
+        assert_eq!(captions, ["聽日見", "拜拜"]);
     }
 }

@@ -230,12 +230,14 @@ impl Client {
                 .reply(endpoint, &system, history, part, |text| {
                     on_text(&format!("{before}{text}"));
                 })
-                .await?;
+                .await?
+                .text;
         }
         Ok(translation)
     }
 
-    /// Changes a text as the system prompt says.
+    /// Changes a text as the system prompt says. Fails unless the server says that the reply is complete, as it
+    /// can take the place of what the user wrote.
     pub async fn rewrite(
         &self,
         endpoint: &Endpoint,
@@ -243,10 +245,12 @@ impl Client {
         text: &str,
         on_text: impl FnMut(&str),
     ) -> Result<String> {
-        self.reply(endpoint, system, &[], text, on_text).await
+        self.reply(endpoint, system, &[], text, on_text)
+            .await?
+            .complete()
     }
 
-    /// Answers the last of several messages as the system prompt says.
+    /// Answers the last of several messages as the system prompt says. Fails like `rewrite`.
     pub async fn converse(
         &self,
         endpoint: &Endpoint,
@@ -254,7 +258,9 @@ impl Client {
         history: &[Exchange],
         text: &str,
     ) -> Result<String> {
-        self.reply(endpoint, system, history, text, |_| {}).await
+        self.reply(endpoint, system, history, text, |_| {})
+            .await?
+            .complete()
     }
 
     async fn reply(
@@ -264,13 +270,15 @@ impl Client {
         history: &[Exchange],
         text: &str,
         mut on_text: impl FnMut(&str),
-    ) -> Result<String> {
+    ) -> Result<Written> {
         let mut response = self
             .open_stream(endpoint, request_body(endpoint, system, history, text))
             .await?;
         let mut lines = Lines::default();
         let mut written = String::new();
         let mut received = 0;
+        let mut whole = true;
+        let mut ended = false;
         while let Some(chunk) = response
             .chunk()
             .await
@@ -281,8 +289,20 @@ impl Client {
                 bail!(t("LLM 的回覆太長", "The LLM's reply is too long"));
             }
             for line in lines.push(&chunk) {
-                let Some(delta) = read_event(&line)? else {
-                    continue;
+                let delta = match read_event(&line)? {
+                    Part::Text(delta, last) => {
+                        ended |= last;
+                        delta
+                    }
+                    Part::End => {
+                        ended = true;
+                        continue;
+                    }
+                    Part::Damaged => {
+                        whole = false;
+                        continue;
+                    }
+                    Part::Other => continue,
                 };
                 written.push_str(&delta);
                 let visible = without_thinking(&written);
@@ -295,7 +315,10 @@ impl Client {
         if translation.is_empty() {
             bail!(t("LLM 沒有回覆任何文字", "The LLM returned no text"));
         }
-        Ok(translation.to_owned())
+        Ok(Written {
+            text: translation.to_owned(),
+            complete: whole && ended,
+        })
     }
 
     async fn open_stream(&self, endpoint: &Endpoint, body: Value) -> Result<Response> {
@@ -547,36 +570,80 @@ fn error_message(body: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Returns the text added by one line of a server-sent event stream.
-fn read_event(line: &str) -> Result<Option<String>> {
+/// A reply, which may have been cut off without an error.
+struct Written {
+    text: String,
+    /// Whether the server said that this is all, and nothing on the way was unreadable.
+    complete: bool,
+}
+
+impl Written {
+    fn complete(self) -> Result<String> {
+        if !self.complete {
+            bail!(t(
+                "LLM 的回覆中途停止，未能確定是否完整",
+                "The LLM's reply stopped midway, so it may not be complete"
+            ));
+        }
+        Ok(self.text)
+    }
+}
+
+/// What one line of a server-sent event stream has.
+enum Part {
+    /// More of the reply, and whether that is the end of it.
+    Text(String, bool),
+    End,
+    /// Something that should have been readable.
+    Damaged,
+    Other,
+}
+
+fn read_event(line: &str) -> Result<Part> {
     let Some(data) = line.strip_prefix("data:").map(str::trim) else {
-        return Ok(None);
+        return Ok(Part::Other);
     };
+    if data == "[DONE]" {
+        return Ok(Part::End);
+    }
     let Ok(event) = serde_json::from_str::<Value>(data) else {
-        return Ok(None);
+        return Ok(if data.is_empty() {
+            Part::Other
+        } else {
+            Part::Damaged
+        });
     };
     if let Some(message) = error_message(&event) {
         return Err(anyhow!(message).context(t("LLM 中途出錯", "The LLM failed midway")));
     }
     let stopped = event
         .pointer("/choices/0/finish_reason")
-        .or_else(|| event.pointer("/delta/stop_reason"));
-    if matches!(
-        stopped.and_then(Value::as_str),
-        Some("length" | "max_tokens")
-    ) {
-        bail!(t(
+        .or_else(|| event.pointer("/delta/stop_reason"))
+        .and_then(Value::as_str)
+        .filter(|reason| !reason.is_empty());
+    match stopped {
+        Some("length" | "max_tokens" | "model_context_window_exceeded") => bail!(t(
             "文字太長，LLM 未能完成回覆",
             "The text is too long for the LLM to finish its reply"
-        ));
+        )),
+        Some("content_filter" | "refusal" | "safety") => bail!(t(
+            "LLM 拒絕完成這個回覆",
+            "The LLM declined to finish this reply"
+        )),
+        _ => {}
     }
+    let ended =
+        stopped.is_some() || event.get("type").and_then(Value::as_str) == Some("message_stop");
     let text = event
         .pointer("/choices/0/delta/content")
-        .or_else(|| event.pointer("/delta/text"));
-    Ok(text
+        .or_else(|| event.pointer("/delta/text"))
         .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
-        .map(str::to_owned))
+        .filter(|text| !text.is_empty());
+    Ok(match text {
+        Some(text) => Part::Text(text.to_owned(), ended),
+        None if ended => Part::End,
+        None => Part::Other,
+    })
 }
 
 /// Some self-hosted servers send the model's thinking inline.

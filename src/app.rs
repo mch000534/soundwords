@@ -59,7 +59,8 @@ pub struct State {
     /// Where to join the captions that were started last.
     pub relay: Mutex<Relay>,
     settings: Mutex<Settings>,
-    keys: Mutex<HashMap<Provider, Option<String>>>,
+    /// By `Settings::key_name`.
+    keys: Mutex<HashMap<String, Option<String>>>,
     next_caption: AtomicU64,
     preview: AtomicBool,
     unlocked: AtomicBool,
@@ -67,7 +68,13 @@ pub struct State {
 
 impl State {
     fn new(data: PathBuf) -> Result<Self> {
-        let settings = Settings::load(&data.join("settings.json"));
+        let path = data.join("settings.json");
+        let mut settings = Settings::load(&path);
+        // If the Keychain does not cooperate, the next start tries again.
+        if !settings.keys_by_address && settings::file_keys_by_address(&settings).is_ok() {
+            settings.keys_by_address = true;
+            settings.save(&path)?;
+        }
         language::set(settings.language);
         let corrections = Corrections::default();
         corrections.set(&settings.guide().glossary);
@@ -113,18 +120,18 @@ impl State {
         Ok(before)
     }
 
-    pub fn key(&self, provider: Provider) -> Option<String> {
-        self.keys
-            .lock()
-            .unwrap()
-            .entry(provider)
-            .or_insert_with(|| settings::load_key(provider))
+    /// The key of a provider, for the address that is in these settings.
+    pub fn key(&self, settings: &Settings, provider: Provider) -> Option<String> {
+        let name = settings.key_name(provider);
+        let mut keys = self.keys.lock().unwrap();
+        keys.entry(name)
+            .or_insert_with_key(|name| settings::load_key(name))
             .clone()
     }
 
     /// The LLM to use, or `None` if the user has not finished setting one up.
     pub fn endpoint(&self, settings: &Settings) -> Option<Endpoint> {
-        let endpoint = settings.endpoint(self.key(settings.provider));
+        let endpoint = settings.endpoint(self.key(settings, settings.provider));
         let ready = !endpoint.model.is_empty()
             && !endpoint.url.is_empty()
             && (endpoint.key.is_some() || settings.provider.self_hosted());
@@ -132,11 +139,12 @@ impl State {
     }
 
     pub fn set_key(&self, provider: Provider, key: Option<String>) -> Result<()> {
+        let name = self.settings().key_name(provider);
         match &key {
-            Some(key) => settings::store_key(provider, key)?,
-            None => settings::delete_key(provider)?,
+            Some(key) => settings::store_key(&name, key)?,
+            None => settings::delete_key(&name)?,
         }
-        self.keys.lock().unwrap().insert(provider, key);
+        self.keys.lock().unwrap().insert(name, key);
         Ok(())
     }
 
@@ -202,6 +210,9 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
     let state = app.state::<State>();
     let before = state.update(change)?;
     let after = state.settings();
+    if before.dictation.ai && !after.dictation.ai {
+        state.dictation.turn_ai_off();
+    }
     app.emit("settings", &after)?;
     tray::sync(app);
     if before.language != after.language

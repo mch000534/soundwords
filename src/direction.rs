@@ -110,6 +110,58 @@ fn towards<'a>(text: &str, target: &'a str, back: &'a str) -> Option<&'a str> {
     Some(if heard_ours { back } else { target })
 }
 
+/// What a sentence is written in, if nobody could take it for the other language with some words mixed in.
+fn clearly(sentence: &str) -> Option<Script> {
+    let asian = sentence.chars().filter(|char| is_asian(*char)).count();
+    let words = sentence
+        .split(|char: char| !char.is_alphabetic() && !"'’".contains(char) || is_asian(char))
+        .filter(|word| word.contains(char::is_alphabetic))
+        .count();
+    match (asian, words) {
+        // Cantonese speakers say OK and thank you as well.
+        (0, 3..) => Some(Script::Latin),
+        (2.., _) if asian > words * 2 => written_in(sentence),
+        _ => None,
+    }
+}
+
+/// Divides a text where a sentence ends and the next is in another language. A sentence that could be in
+/// either stays with the one before.
+fn turns(text: &str) -> Vec<(&str, Script)> {
+    let mut turns: Vec<(Range<usize>, Script)> = Vec::new();
+    let mut start = 0;
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, char)) = chars.next() {
+        let next = chars.peek().map(|(_, next)| *next);
+        let ends = match char {
+            '。' | '！' | '？' => true,
+            // Not in 3.5 or example.com.
+            '.' | '!' | '?' => next.is_some_and(|next| next.is_whitespace() || is_asian(next)),
+            _ => false,
+        };
+        if !ends && next.is_some() {
+            continue;
+        }
+        let end = at + char.len_utf8();
+        let spoken = clearly(&text[start..end]);
+        match (turns.last_mut(), spoken) {
+            (Some((range, last)), Some(spoken)) if *last != spoken => {
+                range.end = start;
+                turns.push((start..end, spoken));
+            }
+            (Some((range, _)), _) => range.end = end,
+            // With whatever came before it.
+            (None, Some(spoken)) => turns.push((0..end, spoken)),
+            (None, None) => {}
+        }
+        start = end;
+    }
+    turns
+        .into_iter()
+        .map(|(range, spoken)| (text[range].trim(), spoken))
+        .collect()
+}
+
 /// Whole sentences in Latin letters, as ranges of bytes.
 fn latin_sentences(text: &str) -> Vec<Range<usize>> {
     let mut found = Vec::new();
@@ -142,9 +194,25 @@ pub fn parts<'a, 'b>(
     back: &'a str,
 ) -> Vec<(&'b str, Option<&'a str>)> {
     let whole = vec![(text, towards(text, target, back))];
-    let scripts = (script(target), script(back));
-    let latin = [scripts.0, scripts.1].contains(&Some(Script::Latin));
-    if whole[0].1.is_some() || !latin || scripts.0.is_none() || scripts.1.is_none() {
+    let (Some(ours), Some(theirs)) = (script(target), script(back)) else {
+        return whole;
+    };
+    if ours == theirs || ![ours, theirs].contains(&Script::Latin) {
+        return whole;
+    }
+    // Before the caption as a whole, in which a short answer would not count.
+    let turns = turns(text);
+    if turns.len() > 1
+        && turns
+            .iter()
+            .all(|(_, spoken)| [ours, theirs].contains(spoken))
+    {
+        return turns
+            .into_iter()
+            .map(|(turn, spoken)| (turn, Some(if spoken == ours { back } else { target })))
+            .collect();
+    }
+    if whole[0].1.is_some() {
         return whole;
     }
     let mut pieces = Vec::new();
@@ -274,6 +342,49 @@ mod tests {
             parts("你好 bonjour et bienvenue à tous", "French", "written").len(),
             1
         );
+    }
+
+    #[test]
+    fn how_long_an_answer_is_does_not_change_who_it_is_for() {
+        for (text, first, second) in [
+            (
+                "你好。Hello, nice to meet you.",
+                "你好。",
+                "Hello, nice to meet you.",
+            ),
+            (
+                "你好。Hello, nice to meet you today.",
+                "你好。",
+                "Hello, nice to meet you today.",
+            ),
+            (
+                "你聽日得唔得閒？Yes, I am.",
+                "你聽日得唔得閒？",
+                "Yes, I am.",
+            ),
+        ] {
+            assert_eq!(
+                parts(text, "written", "en"),
+                [(first, Some("en")), (second, Some("written"))]
+            );
+        }
+        assert_eq!(
+            parts("Are you free now? 得呀，冇問題。", "en", CANTONESE),
+            [
+                ("Are you free now?", Some(CANTONESE)),
+                ("得呀，冇問題。", Some("en"))
+            ]
+        );
+        // One speaker, who borrows words or mentions a name.
+        for text in [
+            "OK！我哋走啦。",
+            "多謝晒。Thank you!",
+            "你send個email俾我。我check完就覆你。",
+            "I love 點心. It is very good. I eat it all the time.",
+            "Please ask Mr. 陳 to call me back. It is about version 3.5.",
+        ] {
+            assert_eq!(parts(text, "written", "en").len(), 1, "{text}");
+        }
     }
 
     #[test]

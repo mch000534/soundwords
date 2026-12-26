@@ -70,6 +70,7 @@ fn endpoint(provider: Provider, url: &str) -> Endpoint {
 fn guide(target: &str, prompt: &str) -> Guide {
     Guide {
         target: target.into(),
+        back: String::new(),
         prompt: prompt.into(),
         glossary: Vec::new(),
     }
@@ -324,6 +325,64 @@ async fn the_dictionary_is_listed_before_the_users_prompt() {
     assert!(!system(0).contains("dictionary"));
     assert!(system(1).contains("\n\n阿Ken → Ken\n港鐵 → MTR\n\n"));
     assert!(system(1).ends_with("\n\n語氣正式"));
+}
+
+#[tokio::test]
+async fn a_conversation_in_two_languages_is_translated_both_ways() {
+    let reply = "data: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\n";
+    let captions = [
+        "你聽日得唔得閒？",
+        "Yes, I am free tomorrow.",
+        "你好。Hello, nice to meet you.",
+    ];
+    // The last caption takes two.
+    let replies = vec![(200, vec![reply.as_bytes().to_vec()]); 4];
+    let (url, requests) = serve(replies).await;
+    let client = Client::new().unwrap();
+    let guide = Guide {
+        back: "en".into(),
+        ..guide("written", "語氣正式")
+    };
+    let mut translations = Vec::new();
+    for caption in captions {
+        let mut shown = String::new();
+        let translation = client
+            .translate(
+                &endpoint(Provider::OpenAi, &url),
+                &guide,
+                &[],
+                caption,
+                |text| shown = text.to_owned(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(shown, translation);
+        translations.push(translation);
+    }
+    assert_eq!(translations, ["好", "好", "好 好"]);
+    let requests = requests.lock().unwrap();
+    let system = |index: usize| {
+        requests[index].body["messages"][0]["content"]
+            .as_str()
+            .unwrap()
+    };
+    for (index, language) in [
+        "natural English",
+        "standard written Chinese",
+        "natural English",
+        "standard written Chinese",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let direction = format!("Translate this caption into {language}");
+        assert!(system(index).contains(&direction), "{index}");
+    }
+    assert_eq!(
+        requests[3].body["messages"][1]["content"],
+        "Hello, nice to meet you."
+    );
+    assert!((0..4).all(|index| system(index).ends_with("\n\n語氣正式")));
 }
 
 #[tokio::test]

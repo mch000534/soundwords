@@ -151,6 +151,7 @@ Until this is set up, the app only shows the original.
 1. Set up the LLM first.
 2. In the settings, set **Captions › Show** to **Translation** or **Both**.
 3. Choose a language under **Translate into**.
+   - **Two-way translation** (off by default) is for two people who speak different languages: choose the other one there. With written Chinese under **Translate into** and English under **Two-way translation**, Cantonese is translated into English and English into written Chinese, without switching. Use Qwen3-ASR or a custom model for this, as the Apple engine listens for one language at a time. When people reply quickly, both may end up in one caption, which the app translates in parts where it can. It is only for live captions, not for files or voice input.
 4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
    - You can also correct Chinese names that are misheard, such as “陳志明 → 陳智明”. If both sides are Chinese, equally long and share at least one character, the original captions, saved text and voice input are corrected too, without an LLM. Other terms are used only for translations and AI mode.
    - **Export…** saves the dictionary as a CSV file, to back it up, move it to another Mac or share it. The file contains only completed terms, not your API key or other settings.
@@ -341,6 +342,7 @@ Microphone and/or computer audio → 16 kHz mono → Silero finds pauses → Spe
 | `src/language.rs`, `ui/i18n.js` | Interface language and English wording |
 | `src/llm.rs` | Translation prompt and the providers' streaming APIs |
 | `src/model.rs` | Downloads, verifies and installs the Qwen model |
+| `src/direction.rs` | Which language to translate each caption into, for two-way translation |
 | `src/prompter.rs`, `tracker.rs` | The teleprompter: listening, recording and subtitles; comparing speech with the script |
 | `src/camera.rs`, `swift/Camera.swift` | The teleprompter's camera: filming, the camera picture and writing the MP4 |
 | `src/records.rs` | The history of captions: keeping, searching, editing, exporting and expiry |

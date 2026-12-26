@@ -96,6 +96,13 @@ const ENGLISH = {
   '其他語言…': 'Other language…',
   '語言名稱': 'Language name',
   '例如：法文、台灣國語、正式公文': 'e.g. French, Taiwanese Mandarin',
+  '雙向翻譯': 'Two-way translation',
+  '關閉': 'Off',
+  '聽到上面的語言，就譯成這種': 'Speech already in that language is translated into this one',
+  '適合兩個人用不同語言對話，例如上面選「書面語」、這裡選「英文」：廣東話會譯成英文，英文會譯成書面語。兩人接話很快時，兩句可能會在同一條字幕。只適用於即時字幕。':
+    'For two people who speak different languages. For example, with written Chinese above and English here, Cantonese is translated into English, and English into written Chinese. When they reply quickly, both may end up in one caption. Only for live captions.',
+  'Apple 內置引擎只聽得懂一種語言。要聽到雙方說話，請在「聲音與辨識」改用 Qwen3-ASR 或自選模型。':
+    'The built-in Apple engine only understands one language. To hear both sides, choose Qwen3-ASR or a custom model under Sound & Recognition.',
   'LLM 供應商': 'LLM provider',
   '自訂（OpenAI 兼容）': 'Custom (OpenAI-compatible)',
   '你填寫的伺服器': 'the server you enter',

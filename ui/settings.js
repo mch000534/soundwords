@@ -271,6 +271,13 @@ function showTarget() {
   $('target').value = preset ? settings.target : OTHER;
   $('target-other-row').hidden = preset;
   if (!preset) $('target-other').value = settings.target;
+  // Written Chinese is what Cantonese is translated into, so the two are no pair.
+  const cantonese = ['written', 'spoken Cantonese in Traditional Chinese characters'];
+  const same = (language) => language === settings.target || [language, settings.target].every((one) => cantonese.includes(one));
+  for (const option of $('back').options) option.disabled = same(option.value);
+  if (same(settings.back)) settings.back = '';
+  $('back').value = settings.back;
+  $('back-engine').hidden = !settings.back || settings.engine !== 'apple';
 }
 
 async function showDictation() {
@@ -852,6 +859,12 @@ $('target-other').addEventListener('change', (event) => {
   const language = event.target.value.trim();
   if (!language) return;
   settings.target = language;
+  showTarget();
+  save();
+});
+$('back').addEventListener('change', (event) => {
+  settings.back = event.target.value;
+  showTarget();
   save();
 });
 

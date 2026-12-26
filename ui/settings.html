@@ -136,6 +136,17 @@
               <span>語言名稱</span>
               <input id="target-other" type="text" placeholder="例如：法文、台灣國語、正式公文" />
             </label>
+<div class="row"><span class="about"><span><label for="back">雙向翻譯</label><button type="button" class="help" aria-label="說明" aria-expanded="false" aria-controls="back-help"></button></span><small>聽到上面的語言，就譯成這種</small></span><select id="back">
+                <option value="">關閉</option>
+                <option value="spoken Cantonese in Traditional Chinese characters">廣東話</option>
+                <option value="written">書面語（繁體中文）</option>
+                <option value="mandarin">普通話（簡體中文）</option>
+                <option value="en">英文</option>
+                <option value="ja">日文</option>
+                <option value="ko">韓文</option>
+              </select></div>
+<p class="note" id="back-help" hidden>適合兩個人用不同語言對話，例如上面選「書面語」、這裡選「英文」：廣東話會譯成英文，英文會譯成書面語。兩人接話很快時，兩句可能會在同一條字幕。只適用於即時字幕。</p>
+<p class="note" id="back-engine" hidden>Apple 內置引擎只聽得懂一種語言。要聽到雙方說話，請在「聲音與辨識」改用 Qwen3-ASR 或自選模型。</p>
 </section>
 <details>
 <summary>進階</summary>

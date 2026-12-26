@@ -1,0 +1,284 @@
+//! Which way to translate when two people talk in different languages. It goes by the writing, as the speech
+//! engines do not reliably say which language they heard. Where that does not tell, the LLM decides.
+
+use std::ops::Range;
+
+/// How the settings name it. Any other language than the presets is described in English as well.
+pub const CANTONESE: &str = "spoken Cantonese in Traditional Chinese characters";
+
+/// English words in a row that are more than a Cantonese speaker mixes in.
+const SENTENCE: usize = 4;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Script {
+    Chinese,
+    Japanese,
+    Korean,
+    Latin,
+}
+
+/// What one of the preset languages is written in.
+fn script(language: &str) -> Option<Script> {
+    match language {
+        "written" | "mandarin" | CANTONESE => Some(Script::Chinese),
+        "ja" => Some(Script::Japanese),
+        "ko" => Some(Script::Korean),
+        "en" => Some(Script::Latin),
+        _ => None,
+    }
+}
+
+fn is_han(char: char) -> bool {
+    matches!(char, '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}' | '\u{20000}'..='\u{323af}')
+}
+
+fn is_asian(char: char) -> bool {
+    is_han(char) || matches!(char, '\u{3041}'..='\u{30ff}' | '\u{ac00}'..='\u{d7af}')
+}
+
+/// What a caption is mainly written in, or `None` if that is not clear, as when two people are in it.
+fn written_in(text: &str) -> Option<Script> {
+    let (mut han, mut kana, mut hangul, mut words, mut row, mut longest) = (0, 0, 0, 0, 0, 0);
+    let mut in_word = false;
+    for char in text.chars() {
+        let count = match char {
+            _ if is_han(char) => &mut han,
+            '\u{3041}'..='\u{30ff}' => &mut kana,
+            '\u{ac00}'..='\u{d7af}' => &mut hangul,
+            _ => {
+                let letter = char.is_alphabetic() || in_word && "'’".contains(char);
+                if letter && !in_word {
+                    words += 1;
+                    row += 1;
+                    longest = longest.max(row);
+                }
+                in_word = letter;
+                continue;
+            }
+        };
+        *count += 1;
+        in_word = false;
+        row = 0;
+    }
+    let asian = han + kana + hangul;
+    if asian == 0 {
+        return (words > 0).then_some(Script::Latin);
+    }
+    if asian > 1 && longest >= SENTENCE || words > asian {
+        // A name in an English sentence, or someone else.
+        return (words >= asian * 3).then_some(Script::Latin);
+    }
+    match (kana, hangul) {
+        (0, 0) => Some(Script::Chinese),
+        (_, 0) => Some(Script::Japanese),
+        (0, _) if hangul > han => Some(Script::Korean),
+        _ => None,
+    }
+}
+
+/// Whether two of the settings' languages are the same when spoken, so that nothing could be told apart.
+pub fn same(one: &str, other: &str) -> bool {
+    let cantonese = |language| matches!(language, "written" | CANTONESE);
+    one == other || cantonese(one) && cantonese(other)
+}
+
+/// Which of the two spoken Chinese languages a caption is in, by the words that only one of them has.
+fn cantonese(text: &str) -> Option<bool> {
+    const CANTONESE_ONLY: &str = "嘅咗喺哋冇嚟啲唔佢睇嗰乜嘢咁噉俾畀啱攞搵揾係咩囉喎啫嘥諗谂";
+    const MANDARIN_ONLY: &str = "的了是不他她们們在這这那没沒吗嗎吧什么麼谁誰哪给給";
+    let count = |words: &str| text.chars().filter(|char| words.contains(*char)).count();
+    let (cantonese, mandarin) = (count(CANTONESE_ONLY), count(MANDARIN_ONLY));
+    (cantonese != mandarin).then_some(cantonese > mandarin)
+}
+
+/// The language to translate a caption into: `back` if it is in `target`, and otherwise `target`. `None` if
+/// the writing does not tell.
+fn towards<'a>(text: &str, target: &'a str, back: &'a str) -> Option<&'a str> {
+    let (ours, theirs) = (script(target)?, script(back)?);
+    let heard_ours = if ours == theirs {
+        // Two languages with the same writing are only ever Cantonese and Mandarin.
+        cantonese(text)? != (target == "mandarin")
+    } else {
+        let heard = written_in(text)?;
+        let japanese = [ours, theirs].contains(&Script::Japanese);
+        // Short Japanese can do without kana.
+        if heard == Script::Chinese && japanese && text.chars().count() < 5 {
+            return None;
+        }
+        heard == ours
+    };
+    Some(if heard_ours { back } else { target })
+}
+
+/// Whole sentences in Latin letters, as ranges of bytes.
+fn latin_sentences(text: &str) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let (mut start, mut words, mut in_word) = (0, 0, false);
+    for (at, char) in text.char_indices().chain([(text.len(), '。')]) {
+        if at == text.len() || is_asian(char) {
+            if words >= SENTENCE {
+                found.push(start..at);
+            }
+            (words, in_word) = (0, false);
+            continue;
+        }
+        let letter = char.is_alphabetic() || in_word && "'’".contains(char);
+        if letter && !in_word {
+            if words == 0 {
+                start = at;
+            }
+            words += 1;
+        }
+        in_word = letter;
+    }
+    found
+}
+
+/// Divides a caption in which both people speak into what each of them said, with the language to translate
+/// that into; see `towards`. Nearly always, that is all of it.
+pub fn parts<'a, 'b>(
+    text: &'b str,
+    target: &'a str,
+    back: &'a str,
+) -> Vec<(&'b str, Option<&'a str>)> {
+    let whole = vec![(text, towards(text, target, back))];
+    let scripts = (script(target), script(back));
+    let latin = [scripts.0, scripts.1].contains(&Some(Script::Latin));
+    if whole[0].1.is_some() || !latin || scripts.0.is_none() || scripts.1.is_none() {
+        return whole;
+    }
+    let mut pieces = Vec::new();
+    let mut from = 0;
+    for range in latin_sentences(text) {
+        pieces.extend([&text[from..range.start], &text[range.clone()]]);
+        from = range.end;
+    }
+    pieces.push(&text[from..]);
+    let parts: Vec<_> = pieces
+        .into_iter()
+        .map(|piece| {
+            piece.trim_matches(|char: char| char.is_whitespace() || "，。、".contains(char))
+        })
+        .filter(|piece| piece.contains(char::is_alphanumeric))
+        .map(|piece| (piece, towards(piece, target, back)))
+        .collect();
+    if parts.is_empty() { whole } else { parts }
+}
+
+/// How to tell the LLM which language a caption may be in, when the other one is `than`.
+pub fn spoken<'a>(language: &'a str, than: &str) -> &'a str {
+    let both_chinese = script(than) == Some(Script::Chinese);
+    match language {
+        "written" | CANTONESE if both_chinese => "Cantonese",
+        "mandarin" if both_chinese => "Mandarin",
+        "written" | "mandarin" | CANTONESE => "Chinese, which includes Cantonese",
+        "en" => "English",
+        "ja" => "Japanese",
+        "ko" => "Korean",
+        other => other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_side_gets_the_language_of_the_other() {
+        for text in [
+            "你好，我想問下最近嘅地鐵站喺邊度？",
+            "你send個email俾我，我check完就覆你",
+            "check咗email未",
+            "好呀",
+            "今次尋尋覓覓終於揾到 my princess肯借個場畀我哋玩",
+        ] {
+            assert_eq!(towards(text, "written", "en"), Some("en"), "{text}");
+            assert_eq!(towards(text, "en", CANTONESE), Some("en"), "{text}");
+        }
+        for text in [
+            "Yes,",
+            "I don't think that's a problem",
+            "Please ask Mr 陳 to call me back before the end of the day",
+        ] {
+            assert_eq!(towards(text, "written", "en"), Some("written"), "{text}");
+            assert_eq!(towards(text, "en", CANTONESE), Some(CANTONESE), "{text}");
+        }
+        assert_eq!(towards("明日は休みです", "ja", "ko"), Some("ko"));
+        assert_eq!(towards("내일 만나요", "ja", "ko"), Some("ja"));
+        assert_eq!(towards("明日は休みです", "written", "ja"), Some("written"));
+        // Someone who speaks neither is translated as without a second language.
+        assert_eq!(towards("내일 만나요", "written", "en"), Some("written"));
+    }
+
+    #[test]
+    fn the_llm_decides_when_the_writing_does_not_tell() {
+        for text in [
+            "請問去中環點行呀？Go straight and then turn left.",
+            "你好。Hello, nice to meet you.",
+            "123",
+            "",
+        ] {
+            assert_eq!(towards(text, "written", "en"), None, "{text}");
+        }
+        assert_eq!(towards("你好", "mandarin", CANTONESE), None);
+        assert_eq!(towards("Bonjour", "French", "en"), None);
+        assert_eq!(towards("了解", "ja", "written"), None);
+    }
+
+    #[test]
+    fn cantonese_and_mandarin_are_told_apart_by_their_words() {
+        for (text, mandarin) in [
+            ("唔該請問洗手間喺邊度", false),
+            ("你哋幾點收工", false),
+            ("洗手间在二楼，电梯旁边", true),
+            ("我們明天不上班", true),
+        ] {
+            let (first, second) = if mandarin {
+                (CANTONESE, "written")
+            } else {
+                ("mandarin", "mandarin")
+            };
+            assert_eq!(towards(text, "mandarin", CANTONESE), Some(first), "{text}");
+            assert_eq!(towards(text, "written", "mandarin"), Some(second), "{text}");
+        }
+    }
+
+    #[test]
+    fn two_people_in_one_caption_are_translated_separately() {
+        let divided = |text| parts(text, "written", "en");
+        assert_eq!(
+            divided("呢個價錢可唔可以平少少呀？I'm sorry, this is our final price. 咁好啦"),
+            [
+                ("呢個價錢可唔可以平少少呀？", Some("en")),
+                ("I'm sorry, this is our final price.", Some("written")),
+                ("咁好啦", Some("en")),
+            ]
+        );
+        // The recognizer does not always write punctuation.
+        assert_eq!(
+            divided("你好Hello, nice to meet you"),
+            [
+                ("你好", Some("en")),
+                ("Hello, nice to meet you", Some("written"))
+            ]
+        );
+        for whole in [
+            "你send個email俾我",
+            "Please ask Mr 陳 to call me back tomorrow",
+            "123",
+            "",
+        ] {
+            assert_eq!(divided(whole).len(), 1, "{whole}");
+        }
+        assert_eq!(
+            parts("你好 bonjour et bienvenue à tous", "French", "written").len(),
+            1
+        );
+    }
+
+    #[test]
+    fn written_chinese_is_what_cantonese_speakers_write() {
+        assert!(same("written", CANTONESE) && same("en", "en"));
+        assert!(!same("written", "mandarin") && !same("en", "ja"));
+    }
+}

@@ -96,6 +96,8 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 
 `llm.rs` speaks two streaming formats: Anthropic's and the OpenAI-compatible one used by every other provider. Thinking is turned off for speed by trying each provider's `thinking_levels` in order until one is not rejected; the accepted level is remembered per model. The user's system prompt (`Settings::instructions`: the general one plus that of the scene in use) applies to everything that uses the LLM: end every system prompt with `llm::add_own_instructions`. The built-in scenes are in `SCENES` in `settings.js`; they are copied into the settings, in the interface language, once the user picks or changes one. `Settings::guide()` gathers what shapes a translation (target language, prompt, dictionary). When it changes, `app::change_settings` clears the caption history (`history.rs`) that is sent as context, so old wording does not linger. `Settings::history` is how many captions of it translations and voice input's AI mode get. It only holds captions that were translated, and gives each only to the server and model that did (`Endpoint::receiver`), so that nobody is sent what the user kept from them.
 
+With two-way translation (`Settings::back`), `direction.rs` decides from the writing which way each caption goes, and divides one in which both people speak. Only what it cannot tell is left to the LLM: small models then tend to repeat a caption, or to translate both sides into the same language.
+
 Redirects are refused on purpose, since following one could send the API key elsewhere.
 
 ### State and windows

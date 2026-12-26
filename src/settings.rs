@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::audio::Source;
 use crate::dictation;
+use crate::direction;
 use crate::files::create_private;
 use crate::jobs;
 use crate::language::Language;
@@ -152,6 +153,9 @@ pub struct Settings {
     pub display: Display,
     /// One of the presets in `llm`, or any language the user typed.
     pub target: String,
+    /// What captions that are already in `target` are translated into, so that two people can talk in
+    /// different languages; empty for nothing special.
+    pub back: String,
     /// How many earlier captions the LLM gets to see.
     pub history: usize,
     /// How many of the latest captions still get translated when the LLM cannot keep up.
@@ -198,6 +202,7 @@ impl Default for Settings {
             isolate_voice: false,
             display: Display::default(),
             target: "written".into(),
+            back: String::new(),
             history: 3,
             backlog: 3,
             prompt: String::new(),
@@ -266,8 +271,14 @@ impl Settings {
             })
             .filter(|term| !term.source.is_empty() && !term.translation.is_empty())
             .collect();
+        let back = if direction::same(&self.target, &self.back) {
+            String::new()
+        } else {
+            self.back.clone()
+        };
         Guide {
             target: self.target.clone(),
+            back,
             prompt: self.instructions(),
             glossary,
         }

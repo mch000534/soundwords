@@ -8,6 +8,7 @@ use reqwest::{RequestBuilder, Response, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::direction;
 use crate::language::t;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -137,6 +138,9 @@ pub struct Term {
 pub struct Guide {
     /// One of the presets in `instructions`, or any language the user typed.
     pub target: String,
+    /// What to translate captions into that already are in `target`, for a conversation in two languages. Empty
+    /// for none, and only for live captions.
+    pub back: String,
     /// The user's own addition to the system prompt, and may be empty.
     pub prompt: String,
     pub glossary: Vec<Term>,
@@ -208,10 +212,27 @@ impl Client {
         guide: &Guide,
         history: &[Exchange],
         text: &str,
-        on_text: impl FnMut(&str),
+        mut on_text: impl FnMut(&str),
     ) -> Result<String> {
-        let system = instructions(guide, !history.is_empty());
-        self.reply(endpoint, &system, history, text, on_text).await
+        let parts = if guide.back.is_empty() {
+            vec![(text, Some(guide.target.as_str()))]
+        } else {
+            direction::parts(text, &guide.target, &guide.back)
+        };
+        let mut translation = String::new();
+        for (part, towards) in parts {
+            let system = instructions(guide, towards, !history.is_empty());
+            if !translation.is_empty() {
+                translation.push(' ');
+            }
+            let before = translation.clone();
+            translation += &self
+                .reply(endpoint, &system, history, part, |text| {
+                    on_text(&format!("{before}{text}"));
+                })
+                .await?;
+        }
+        Ok(translation)
     }
 
     /// Changes a text as the system prompt says.
@@ -369,12 +390,45 @@ pub fn add_own_instructions(system: &mut String, prompt: &str, first: &str) {
     ));
 }
 
-fn instructions(guide: &Guide, conversation: bool) -> String {
+/// Says what to translate a caption into, which is up to the LLM if `towards` is `None`, and that again for right before the user's own instructions.
+fn direction(guide: &Guide, towards: Option<&str>) -> (String, String) {
+    let always = |target: &str| format!("The translation is always into {target}.");
     let target = language_name(&guide.target);
+    if guide.back.is_empty() {
+        return (format!("Translate it into {target}."), always(target));
+    }
+    if let Some(towards) = towards {
+        let target = language_name(towards);
+        return (
+            format!(
+                "The speakers use two languages, and each caption is translated for those who use the other one. \
+                 Translate this caption into {target}, whatever language earlier ones were translated into."
+            ),
+            always(target),
+        );
+    }
+    let back = language_name(&guide.back);
+    let ours = direction::spoken(&guide.target, &guide.back);
+    let theirs = direction::spoken(&guide.back, &guide.target);
+    (
+        format!(
+            "The speakers use two languages, and each caption is translated for those who use the other one:\n\n\
+             - A caption in {ours}: translate it into {back}.\n\
+             - A caption in {theirs}, or in any other language: translate it into {target}.\n\n\
+             Go by the language of the sentence, not by single words that are borrowed from another, and never \
+             by what earlier captions were translated into. When a caption has sentences of both, because two \
+             people spoke, translate each into the other language and keep them in order."
+        ),
+        "Which language to translate into is as described above.".into(),
+    )
+}
+
+fn instructions(guide: &Guide, towards: Option<&str>, conversation: bool) -> String {
+    let (direction, first) = direction(guide, towards);
     let mut system = format!(
         "You translate live captions. Each user message is one caption from automatic speech recognition, \
          mostly of spoken Cantonese but possibly of any other language. It may contain misheard homophones, missing punctuation and mixed-in English.\n\n\
-         Translate it into {target}.\n\n\
+         {direction}\n\n\
          - Reply with the translation only: no quotation marks, notes, romanization or alternatives.\n\
          - Keep the speaker's meaning, tone and point of view. Do not summarize or add anything.\n\
          - Silently correct obvious recognition errors from context, and add natural punctuation.\n\
@@ -397,8 +451,13 @@ fn instructions(guide: &Guide, conversation: bool) -> String {
              were not said.\n",
         );
         system.push_str(&dictionary(&guide.glossary));
+        if !guide.back.is_empty() {
+            system.push_str(
+                "\n\nThe dictionary works both ways: when a caption contains a translation from it and you translate \
+                 into the language of its source, use the source.",
+            );
+        }
     }
-    let first = format!("The translation is always into {target}.");
     add_own_instructions(&mut system, &guide.prompt, &first);
     system
 }

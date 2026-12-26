@@ -7,6 +7,7 @@ mod commands;
 pub mod corrections;
 pub mod dictation;
 pub mod digest;
+pub mod direction;
 pub mod engine;
 mod files;
 mod fonts;

@@ -863,7 +863,7 @@ async fn type_phrases(
                 // First, so that nothing is sent if it is off already.
                 biased;
                 () = off(dictation, id) => Err(ai_is_off()),
-                reply = rewrite(&app, &source, &material, caption) => reply,
+                reply = rewrite(&app, id, &source, &material, caption) => reply,
             },
         };
         let (reply, blocked) = match reply {
@@ -1023,6 +1023,7 @@ async fn material(app: i32, pieces: &[Piece]) -> Material {
 /// Has the LLM write what the user wants.
 async fn rewrite(
     app: &AppHandle,
+    id: u64,
     source: &str,
     material: &Material,
     caption: u64,
@@ -1044,7 +1045,12 @@ async fn rewrite(
         !conversation.is_empty(),
     );
     let message = message(source, material, &conversation);
-    let reply = state.llm.rewrite(&endpoint, &system, &message, |_| {});
+    let llm = {
+        let app = app.clone();
+        let on = move || app.state::<State>().dictation.mode(id) == Mode::Ai;
+        state.llm.only_while(on)
+    };
+    let reply = llm.rewrite(&endpoint, &system, &message, |_| {});
     let reply = tokio::time::timeout(PATIENCE, reply).await.map_err(|_| {
         anyhow!(t(
             "LLM 伺服器太久沒有回應",

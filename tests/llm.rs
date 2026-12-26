@@ -1,7 +1,10 @@
 use std::sync::{Arc, Mutex};
 
 use serde_json::Value;
+use st_captions::digest::{self, Llm};
+use st_captions::language::Language;
 use st_captions::llm::{Client, Endpoint, Exchange, Guide, Provider, Term};
+use st_captions::subtitles::Line;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -531,5 +534,88 @@ async fn only_a_complete_reply_may_replace_what_the_user_wrote() {
             expected,
             "{events:?}"
         );
+    }
+}
+
+/// A client that may only send until the server has got this many requests.
+fn until(count: usize, requests: &Arc<Mutex<Vec<Request>>>) -> Client {
+    let requests = requests.clone();
+    Client::new()
+        .unwrap()
+        .only_while(move || requests.lock().unwrap().len() < count)
+}
+
+fn says(text: &str) -> (u16, Vec<Vec<u8>>) {
+    let event =
+        serde_json::json!({"choices": [{"delta": {"content": text}, "finish_reason": "stop"}]});
+    (200, vec![format!("data: {event}\n\n").into()])
+}
+
+#[tokio::test]
+async fn nothing_more_of_a_file_is_sent_once_it_is_turned_off() {
+    let numbered = |count: usize| {
+        let lines: Vec<_> = (1..=count).map(|line| format!("{line}|x")).collect();
+        says(&lines.join("\n"))
+    };
+    let lines = |text: &str| -> Vec<Line> {
+        (0..21)
+            .map(|index| Line {
+                text: format!("{text}{index}"),
+                ..Line::default()
+            })
+            .collect()
+    };
+    // The next batch; the halves of one that was mixed up; another try after a failure.
+    for (first, translated) in [
+        (numbered(20), 20),
+        (says("mixed up"), 0),
+        ((500, vec![b"busy".to_vec()]), 0),
+    ] {
+        let (url, requests) = serve(vec![first, numbered(1), numbered(1)]).await;
+        let llm = Llm {
+            client: until(1, &requests),
+            endpoint: endpoint(Provider::Custom, &url),
+        };
+        let mut lines = lines("第");
+        let result = digest::translate(&llm, &guide("en", ""), &mut lines, |_, _| {}).await;
+        assert!(result.is_err());
+        assert_eq!(requests.lock().unwrap().len(), 1);
+        let done = lines.iter().filter(|line| !line.translation.is_empty());
+        assert_eq!(done.count(), translated, "what was done stays");
+        assert!(lines.iter().all(|line| line.text.starts_with('第')));
+    }
+    // The next part of a summary, and putting the parts together.
+    let long = "很長的一句說話。".repeat(1000);
+    for sent in [1, 2] {
+        let (url, requests) = serve(vec![says("一"), says("二"), says("三")]).await;
+        let llm = Llm {
+            client: until(sent, &requests),
+            endpoint: endpoint(Provider::Custom, &url),
+        };
+        let guide = guide("en", "");
+        let result = digest::summarize(&llm, &guide, Language::Chinese, &long, |_| {}).await;
+        assert!(result.is_err());
+        assert_eq!(requests.lock().unwrap().len(), sent);
+    }
+}
+
+#[tokio::test]
+async fn a_caption_that_takes_several_requests_can_be_stopped_in_between() {
+    // Another way to turn thinking off, and the other half of a conversation.
+    for (first, text) in [
+        ((400, vec![b"{}".to_vec()]), "你好"),
+        (says("Hello."), "你好。Hello, nice to meet you today."),
+    ] {
+        let (url, requests) = serve(vec![first, says("x")]).await;
+        let mut guide = guide("written", "");
+        guide.back = "en".into();
+        let result = until(1, &requests)
+            .translate(&endpoint(Provider::OpenAi, &url), &guide, &[], text, |_| {})
+            .await;
+        assert_eq!(
+            result.unwrap_err().to_string(),
+            "設定已更改，所以沒有再傳送文字"
+        );
+        assert_eq!(requests.lock().unwrap().len(), 1);
     }
 }

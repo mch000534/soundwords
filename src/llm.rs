@@ -1,8 +1,8 @@
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use reqwest::header::HeaderValue;
 use reqwest::{RequestBuilder, Response, StatusCode, redirect};
 use serde::{Deserialize, Serialize};
@@ -149,7 +149,9 @@ pub struct Guide {
 pub struct Client {
     http: reqwest::Client,
     /// The thinking level each model accepted, so only its first caption pays for the search.
-    accepted: Mutex<HashMap<(String, String), usize>>,
+    accepted: Arc<Mutex<HashMap<(String, String), usize>>>,
+    /// See `only_while`.
+    allowed: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
 }
 
 impl Client {
@@ -171,8 +173,23 @@ impl Client {
             .build()?;
         Ok(Self {
             http,
-            accepted: Mutex::default(),
+            accepted: Arc::default(),
+            allowed: None,
         })
+    }
+
+    /// One that asks right before every request with the user's text whether it may still be sent. What takes
+    /// several requests must not go on after the user has turned it off.
+    pub fn only_while(&self, allowed: impl Fn() -> bool + Send + Sync + 'static) -> Self {
+        Self {
+            http: self.http.clone(),
+            accepted: self.accepted.clone(),
+            allowed: Some(Arc::new(allowed)),
+        }
+    }
+
+    pub fn is_allowed(&self) -> bool {
+        self.allowed.as_ref().is_none_or(|allowed| allowed())
     }
 
     pub async fn models(&self, endpoint: &Endpoint) -> Result<Vec<String>> {
@@ -332,6 +349,13 @@ impl Client {
             body.as_object_mut()
                 .unwrap()
                 .extend(levels[level].as_object().unwrap().clone());
+            ensure!(
+                self.is_allowed(),
+                t(
+                    "設定已更改，所以沒有再傳送文字",
+                    "The settings were changed, so no more text was sent"
+                )
+            );
             let response =
                 send(endpoint.authorize(self.http.post(endpoint.path(path)).json(&body))).await?;
             let rejected = matches!(

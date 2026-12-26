@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,6 +20,13 @@ use crate::records;
 use crate::relay::Relay;
 use crate::session::{self, Config, EngineKind};
 use crate::settings::{Display, Settings};
+
+/// A session that has not been told to stop.
+pub struct Session {
+    stop: Arc<AtomicBool>,
+    /// What `State::sharing` was when it was told to.
+    stopped: Arc<OnceLock<u64>>,
+}
 
 #[derive(Clone, Serialize)]
 struct Caption<'a> {
@@ -76,12 +83,16 @@ pub fn start(app: &AppHandle) {
         Err(error) => return app::notify_error(app, &error),
     };
     let stop = Arc::new(AtomicBool::new(false));
+    let stopped = Arc::new(OnceLock::new());
     let conversation = {
         let mut session = state.session.lock().unwrap();
         if session.is_some() {
             return;
         }
-        *session = Some(stop.clone());
+        *session = Some(Session {
+            stop: stop.clone(),
+            stopped: stopped.clone(),
+        });
         // The last conversation may have been about something else.
         state.history.begin()
     };
@@ -105,6 +116,7 @@ pub fn start(app: &AppHandle) {
         let mut heard = Heard {
             record,
             conversation,
+            stopped,
             span: (0, 0),
             unrecorded: false,
             id: state.next_caption(),
@@ -123,7 +135,7 @@ pub fn start(app: &AppHandle) {
         let mut session = state.session.lock().unwrap();
         if session
             .as_ref()
-            .is_some_and(|current| Arc::ptr_eq(current, &stop))
+            .is_some_and(|current| Arc::ptr_eq(&current.stop, &stop))
         {
             *session = None;
             drop(session);
@@ -139,9 +151,15 @@ pub fn stop_and_wait(app: &AppHandle, timeout: Duration) {
 }
 
 pub fn stop(app: &AppHandle) {
+    stop_as_of(app, app.state::<State>().sharing());
+}
+
+/// `sharing` is what `State::sharing` was before any change of the settings that this is for.
+pub fn stop_as_of(app: &AppHandle, sharing: u64) {
     let session = app.state::<State>().session.lock().unwrap().take();
-    if let Some(stop) = session {
-        stop.store(true, Ordering::Relaxed);
+    if let Some(session) = session {
+        let _ = session.stopped.set(sharing);
+        session.stop.store(true, Ordering::Relaxed);
         app::listening_changed(app);
     }
 }
@@ -152,6 +170,8 @@ struct Heard {
     record: u64,
     /// From `History::begin`. Another session can have begun by the time of the last caption.
     conversation: u64,
+    /// See `Session::stopped`.
+    stopped: Arc<OnceLock<u64>>,
     /// See `Event::Span`.
     span: (usize, usize),
     /// Whether keeping it has failed.
@@ -164,6 +184,19 @@ struct Heard {
 }
 
 impl Heard {
+    /// Where to translate what has just been heard and how, if it may be sent, and what `State::sharing` has to
+    /// stay for that. The last caption can arrive after the user has stopped, and turned translation on for the
+    /// next session.
+    fn translator(&self, state: &State) -> Option<(Endpoint, Guide, u64)> {
+        // First, so that a change from here on counts as one.
+        let sharing = state.sharing();
+        if self.stopped.get().is_some_and(|then| *then != sharing) || self.confidential(state) {
+            return None;
+        }
+        let (endpoint, guide) = translator(state)?;
+        Some((endpoint, guide, sharing))
+    }
+
     /// Whether it can have something that was dictated without AI mode, which must stay on this Mac.
     fn confidential(&self, state: &State) -> bool {
         self.relay.confidential() || self.microphone && state.dictation.overheard(self.since)
@@ -224,7 +257,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
         Event::Final(text) => {
             // Before the settings, so that a change in between counts as one.
             let era = state.history.era(heard.conversation);
-            let translator = translator(&state).filter(|_| !heard.confidential(&state));
+            let translator = heard.translator(&state);
             let translating = translator.is_some();
             let _ = app.emit(
                 "caption",
@@ -244,9 +277,10 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
                 records::report(app, &mut heard.unrecorded, added);
                 records::changed(app);
             }
-            if let Some((endpoint, guide)) = translator {
+            if let Some((endpoint, guide, sharing)) = translator {
                 let caption = (id, record, era);
-                tauri::async_runtime::spawn(translate(app.clone(), caption, endpoint, guide, text));
+                let to = (endpoint, sharing);
+                tauri::async_runtime::spawn(translate(app.clone(), caption, to, guide, text));
             }
             heard.id = state.next_caption();
             heard.since = Instant::now();
@@ -271,17 +305,18 @@ fn outdated(id: u64, current: u64, latest: usize) -> bool {
 }
 
 /// Also keeps the translation if the caption is in a record. `era` is that of the history when it was heard.
+/// `sharing` is from `Heard::translator`.
 async fn translate(
     app: AppHandle,
     (id, record, era): (u64, Option<u64>, Era),
-    endpoint: Endpoint,
+    (endpoint, sharing): (Endpoint, u64),
     guide: Guide,
     source: String,
 ) {
     let state = app.state::<State>();
     // Fast speech and a slow model must not pile up requests, each of which costs money.
     let _turn = state.translating.acquire().await;
-    if outdated(id, state.current_caption(), state.settings().backlog.max(1)) {
+    let give_up = || {
         let _ = app.emit(
             "translation",
             Translation {
@@ -290,6 +325,18 @@ async fn translate(
                 finished: true,
             },
         );
+    };
+    let llm = {
+        let app = app.clone();
+        state
+            .llm
+            .only_while(move || app.state::<State>().sharing() == sharing)
+    };
+    if !llm.is_allowed() {
+        return give_up();
+    }
+    if outdated(id, state.current_caption(), state.settings().backlog.max(1)) {
+        give_up();
         if !state.fell_behind.swap(true, Ordering::Relaxed) {
             app::notify(
                 &app,
@@ -310,8 +357,7 @@ async fn translate(
     } else {
         Vec::new()
     };
-    let result = state
-        .llm
+    let result = llm
         .translate(&endpoint, &guide, &history, &source, |text| {
             let _ = app.emit(
                 "translation",
@@ -345,15 +391,11 @@ async fn translate(
             state.history.add(era, id, receiver, exchange);
         }
         Err(error) => {
-            let _ = app.emit(
-                "translation",
-                Translation {
-                    id,
-                    text: "",
-                    finished: true,
-                },
-            );
-            app::notify_error(&app, &error);
+            give_up();
+            // What the user has turned off is not a failure.
+            if llm.is_allowed() {
+                app::notify_error(&app, &error);
+            }
         }
     }
 }
@@ -361,6 +403,56 @@ async fn translate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::llm::Provider;
+
+    #[test]
+    fn the_last_caption_only_goes_where_its_own_session_did() {
+        let settings = |display, model: &str| {
+            let mut settings = Settings {
+                display,
+                provider: Provider::Custom,
+                ..Settings::default()
+            };
+            let account = settings.accounts.entry(Provider::Custom).or_default();
+            account.url = "http://127.0.0.1:9/v1".into();
+            account.model = model.into();
+            settings
+        };
+        // Before and after the session was told to stop, and whether its last caption may be sent.
+        for (before, after, sent) in [
+            ((Display::Source, "m"), (Display::Source, "m"), false),
+            ((Display::Source, "m"), (Display::Both, "m"), false),
+            ((Display::Both, "m"), (Display::Both, "other"), false),
+            ((Display::Both, "m"), (Display::Source, "m"), false),
+            ((Display::Both, "m"), (Display::Translation, "m"), true),
+        ] {
+            let state = State::for_test("sharing", settings(before.0, before.1));
+            let heard = Heard {
+                record: 0,
+                conversation: 0,
+                stopped: Arc::default(),
+                span: (0, 0),
+                unrecorded: false,
+                id: 1,
+                since: Instant::now(),
+                relay: Relay::default(),
+                microphone: true,
+            };
+            let running = heard.translator(&state).is_some();
+            assert_eq!(running, before.0 != Display::Source);
+            heard.stopped.set(state.sharing()).unwrap();
+            let _ = state.update(|now| *now = settings(after.0, after.1));
+            let late = heard.translator(&state);
+            assert_eq!(late.is_some(), sent, "{before:?} {after:?}");
+            if let Some((.., sharing)) = late {
+                // Turned off and on again while it waits for its turn.
+                let _ = state.update(|now| now.display = Display::Source);
+                let _ = state.update(|now| now.display = Display::Both);
+                assert_ne!(state.sharing(), sharing);
+                assert!(heard.translator(&state).is_none());
+            }
+        }
+    }
 
     #[test]
     fn only_the_latest_captions_are_worth_the_wait() {

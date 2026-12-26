@@ -311,6 +311,11 @@ impl Settings {
         format!("{name} {}", url.trim_end_matches('/'))
     }
 
+    /// The LLM that captions are sent to, as `Endpoint::receiver`, or `None` if only the original is shown.
+    pub fn captions_go_to(&self) -> Option<String> {
+        (self.display != Display::Source).then(|| self.endpoint(None).receiver())
+    }
+
     pub fn endpoint(&self, key: Option<String>) -> Endpoint {
         let account = self
             .accounts

@@ -466,9 +466,23 @@ pub fn summarize(app: &AppHandle, record: u64) -> Result<()> {
             "A summary needs an LLM. Set one up under AI Model first."
         ))
     })?;
-    let llm = Llm {
-        client: Client::patient()?,
-        endpoint,
+    let llm = {
+        let app = app.clone();
+        // Unless the user has deleted it.
+        let kept = move || {
+            let state = app.state::<State>();
+            state
+                .records
+                .list
+                .lock()
+                .unwrap()
+                .records
+                .contains_key(&record)
+        };
+        Llm {
+            client: Client::patient()?.only_while(kept),
+            endpoint,
+        }
     };
     let text = {
         let mut list = state.records.list.lock().unwrap();

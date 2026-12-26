@@ -74,7 +74,7 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 - **Apple** has a session of its own for files (`swift/FileSpeech.swift`) that gives the time of every word. It pushes back when it has enough audio, so a long file is never in memory at once.
 - **Qwen** decodes what lies between two pauses (`Qwen::next_spoken`), whose times `Splitter::span` knows. `subtitles::spread` estimates those of the words in between.
 
-`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. `Consent` holds what the user agreed to send, and to which LLM, when they started a file; later settings can only take that back, for good (`Jobs::withdraw`). Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
+`media.rs` reads any file AVFoundation can, and keeps to the file's clock where its sound starts late or has gaps. `digest.rs` translates subtitles in numbered batches, and halves a batch when the LLM's reply does not have every number. `Consent` holds what the user agreed to send, and to which LLM, when they started a file; later settings can only take that back, for good (`Jobs::withdraw`). Whatever can take more than one request goes through `Client::only_while`, which asks before each of them whether the text may still be sent; checking now and then is not enough. Results stay in memory until the user saves them; `subtitles::save` never replaces a file and leaves none behind when it fails. The transcript must stay available whatever the LLM does. `quit.rs` offers to save them before the app ends; tao does not let the app refuse to quit, so `swift/Quit.swift` adds that to its delegate.
 
 ### Records
 
@@ -100,6 +100,8 @@ Never fix the spoken language in an engine. Apple's needs one, which the user ch
 With two-way translation (`Settings::back`), `direction.rs` decides from the writing which way each caption goes, and divides one in which both people speak. Only what it cannot tell is left to the LLM: small models then tend to repeat a caption, or to translate both sides into the same language.
 
 A stream that ends without the server saying that the reply is complete, or with a reason that `read_event` does not know as a success, fails in `rewrite` and `converse`, whose result can replace what the user has. Captions make do with it.
+
+A caption is only sent while `State::sharing` is what it was when it was finished, or when its session was told to stop: the last caption of a session that showed only the original must not go out because the next one is translated.
 
 Redirects are refused on purpose, since following one could send the API key elsewhere.
 

@@ -37,7 +37,7 @@ pub struct State {
     pub data: PathBuf,
     pub llm: Client,
     /// Stop flag of the running session.
-    pub session: Mutex<Option<Arc<AtomicBool>>>,
+    pub session: Mutex<Option<captions::Session>>,
     /// Sessions that have not finished yet, which includes one that was told to stop.
     pub unfinished: Unfinished,
     pub history: History,
@@ -61,6 +61,8 @@ pub struct State {
     settings: Mutex<Settings>,
     /// By `Settings::key_name`.
     keys: Mutex<HashMap<String, Option<String>>>,
+    /// See `sharing`.
+    sharing: AtomicU64,
     next_caption: AtomicU64,
     preview: AtomicBool,
     unlocked: AtomicBool,
@@ -96,6 +98,7 @@ impl State {
             jobs: Jobs::default(),
             prompter: Prompter::default(),
             keys: Mutex::default(),
+            sharing: AtomicU64::default(),
             next_caption: AtomicU64::new(1),
             preview: AtomicBool::new(false),
             unlocked: AtomicBool::new(false),
@@ -111,6 +114,10 @@ impl State {
         let mut settings = self.settings.lock().unwrap();
         let before = settings.clone();
         change(&mut settings);
+        // Even if they cannot be saved, as they apply from now on.
+        if before.captions_go_to() != settings.captions_go_to() {
+            self.sharing.fetch_add(1, Ordering::SeqCst);
+        }
         language::set(settings.language);
         settings.save(&self.data.join("settings.json"))?;
         Ok(before)
@@ -142,6 +149,23 @@ impl State {
         }
         self.keys.lock().unwrap().insert(name, key);
         Ok(())
+    }
+
+    /// Counts up each time the user changes which LLM gets the captions, or whether any does. A caption is only
+    /// sent while this is what it was when it was finished.
+    pub fn sharing(&self) -> u64 {
+        self.sharing.load(Ordering::SeqCst)
+    }
+
+    #[cfg(test)]
+    pub fn for_test(name: &str, settings: Settings) -> Self {
+        let data = std::env::temp_dir().join(format!("st-state-{name}-{}", std::process::id()));
+        let state = Self::new(data).unwrap();
+        // So that nothing looks into the Keychain.
+        let key = settings.key_name(settings.provider);
+        state.keys.lock().unwrap().insert(key, None);
+        *state.settings.lock().unwrap() = settings;
+        state
     }
 
     pub fn next_caption(&self) -> u64 {
@@ -204,6 +228,7 @@ pub fn listening_changed(app: &AppHandle) {
 /// Changes the settings and brings everything that depends on them up to date.
 pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> Result<()> {
     let state = app.state::<State>();
+    let sharing = state.sharing();
     let mut after = None;
     let before = state.update(|settings| {
         change(settings);
@@ -253,7 +278,8 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
             || locale_changed
             || model_changed)
     {
-        captions::stop(app);
+        // What was heard until now was heard with the settings from before.
+        captions::stop_as_of(app, sharing);
         captions::start(app);
     }
     if !after.dictation.keep_recent && before.dictation.keep_recent {

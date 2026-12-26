@@ -174,10 +174,11 @@ impl Jobs {
         }
     }
 
-    /// Nothing for a file that is not in the list anymore.
+    /// Nothing for a file that was cancelled or is not in the list anymore.
     fn consent(&self, id: u64) -> Consent {
         let mut list = self.0.lock().unwrap();
         list.find(id)
+            .filter(|job| !job.cancel.load(Ordering::Relaxed))
             .map(|job| job.consent.clone())
             .unwrap_or_default()
     }
@@ -570,11 +571,33 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
     )
 }
 
-/// Waits until the user takes back a part of their consent.
-async fn until_withdrawn(app: &AppHandle, id: u64, part: fn(&Consent) -> bool) {
+/// Whether a part of what the user agreed to still holds.
+fn permits(app: &AppHandle, id: u64, part: fn(&Consent) -> bool) -> bool {
     let state = app.state::<State>();
-    while part(&state.jobs.consent(id).left(&Consent::of(&state.settings()))) {
-        tokio::time::sleep(Duration::from_millis(50)).await;
+    part(&state.jobs.consent(id).left(&Consent::of(&state.settings())))
+}
+
+/// Does what is sent to the LLM for a part, with a client that asks `permits`. Returns `None` if the user took
+/// that back in the meantime, which also ends a request that is under way.
+async fn unless_withdrawn<T>(
+    app: &AppHandle,
+    id: u64,
+    part: fn(&Consent) -> bool,
+    work: impl Future<Output = Result<T>>,
+) -> Result<Option<T>> {
+    let withdrawn = async {
+        while permits(app, id, part) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = withdrawn => Ok(None),
+        // It can notice before `withdrawn` does.
+        result = work => match result {
+            Err(_) if !permits(app, id, part) => Ok(None),
+            result => result.map(Some),
+        },
     }
 }
 
@@ -607,9 +630,13 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
             "Translation and summary need an LLM. Set one up under AI Model first."
         ))
     })?;
-    let llm = Llm {
-        client: Client::patient()?,
-        endpoint,
+    let client = Client::patient()?;
+    let llm = |part| {
+        let app = app.clone();
+        Llm {
+            client: client.only_while(move || permits(&app, id, part)),
+            endpoint: endpoint.clone(),
+        }
     };
     let guide = settings.guide();
     let stage = |stage| {
@@ -621,7 +648,9 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
     let mut result = Ok(());
     if translate {
         stage(Stage::Translating);
-        let translated = digest::translate(&llm, &guide, lines, |progress, lines| {
+        let part = |left: &Consent| left.translate;
+        let llm = llm(part);
+        let work = digest::translate(&llm, &guide, lines, |progress, lines| {
             update(app, id, |job| {
                 // Only what is new, as the user may be changing the rest.
                 for (line, done) in job.lines.iter_mut().zip(lines) {
@@ -633,25 +662,19 @@ async fn enrich(app: &AppHandle, id: u64, lines: &mut [Line], summary: &str) -> 
                 job.shown.saved = false;
             });
         });
-        result = tokio::select! {
-            biased;
-            () = until_withdrawn(app, id, |left| left.translate) => Ok(()),
-            result = translated => result,
-        };
+        result = unless_withdrawn(app, id, part, work).await.map(|_| ());
     }
     let left = allowed(&state.jobs.consent(id), &state.settings())?;
     if summarize && left.summarize {
         stage(Stage::Summarizing);
         let text = transcript(lines);
-        let written = digest::summarize(&llm, &guide, settings.language, &text, |progress| {
+        let part = |left: &Consent| left.summarize;
+        let llm = llm(part);
+        let work = digest::summarize(&llm, &guide, settings.language, &text, |progress| {
             update(app, id, |job| job.shown.progress = progress);
         });
-        let written = tokio::select! {
-            biased;
-            () = until_withdrawn(app, id, |left| left.summarize) => {
-                return allowed(&state.jobs.consent(id), &state.settings()).and(result);
-            }
-            written = written => written?,
+        let Some(written) = unless_withdrawn(app, id, part, work).await? else {
+            return allowed(&state.jobs.consent(id), &state.settings()).and(result);
         };
         update(app, id, |job| {
             job.summary = written.trim().to_owned();
@@ -730,5 +753,9 @@ mod tests {
         let left = allowed(&jobs.consent(1), &on).unwrap();
         assert!(left.translate && !left.summarize);
         assert_eq!(jobs.consent(2), Consent::default(), "removed");
+        jobs.0.lock().unwrap().jobs[0]
+            .cancel
+            .store(true, Ordering::Relaxed);
+        assert_eq!(jobs.consent(1), Consent::default(), "cancelled");
     }
 }

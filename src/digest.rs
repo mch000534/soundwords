@@ -41,6 +41,7 @@ impl Ask for Llm {
                 .converse(&self.endpoint, system, history, text)
                 .await;
             match (reply, retries.next()) {
+                (reply, _) if !self.client.is_allowed() => return reply,
                 (Err(_), Some(wait)) => tokio::time::sleep(*wait).await,
                 (reply, _) => return reply,
             }

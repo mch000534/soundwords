@@ -1049,13 +1049,13 @@ $('model').addEventListener('change', (event) => {
   $('model-other-row').hidden = true;
   account().model = event.target.value;
   showModels();
-  save();
+  saveNow();
 });
 $('model-other').addEventListener('change', (event) => {
   account().model = event.target.value.trim();
   $('model-other-row').hidden = true;
   showModels();
-  save();
+  saveNow();
 });
 $('model-refresh').addEventListener('click', loadModels);
 

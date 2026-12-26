@@ -196,7 +196,8 @@ for (const input of document.querySelectorAll('[data-file]')) {
   input.addEventListener('change', () => {
     settings.files[input.dataset.file] = input.type === 'checkbox' ? input.checked : input.value;
     showFileOptions();
-    save();
+    // At once: turning a summary off also counts if it is turned on again right after.
+    saveNow();
   });
 }
 $('file-engine').addEventListener('change', (event) => {

@@ -13,6 +13,24 @@ private enum Event: Int32 {
     case closed = 5
 }
 
+/// Downloads the speech model of a language unless it is there. macOS lets an app hold on to only a few
+/// languages, so one that is not needed now makes way.
+func installModel(for transcriber: DictationTranscriber, locale: Locale, installing: () -> Void) async throws {
+    let wanted = locale.identifier(.bcp47)
+    let reserved = await AssetInventory.reservedLocales
+    if reserved.count >= AssetInventory.maximumReservedLocales,
+        !reserved.contains(where: { $0.identifier(.bcp47) == wanted }), let other = reserved.first
+    {
+        await AssetInventory.release(reservedLocale: other)
+    }
+    let installed = await DictationTranscriber.installedLocales.map { $0.identifier(.bcp47) }
+    guard !installed.contains(wanted),
+        let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber])
+    else { return }
+    installing()
+    try await request.downloadAndInstall()
+}
+
 private final class Session: @unchecked Sendable {
     private static let format = AVAudioFormat(
         commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
@@ -43,7 +61,7 @@ private final class Session: @unchecked Sendable {
     func begin() {
         task = Task {
             do {
-                try await installModelIfNeeded()
+                try await installModel(for: transcriber, locale: locale) { emit(.installing) }
                 try await analyzer.start(inputSequence: input)
                 emit(.ready)
                 for try await result in transcriber.results {
@@ -80,15 +98,6 @@ private final class Session: @unchecked Sendable {
             }
             task?.cancel()
         }
-    }
-
-    private func installModelIfNeeded() async throws {
-        let installed = await DictationTranscriber.installedLocales.map { $0.identifier(.bcp47) }
-        guard !installed.contains(locale.identifier(.bcp47)),
-            let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber])
-        else { return }
-        emit(.installing)
-        try await request.downloadAndInstall()
     }
 
     private func emit(_ event: Event, _ text: String = "") {

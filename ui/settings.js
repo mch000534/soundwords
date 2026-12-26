@@ -9,8 +9,8 @@ const SELF_HOSTED = {
 };
 const ENGINE_NOTES = {
   apple: '逐字即時顯示，不用下載。',
-  qwen: '字幕會遲一兩秒，也比較耗電。',
-  mlx: '說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。',
+  qwen: '自動分辨語言。字幕會遲一兩秒，也比較耗電。',
+  mlx: '自動分辨語言，說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。',
 };
 const SOURCE_NOTES = {
   system: '收錄所有 App 播放的聲音。第一次使用要允許錄製系統聲音。',
@@ -203,6 +203,8 @@ async function showEngine() {
   setText($('engine-note'), ENGINE_NOTES[settings.engine]);
   const custom = settings.engine === 'mlx';
   $('mlx-settings').hidden = !custom;
+  $('locale-row').hidden = settings.engine !== 'apple';
+  $('locale').value = settings.locale;
   $('mlx-model').value = settings.mlx_model;
   setText($('engine-error'), '');
   if (!installing) setText($('model-install'), custom ? '下載模型' : '下載模型（約 880 MB）');
@@ -788,6 +790,10 @@ for (const button of document.querySelectorAll('[data-remove]')) {
   });
 }
 
+$('locale').addEventListener('change', (event) => {
+  settings.locale = event.target.value;
+  save();
+});
 for (const [id, key] of [['save-audio', 'save_audio'], ['save-text', 'save_text']]) {
   $(id).addEventListener('change', (event) => {
     settings[key] = event.target.checked;

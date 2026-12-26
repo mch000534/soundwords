@@ -35,7 +35,9 @@ For Qwen, replace `apple` in the examples with the path to the model folder.
 Both engines use `Splitter` (Silero voice detection) to decide where a caption ends, but in different ways:
 
 - **Apple** (`apple.rs`, `swift/AppleSpeech.swift`) streams partial results. To end a caption it asks the recognizer to finalize and feeds it silence, holding back new audio until the answer arrives, because the recognizer drops a word it is halfway through. Swift calls back through a C function pointer; the `closed` event must be the last one, as Rust frees the callback context on it.
-- **Qwen** (`qwen.rs`) is an offline model that decodes a whole caption at a time, in one of two ways. `EngineKind::Qwen` runs sherpa-onnx on the CPU and only previews during short silences; decoding more often makes it fall behind the microphone. `EngineKind::Mlx` runs any Qwen3-ASR model the user links to on the GPU, fast enough to preview while someone speaks. `hongkong.rs` converts its output to Hong Kong Traditional characters.
+- **Qwen** (`qwen.rs`) is an offline model that decodes a whole caption at a time, in one of two ways. `EngineKind::Qwen` runs sherpa-onnx on the CPU and only previews during short silences; decoding more often makes it fall behind the microphone. `EngineKind::Mlx` runs any Qwen3-ASR model the user links to on the GPU, fast enough to preview while someone speaks. `hongkong.rs` converts its output to Hong Kong Traditional characters, unless that is Japanese.
+
+Never fix the spoken language in an engine. Apple's needs one, which the user chooses (`Settings::locale`, and one each for files and the teleprompter). Qwen finds out by itself; do not rely on the language it names, as the default model says Cantonese even for English.
 
 `session::engine` wraps either engine in `Corrected`, which applies the dictionary entries that fix misheard names (`corrections.rs`) to its text, so that captions, transcripts, translations and voice input all get the same.
 

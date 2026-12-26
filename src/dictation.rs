@@ -626,8 +626,8 @@ impl Ear {
             Event::Failed(reason) => bail!(reason),
             Event::Installing => {
                 let reason = t(
-                    "正在下載 Apple 的廣東話語音模型…",
-                    "Downloading Apple's Cantonese speech model…",
+                    "正在下載 Apple 的語音模型…",
+                    "Downloading Apple's speech model…",
                 );
                 on_speech(Speech::Partial(reason.into()));
                 return Ok(());

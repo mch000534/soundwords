@@ -372,8 +372,8 @@ pub fn add_own_instructions(system: &mut String, prompt: &str, first: &str) {
 fn instructions(guide: &Guide, conversation: bool) -> String {
     let target = language_name(&guide.target);
     let mut system = format!(
-        "You translate live captions. Each user message is one caption of spoken Cantonese from automatic speech \
-         recognition. It may contain misheard homophones, missing punctuation and mixed-in English.\n\n\
+        "You translate live captions. Each user message is one caption from automatic speech recognition, \
+         mostly of spoken Cantonese but possibly of any other language. It may contain misheard homophones, missing punctuation and mixed-in English.\n\n\
          Translate it into {target}.\n\n\
          - Reply with the translation only: no quotation marks, notes, romanization or alternatives.\n\
          - Keep the speaker's meaning, tone and point of view. Do not summarize or add anything.\n\

@@ -549,10 +549,12 @@ const ENGLISH = {
     'The recording and subtitles go to the folder chosen under History & Recordings. There are subtitles whenever you record or film while it follows your voice. Wording of the script only has the sentences you read. Nothing is recorded during a pause, and sentences you say again are kept.',
   '逐字即時顯示，不用下載。':
     'Words appear as you speak, with nothing to download.',
-  '字幕會遲一兩秒，也比較耗電。':
-    'Captions are a second or two behind, and it uses more power.',
-  '說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。':
-    'Captions keep updating as you speak; the default model needs about 3.5 GB of memory.',
+  '說話語言': 'Spoken language',
+  '字幕和語音輸入只聽這種語言': 'The only one captions and voice input listen for',
+  '自動分辨語言。字幕會遲一兩秒，也比較耗電。':
+    'Tells languages apart by itself. Captions are a second or two behind, and it uses more power.',
+  '自動分辨語言，說話時字幕不斷更新；預設模型約需 3.5 GB 記憶體。':
+    'Tells languages apart by itself. Captions keep updating as you speak; the default model needs about 3.5 GB of memory.',
   '收錄所有 App 播放的聲音。第一次使用要允許錄製系統聲音。':
     'Records what every app plays. The first time, you have to allow recording system audio.',
   '請戴耳機，以免咪高峰再收到喇叭的聲音。第一次使用要允許錄製系統聲音。':

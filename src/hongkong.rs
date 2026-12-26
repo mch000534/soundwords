@@ -10,6 +10,10 @@ impl HongKong {
     }
 
     pub fn convert(&self, text: &str) -> String {
+        // Japanese has characters of its own that look like Simplified ones.
+        if text.contains(|char| matches!(char, '\u{3040}'..='\u{30ff}')) {
+            return text.to_owned();
+        }
         self.0.convert(&restore_copula(text))
     }
 }
@@ -54,6 +58,18 @@ fn restore_copula(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaves_other_languages_alone() {
+        let hk = HongKong::new().unwrap();
+        for text in [
+            "学校の会議は来週です。",
+            "We will meet at 3.",
+            "내일 만나요.",
+        ] {
+            assert_eq!(hk.convert(text), text);
+        }
+    }
 
     #[test]
     fn converts_spoken_cantonese() {

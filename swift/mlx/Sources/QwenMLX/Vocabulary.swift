@@ -9,8 +9,10 @@ struct Vocabulary {
         let added_tokens_decoder: [String: Token]
     }
 
-    let start, end, system, user, assistant, cantonese: [Int32]
-    let audioStart, audioEnd, transcript: Int32
+    let start, end, system, user, assistant: [Int32]
+    let audioStart, audioEnd: Int32
+    /// Between the language and the words.
+    private let separator: Int32
     let stops: Set<Int32>
     private let words: [Int32: String]
     private let bytes: [Unicode.Scalar: UInt8]
@@ -35,10 +37,9 @@ struct Vocabulary {
         system = try ids("system", "Ċ")
         user = try ids("user", "Ċ")
         assistant = try ids("assistant", "Ċ")
-        cantonese = try ids("language", "ĠCanton", "ese")
         audioStart = try ids("<|audio_start|>")[0]
         audioEnd = try ids("<|audio_end|>")[0]
-        transcript = try ids("<asr_text>")[0]
+        separator = try ids("<asr_text>")[0]
         stops = Set(try ids("<|im_end|>", "<|endoftext|>"))
         words = Dictionary(vocabulary.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
 
@@ -56,8 +57,14 @@ struct Vocabulary {
         self.bytes = bytes
     }
 
+    /// The words of a reply, without the language in front of them.
+    func transcript(_ tokens: [Int32]) -> String {
+        guard let at = tokens.firstIndex(of: separator) else { return text(tokens) }
+        return text(Array(tokens[(at + 1)...]))
+    }
+
     /// Special tokens are not words, so they are left out.
-    func text(_ tokens: [Int32]) -> String {
+    private func text(_ tokens: [Int32]) -> String {
         let bytes = tokens.flatMap { words[$0, default: ""].unicodeScalars.compactMap { self.bytes[$0] } }
         return String(decoding: bytes, as: UTF8.self)
     }

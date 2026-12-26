@@ -126,11 +126,12 @@ final class Model {
         _ = try transcribe([Float](repeating: 0, count: 16_000))
     }
 
+    /// The model first names the language it hears, which is left to it, and then writes down what was said.
     func transcribe(_ samples: [Float]) throws -> String {
         let sound = try encode(spectrogram(samples))
         let v = vocabulary
         let before = v.start + v.system + v.end + v.start + v.user + [v.audioStart]
-        let after = [v.audioEnd] + v.end + v.start + v.assistant + v.cantonese + [v.transcript]
+        let after = [v.audioEnd] + v.end + v.start + v.assistant
         let prompt = concatenated(
             [try embed(before), sound.expandedDimensions(axis: 0), try embed(after)], axis: 1)
 
@@ -148,7 +149,7 @@ final class Model {
             tokens.append(id)
             token = next
         }
-        return v.text(tokens)
+        return v.transcript(tokens)
     }
 
     private func embed(_ ids: [Int32]) throws -> MLXArray {

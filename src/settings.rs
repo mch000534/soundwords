@@ -139,6 +139,8 @@ pub struct Settings {
     pub skipped_update: String,
     pub shortcuts: Shortcuts,
     pub engine: EngineKind,
+    /// What is spoken, for Apple's engine; the others find out by themselves.
+    pub locale: String,
     /// Link to the Hugging Face model for `EngineKind::Mlx`; empty means the default.
     pub mlx_model: String,
     pub source: Source,
@@ -188,6 +190,7 @@ impl Default for Settings {
             skipped_update: String::new(),
             shortcuts: Shortcuts::default(),
             engine: EngineKind::default(),
+            locale: "zh-HK".into(),
             mlx_model: String::new(),
             source: Source::default(),
             microphone: None,

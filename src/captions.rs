@@ -51,7 +51,7 @@ pub fn config(state: &State, settings: Settings) -> Result<Config> {
         microphone: settings.microphone,
         model,
         voice_model: state.data.join(model::VOICE_DETECTOR_FILE),
-        locale: "zh-HK".into(),
+        locale: settings.locale,
         record: RecordOptions {
             audio: settings.save_audio,
             text: settings.save_text,
@@ -179,8 +179,8 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
             app,
             Notice::Busy,
             t(
-                "正在下載 Apple 的廣東話語音模型…",
-                "Downloading Apple's Cantonese speech model…",
+                "正在下載 Apple 的語音模型…",
+                "Downloading Apple's speech model…",
             ),
         ),
         Event::Listening => {

@@ -64,7 +64,7 @@ The script uses the first code signing identity in your keychain, or signs ad ho
 2. Press **Start Listening** and allow access to the microphone. To caption a video or a call, first set **Sound & Recognition › Listen to** to **Computer audio** or **Both** in the settings, and allow system audio recording.
 3. Speak, and captions appear at the top of the screen. You can [move them](#caption-position).
 
-The first time you use the Apple engine, macOS may download its Cantonese speech model.
+The first time you use the Apple engine, macOS may download the speech model of the language you chose.
 
 From the menu bar icon you can start or stop listening, choose what to show and move or reset the captions; use voice input, transcribe files, open the teleprompter or the history and recordings; open the settings and quit.
 
@@ -114,6 +114,8 @@ While listening, the microphone's level is shown below. When lowered, only sound
 | Apple built-in (default) | Shows words as you speak; no model to download in the app |
 | Qwen3-ASR 0.6B | Runs on the CPU, so captions lag by a second or two and use more power; download the model in the settings first |
 | Custom model | Runs on the GPU and updates captions as you speak; the default is a 1.7B model tuned for Hong Kong Cantonese mixed with English |
+
+The Apple engine listens for one language at a time. That is Cantonese unless you change **Spoken language**; files and the teleprompter have a language setting of their own. Qwen3-ASR and custom models tell languages apart by themselves, even when people take turns in two of them.
 
 If the download is interrupted, press the button again to resume. The file's SHA-256 is checked before it is installed.
 

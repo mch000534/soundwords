@@ -54,8 +54,6 @@ private final class Queue: @unchecked Sendable {
 private final class FileSession: @unchecked Sendable {
     private static let format = AVAudioFormat(
         commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true)!
-    /// The one captions need. The others are given back, as macOS lets an app keep only a few.
-    private static let kept = "zh-HK"
 
     private let context: UnsafeMutableRawPointer?
     private let callback: FileSpeechCallback
@@ -81,7 +79,7 @@ private final class FileSession: @unchecked Sendable {
     func begin() {
         task = Task {
             do {
-                try await installModelIfNeeded()
+                try await installModel(for: transcriber, locale: locale) { emit(.installing) }
                 try await analyzer.start(inputSequence: queue.inputs())
                 emit(.ready)
                 for try await result in transcriber.results where result.isFinal {
@@ -96,9 +94,6 @@ private final class FileSession: @unchecked Sendable {
             } catch is CancellationError {
             } catch {
                 emit(.error, error.localizedDescription)
-            }
-            if locale.identifier(.bcp47) != Self.kept {
-                _ = await AssetInventory.release(reservedLocale: locale)
             }
             // Rust frees the callback context on this event, so it must be the last one.
             emit(.closed)
@@ -128,15 +123,6 @@ private final class FileSession: @unchecked Sendable {
         queue.finish()
         task?.cancel()
         Task { await analyzer.cancelAndFinishNow() }
-    }
-
-    private func installModelIfNeeded() async throws {
-        let installed = await DictationTranscriber.installedLocales.map { $0.identifier(.bcp47) }
-        guard !installed.contains(locale.identifier(.bcp47)),
-            let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber])
-        else { return }
-        emit(.installing)
-        try await request.downloadAndInstall()
     }
 
     private func emit(_ event: Event, _ text: String = "", _ start: Double = 0, _ end: Double = 0) {

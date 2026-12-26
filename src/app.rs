@@ -228,11 +228,13 @@ pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> R
         state.history.clear();
         state.corrections.set(&after.guide().glossary);
     }
+    let locale_changed = after.engine == EngineKind::Apple && before.locale != after.locale;
     let model_changed = after.engine == EngineKind::Mlx && before.mlx_model != after.mlx_model;
     if state.listening()
         && (before.engine != after.engine
             || before.source != after.source
             || before.microphone != after.microphone
+            || locale_changed
             || model_changed)
     {
         captions::stop(app);

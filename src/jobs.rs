@@ -574,7 +574,9 @@ fn hear(app: &AppHandle, id: u64, path: &Path, cancel: &AtomicBool) -> Result<Op
 /// Whether a part of what the user agreed to still holds.
 fn permits(app: &AppHandle, id: u64, part: fn(&Consent) -> bool) -> bool {
     let state = app.state::<State>();
-    part(&state.jobs.consent(id).left(&Consent::of(&state.settings())))
+    let consent = state.jobs.consent(id);
+    // Not either once the key was removed.
+    part(&consent.left(&Consent::of(&state.settings()))) && state.still_uses(&consent.receiver)
 }
 
 /// Does what is sent to the LLM for a part, with a client that asks `permits`. Returns `None` if the user took

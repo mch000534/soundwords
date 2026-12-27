@@ -183,6 +183,8 @@ impl Records {
             else {
                 continue;
             };
+            // Before reading, or a record that is deleted meanwhile would come back.
+            let mut list = self.list.lock().unwrap();
             let Ok(data) = fs::read(&path) else {
                 continue;
             };
@@ -193,7 +195,6 @@ impl Records {
                     record.apply(entry);
                 }
             }
-            let mut list = self.list.lock().unwrap();
             if let btree_map::Entry::Vacant(place) = list.records.entry(id) {
                 if data.last().is_some_and(|byte| *byte != b'\n') {
                     // Or the next entry would be lost with that line.
@@ -467,20 +468,21 @@ pub fn summarize(app: &AppHandle, record: u64) -> Result<()> {
         ))
     })?;
     let llm = {
-        let app = app.clone();
-        // Unless the user has deleted it.
-        let kept = move || {
+        let (app, receiver) = (app.clone(), endpoint.receiver());
+        // Unless the user has deleted it, or changed which LLM is used.
+        let wanted = move || {
             let state = app.state::<State>();
-            state
+            let kept = state
                 .records
                 .list
                 .lock()
                 .unwrap()
                 .records
-                .contains_key(&record)
+                .contains_key(&record);
+            kept && state.still_uses(&receiver)
         };
         Llm {
-            client: Client::patient()?.only_while(kept),
+            client: Client::patient()?.only_while(wanted),
             endpoint,
         }
     };

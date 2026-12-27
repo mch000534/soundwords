@@ -146,10 +146,13 @@ pub struct Guide {
     pub glossary: Vec<Term>,
 }
 
+/// Who offers a model, at which address, and its name.
+type Model = (Provider, String, String);
+
 pub struct Client {
     http: reqwest::Client,
     /// The thinking level each model accepted, so only its first caption pays for the search.
-    accepted: Arc<Mutex<HashMap<(String, String), usize>>>,
+    accepted: Arc<Mutex<HashMap<Model, usize>>>,
     /// See `only_while`.
     allowed: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
 }
@@ -335,7 +338,12 @@ impl Client {
         } else {
             "chat/completions"
         };
-        let model = (endpoint.url.clone(), endpoint.model.clone());
+        // The provider as well, since each has other levels.
+        let model = (
+            endpoint.provider,
+            endpoint.url.clone(),
+            endpoint.model.clone(),
+        );
         let levels = endpoint.provider.thinking_levels();
         let mut level = self
             .accepted

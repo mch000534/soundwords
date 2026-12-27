@@ -12,6 +12,8 @@ use crate::language::t;
 
 /// One second of 16 kHz mono 16-bit audio.
 const SYNC_INTERVAL: u32 = 32_000;
+/// The header holds this and its own size in 32 bits.
+const LONGEST: u32 = u32::MAX - 36;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
 pub struct RecordOptions {
@@ -131,13 +133,15 @@ impl Recorder {
             let value = (sample.clamp(-1.0, 1.0) * i16::MAX as f32).round() as i16;
             pcm.extend_from_slice(&value.to_le_bytes());
         }
-        wav.file
-            .write_all(&pcm)
-            .context(t("寫入原文錄音失敗", "Could not write the audio recording"))?;
-        wav.data_bytes = wav.data_bytes.checked_add(pcm.len() as u32).context(t(
+        let length = wav.data_bytes.checked_add(pcm.len() as u32);
+        let length = length.filter(|length| *length <= LONGEST).context(t(
             "錄音超過 WAV 格式可保存的長度",
             "The recording is too long for a WAV file",
         ))?;
+        wav.file
+            .write_all(&pcm)
+            .context(t("寫入原文錄音失敗", "Could not write the audio recording"))?;
+        wav.data_bytes = length;
         if wav.data_bytes - wav.synced_bytes >= SYNC_INTERVAL {
             wav.sync_header()?;
         }
@@ -233,4 +237,26 @@ pub fn directory(data: &Path, custom: Option<&str>) -> PathBuf {
         .filter(|path| !path.trim().is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| data.join("recordings"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_recording_ends_where_the_format_does() {
+        let base = std::env::temp_dir().join(format!("st-longest-{}", std::process::id()));
+        let options = RecordOptions {
+            audio: true,
+            text: false,
+        };
+        let mut recorder = Recorder::start_at(&base, options).unwrap();
+        let path = recorder.wav_path().unwrap().to_owned();
+        let wav = recorder.wav.as_mut().unwrap();
+        (wav.data_bytes, wav.synced_bytes) = (LONGEST - 1, LONGEST - 1);
+        assert!(recorder.write_audio(&[0.5; 2]).is_err());
+        recorder.finish().unwrap();
+        assert_eq!(fs::metadata(&path).unwrap().len(), 44, "nothing was added");
+        fs::remove_file(path).unwrap();
+    }
 }

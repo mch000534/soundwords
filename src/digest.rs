@@ -245,21 +245,43 @@ fn finish(pieces: &[Piece], index: usize, lines: &mut [Line]) {
     }
 }
 
-/// Reads `number|text` lines, or returns `None` unless there is exactly one with text for each number.
+/// Reads `number|text` lines, or returns `None` unless there is exactly one with text for each number. A text can
+/// go on in the next line. What comes before the first or, after a blank line, the last is a remark.
 fn read_numbered(reply: &str, count: usize) -> Option<Vec<String>> {
     let mut texts = vec![String::new(); count];
-    for line in reply.lines() {
-        let Some((number, text)) = line.split_once(['|', '｜']) else {
+    // Which one the next line would belong to.
+    let mut open: Option<usize> = None;
+    let mut begun = false;
+    let mut stray = false;
+    for line in reply.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with("```") {
+            open = None;
             continue;
-        };
-        let Ok(number) = number.trim().parse::<usize>() else {
-            continue;
-        };
-        let slot = texts.get_mut(number.checked_sub(1)?)?;
-        if !slot.is_empty() {
-            return None;
         }
-        *slot = text.trim().to_owned();
+        let (mark, text) = line.split_once(['|', '｜']).unwrap_or(("", line));
+        let mark = mark.trim();
+        if mark == "-" {
+            // What was only there to be read, see `message`.
+            open = None;
+        } else if let Ok(number) = mark.parse::<usize>() {
+            let index = number.checked_sub(1)?;
+            let slot = texts.get_mut(index)?;
+            if stray || !slot.is_empty() {
+                return None;
+            }
+            *slot = text.trim().to_owned();
+            open = Some(index);
+            begun = true;
+        } else if let Some(index) = open {
+            let text = &mut texts[index];
+            if !text.is_empty() {
+                text.push(' ');
+            }
+            text.push_str(line);
+        } else {
+            // Part of a text, if there are more of them.
+            stray = begun;
+        }
     }
     texts.iter().all(|text| !text.is_empty()).then_some(texts)
 }
@@ -387,6 +409,17 @@ mod tests {
         let both = Some(vec!["One".to_owned(), "Two | 2".to_owned()]);
         assert_eq!(read("1|One\n2|Two | 2"), both);
         assert_eq!(read("```\n1 | One\n\n2｜Two | 2\n```"), both);
+        for reply in [
+            "Here you are:\n1|One\n2|Two\n| 2",
+            "1|One\n2|\nTwo | 2\n\nNote: 2 is a guess.",
+            "-|Before\n1|One\n-|Between\n2|Two | 2",
+        ] {
+            let texts = read(reply).unwrap();
+            assert_eq!(texts[0], "One", "{reply}");
+            assert!(texts[1].starts_with("Two"), "{reply}");
+        }
+        assert_eq!(read("1|One\nmore\n2|Two").unwrap()[0], "One more");
+        assert_eq!(read("1|One\n\nmore\n2|Two"), None);
         for reply in ["1|One", "1|One\n2|", "1|One\n1|Two", "1|a\n2|b\n3|c", "0|a"] {
             assert_eq!(read(reply), None, "{reply}");
         }

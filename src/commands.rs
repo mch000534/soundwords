@@ -615,7 +615,11 @@ pub fn import_script() -> Reply<Option<String>> {
 
 #[tauri::command]
 pub async fn translate_script(app: AppHandle) -> Reply<()> {
-    prompter::translate(&app).await.map_err(explain)
+    // An audience may see this window, so what the server said is only for the settings.
+    prompter::translate(&app).await.map_err(|error| {
+        app::explain_in_settings(&app, &error);
+        error.to_string()
+    })
 }
 
 #[tauri::command]

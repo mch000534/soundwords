@@ -17,6 +17,9 @@ private final class MediaFile {
     /// Samples handed out so far, and those still to be.
     private var delivered = 0
     private var pending: [Float] = []
+    /// Silence that comes after those, which can be hours, and the sound after that.
+    private var silence = 0
+    private var held: [Float] = []
     /// Keeps macOS from slowing the app down, or going to sleep, while it works through the file.
     private let activity = ProcessInfo.processInfo.beginActivity(
         options: .userInitiated, reason: "Transcribing a file")
@@ -47,8 +50,19 @@ private final class MediaFile {
 
     /// Returns 0 at the end.
     func read(into samples: UnsafeMutablePointer<Float>, capacity: Int) throws -> Int {
-        while pending.count < capacity, let buffer = output.copyNextSampleBuffer() {
-            try append(buffer)
+        while pending.count < capacity {
+            if silence > 0 {
+                let count = min(silence, capacity - pending.count)
+                pending.append(contentsOf: repeatElement(0, count: count))
+                silence -= count
+            } else if !held.isEmpty {
+                pending.append(contentsOf: held)
+                held = []
+            } else if let buffer = output.copyNextSampleBuffer() {
+                try append(buffer)
+            } else {
+                break
+            }
         }
         if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
         let count = min(capacity, pending.count)
@@ -64,9 +78,10 @@ private final class MediaFile {
         guard let block = CMSampleBufferGetDataBuffer(buffer) else { return }
         // The sound of a video can start late or have gaps, which subtitles must not close.
         let start = CMSampleBufferGetPresentationTimeStamp(buffer).seconds
-        if start.isFinite {
-            let missing = Int(min(start, duration) * Self.rate) - delivered - pending.count
-            if missing > Int(Self.rate / 20) { pending.append(contentsOf: repeatElement(0, count: missing)) }
+        // A damaged file can claim anything, and what does not fit an `Int` would end the app.
+        if start.isFinite, duration.isFinite, let due = Int(exactly: (min(start, duration) * Self.rate).rounded(.down)) {
+            let missing = due - delivered - pending.count
+            if missing > Int(Self.rate / 20) { silence = missing }
         }
         let bytes = CMBlockBufferGetDataLength(block)
         var chunk = [Float](repeating: 0, count: bytes / MemoryLayout<Float>.size)
@@ -74,7 +89,7 @@ private final class MediaFile {
             CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!)
         }
         guard status == noErr else { throw CocoaError(.fileReadCorruptFile) }
-        pending.append(contentsOf: chunk)
+        held = chunk
     }
 }
 

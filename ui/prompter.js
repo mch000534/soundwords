@@ -383,6 +383,7 @@ function play() {
   }
   if (!following()) {
     if (reading()) {
+      turn += 1;
       setRolling(false);
       if (armed) attempt(() => invoke('film', { on: false }));
       return;
@@ -396,10 +397,15 @@ function play() {
   if (!active()) begin();
 }
 
+/** Counts up when the user stops or pauses, so that what was still starting then does not go on. */
+let turn = 0;
+
 async function scroll() {
   if (options.film && !armed && !(await arm())) return;
   countDown(async () => {
-    if (!armed || (await attempt(() => invoke('film', { on: true })))) setRolling(true);
+    const mine = turn;
+    if (armed && !(await attempt(() => invoke('film', { on: true })))) return;
+    if (mine === turn) setRolling(true);
   });
 }
 
@@ -412,6 +418,7 @@ async function begin() {
 
 function stop() {
   stopCounting();
+  turn += 1;
   setRolling(false);
   arming = false;
   endFilm();
@@ -428,6 +435,7 @@ function restart() {
     invoke('stop_prompter');
   }
   stopCounting();
+  turn += 1;
   setRolling(false);
   arming = false;
   endFilm();
@@ -645,9 +653,8 @@ function setPanel(open) {
     showTranslation();
     listMicrophones();
     if (options.film) listCameras();
-    if (!metering) showLevel();
+    showLevel();
   }
-  metering = open;
   invoke('meter_microphone', { on: open });
   showCamera();
   showControls();
@@ -656,8 +663,8 @@ $('options').addEventListener('click', () => setPanel($('panel').hidden));
 
 /** The microphone chosen in the settings; empty for the system's. */
 let microphone = '';
-/** Whether the level meter is showing. */
-let metering = false;
+/** Whether something keeps the level meter up to date. */
+let showingLevel = false;
 
 async function listMicrophones() {
   const select = $('microphone');
@@ -667,9 +674,14 @@ async function listMicrophones() {
 }
 
 async function showLevel() {
-  const { level } = await invoke('microphone_level');
-  $('level').firstElementChild.style.transform = `scaleX(${level})`;
-  if (!$('panel').hidden) setTimeout(showLevel, 100);
+  if (showingLevel) return;
+  showingLevel = true;
+  while (!$('panel').hidden) {
+    const { level } = await invoke('microphone_level');
+    $('level').firstElementChild.style.transform = `scaleX(${level})`;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  showingLevel = false;
 }
 
 $('microphone').addEventListener('change', async (event) => {
@@ -889,7 +901,8 @@ addEventListener('resize', () => relayout(placeGuide));
 
 listen('prompter', ({ payload }) => onStatus(payload));
 listen('notice', ({ payload }) => {
-  if (payload.kind === 'error') showMessage(payload.detail ?? payload.text, true);
+  // Only the summary, as an audience may see this window. The settings have the rest.
+  if (payload.kind === 'error') showMessage(payload.text, true);
 });
 listen('settings', ({ payload }) => {
   microphone = payload.microphone ?? '';

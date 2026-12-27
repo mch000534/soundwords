@@ -49,8 +49,18 @@ impl Shortcuts {
     }
 }
 
+/// Call this whenever voice input has begun or ended. Goes by whether it is running once the main thread gets to
+/// it, so that the end of one cannot undo the start of the next.
+pub fn follow_dictation(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        set_escape(&handle, handle.state::<State>().dictation.busy());
+        tray::sync(&handle);
+    });
+}
+
 /// Esc cancels voice input, and belongs to the other apps the rest of the time.
-pub fn set_escape(app: &AppHandle, on: bool) {
+fn set_escape(app: &AppHandle, on: bool) {
     let shortcuts = app.global_shortcut();
     let result = match (on, shortcuts.is_registered("Escape")) {
         (true, false) => shortcuts.on_shortcut("Escape", |app, _, event| {
@@ -88,9 +98,7 @@ pub fn apply(app: &AppHandle, settings: &Settings) -> Result<()> {
         }
     }
     // Went with the others.
-    if app.state::<State>().dictation.busy() {
-        set_escape(app, true);
-    }
+    follow_dictation(app);
     typing::watch_control(app, settings.dictation.enabled, dictation::control);
     result
 }

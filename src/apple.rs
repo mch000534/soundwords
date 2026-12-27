@@ -134,7 +134,7 @@ impl Apple {
                 self.ready = true;
                 emit(Event::Listening);
             }
-            Message::Failed(reason) => emit(Event::Failed(reason)),
+            Message::Failed(reason) => emit(Event::Failed(reason.into())),
             Message::Closed => return true,
         }
         false

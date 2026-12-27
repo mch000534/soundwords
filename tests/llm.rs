@@ -619,3 +619,26 @@ async fn a_caption_that_takes_several_requests_can_be_stopped_in_between() {
         assert_eq!(requests.lock().unwrap().len(), 1);
     }
 }
+
+#[tokio::test]
+async fn what_one_provider_accepts_says_nothing_about_another() {
+    let no = || (400, vec![b"{}".to_vec()]);
+    let (url, requests) = serve(vec![no(), no(), no(), says("a"), says("b")]).await;
+    let client = Client::new().unwrap();
+    // The same server and model, first as a custom one with four levels and then with two.
+    for provider in [Provider::Custom, Provider::DeepSeek] {
+        client
+            .translate(
+                &endpoint(provider, &url),
+                &guide("en", ""),
+                &[],
+                "你好",
+                |_| {},
+            )
+            .await
+            .unwrap();
+    }
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.len(), 5);
+    assert_eq!(requests[4].body["thinking"]["type"], "disabled");
+}

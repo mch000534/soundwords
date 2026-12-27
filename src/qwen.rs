@@ -227,7 +227,7 @@ impl Engine for Qwen {
             emit(Event::Listening);
         }
         if let Err(error) = self.advance(emit) {
-            emit(Event::Failed(format!("{error:#}")));
+            emit(Event::Failed(error.into()));
         }
     }
 
@@ -243,7 +243,7 @@ impl Engine for Qwen {
         if self.splitter.voiced() > 0
             && let Err(error) = self.close(self.splitter.audio().len(), emit)
         {
-            emit(Event::Failed(format!("{error:#}")));
+            emit(Event::Failed(error.into()));
         }
     }
 }

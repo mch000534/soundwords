@@ -24,7 +24,7 @@ use crate::llm::{self, Exchange, Term};
 use crate::relay::{Relay, TAIL};
 use crate::session::{self, Config};
 use crate::typing::{Badge, Control};
-use crate::{apple, captions, prompter, shortcuts, tray, typing};
+use crate::{apple, captions, prompter, shortcuts, typing};
 
 /// How much longer than the end of a phrase the user has to pause in AI mode, as the LLM does better
 /// with whole thoughts.
@@ -444,8 +444,7 @@ fn start(app: &AppHandle, held: bool) -> Result<()> {
         show(&active);
         *current = Some(active);
     }
-    shortcuts::set_escape(app, true);
-    tray::sync(app);
+    shortcuts::follow_dictation(app);
     let app = app.clone();
     thread::spawn(move || record(&app, id, &privacy, &config, &stop, phrases, typist));
     Ok(())
@@ -670,7 +669,7 @@ impl Ear {
             Event::Listening => on_speech(Speech::Partial(String::new())),
             Event::Partial(text) => on_speech(Speech::Partial(text)),
             Event::Final(text) => on_speech(Speech::Phrase(text)),
-            Event::Failed(reason) => bail!(reason),
+            Event::Failed(reason) => return Err(reason.into()),
             Event::Installing => {
                 let reason = t(
                     "正在下載 Apple 的語音模型…",
@@ -1173,8 +1172,7 @@ fn end(app: &AppHandle, right: impl FnOnce(&Active) -> bool) -> Option<Active> {
         typing::hide_badge();
         ended
     };
-    shortcuts::set_escape(app, false);
-    tray::sync(app);
+    shortcuts::follow_dictation(app);
     Some(ended)
 }
 

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
-use anyhow::{Context, Error, Result, bail, ensure};
+use anyhow::{Context, Error, Result, ensure};
 use objc2::MainThreadMarker;
 use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
 use objc2_foundation::NSString;
@@ -406,7 +406,10 @@ pub async fn translate(app: &AppHandle) -> Result<()> {
             })
             .collect();
         let llm = Llm {
-            client: Client::patient()?,
+            client: {
+                let (app, receiver) = (app.clone(), endpoint.receiver());
+                Client::patient()?.only_while(move || app.state::<State>().still_uses(&receiver))
+            },
             endpoint,
         };
         let guide = Guide {
@@ -510,11 +513,15 @@ pub fn meter(app: &AppHandle, on: bool) {
     });
 }
 
-/// Turns the chosen camera on, unless it is.
-fn open_camera(app: &AppHandle) -> Result<()> {
+/// Turns the chosen camera on, unless it is. `take` is whether that is for a film.
+fn open_camera(app: &AppHandle, take: bool) -> Result<()> {
     static OPENED: AtomicU64 = AtomicU64::new(0);
     let state = app.state::<State>();
     let mut open = state.prompter.camera.lock().unwrap();
+    if take {
+        // The end of the film before may have come in between.
+        state.prompter.filming.store(true, Ordering::Relaxed);
+    }
     let settings = state.settings();
     let id = settings.prompter.camera;
     if open.as_ref().is_some_and(|open| {
@@ -554,24 +561,34 @@ fn open_camera(app: &AppHandle) -> Result<()> {
 
 fn camera_failed(app: &AppHandle, number: u64, reason: String) {
     let state = app.state::<State>();
-    let film = {
+    let whole = {
         let mut open = state.prompter.camera.lock().unwrap();
-        let Some(mut failed) = open.take_if(|open| open.number == number) else {
+        let Some(failed) = open.take_if(|open| open.number == number) else {
             return;
         };
-        failed.camera.finish()
+        end_film(app, Some(failed))
     };
     let error = Error::msg(reason).context(t(
         "鏡頭停止了，錄影已結束。已拍攝的部分會保留。",
         "The camera stopped, which ended the video. What was filmed is kept.",
     ));
     app::notify_error(app, &error);
-    match film {
-        Ok(film) => state.prompter.saved.lock().unwrap().extend(film),
-        Err(error) => app::notify_error(app, &error),
+    if let Err(error) = whole {
+        app::notify_error(app, &error);
     }
+}
+
+/// Turns a camera off, and adds its film to the files that were saved, also if the end is missing. Hold the lock
+/// of `Prompter::camera` until this is done, or it may be the next film that is said to be over.
+fn end_film(app: &AppHandle, open: Option<OpenCamera>) -> Result<()> {
+    let state = app.state::<State>();
+    let (film, whole) = open.map_or((None, Ok(())), |mut open| open.camera.finish());
+    state.prompter.saved.lock().unwrap().extend(film);
     state.prompter.filming.store(false, Ordering::Relaxed);
-    set_film(app, Film::Off);
+    if status(app).film != Film::Off {
+        set_film(app, Film::Off);
+    }
+    whole
 }
 
 /// Films, or pauses the film. Without a camera, as after a failure, it does nothing.
@@ -589,24 +606,19 @@ fn roll(app: &AppHandle, on: bool, base: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Turns the camera off, and adds the film to the files that were saved.
-fn close_camera(app: &AppHandle) -> Result<()> {
+/// Turns the camera off, which ends the film.
+pub fn stop_film(app: &AppHandle) -> Result<()> {
     let state = app.state::<State>();
-    let film = {
-        let mut open = state.prompter.camera.lock().unwrap();
-        open.take()
-            .map_or(Ok(None), |mut open| open.camera.finish())
-    };
-    state.prompter.filming.store(false, Ordering::Relaxed);
-    state.prompter.saved.lock().unwrap().extend(film?);
-    Ok(())
+    let mut open = state.prompter.camera.lock().unwrap();
+    let closing = open.take();
+    end_film(app, closing)
 }
 
 /// Shows what the camera sees while the user sets it up. A take keeps it on for itself.
 pub fn preview(app: &AppHandle, on: bool) -> Result<()> {
     let state = app.state::<State>();
     if on || state.prompter.filming.load(Ordering::Relaxed) {
-        open_camera(app)?;
+        open_camera(app, false)?;
         show_preview(app, on);
         return Ok(());
     }
@@ -628,7 +640,8 @@ pub fn ready_film(app: &AppHandle) -> Result<()> {
     let state = app.state::<State>();
     state.prompter.saved.lock().unwrap().clear();
     state.prompter.filming.store(true, Ordering::Relaxed);
-    open_camera(app).inspect_err(|_| state.prompter.filming.store(false, Ordering::Relaxed))?;
+    open_camera(app, true)
+        .inspect_err(|_| state.prompter.filming.store(false, Ordering::Relaxed))?;
     show_preview(app, false);
     Ok(())
 }
@@ -639,15 +652,6 @@ pub fn film(app: &AppHandle, on: bool) -> Result<()> {
     let settings = state.settings();
     let folder = recorder::directory(&state.data, settings.recordings_dir.as_deref());
     roll(app, on, &recorder::base(&folder)?)
-}
-
-/// Ends that film.
-pub fn stop_film(app: &AppHandle) -> Result<()> {
-    let result = close_camera(app);
-    if status(app).film != Film::Off {
-        set_film(app, Film::Off);
-    }
-    result
 }
 
 /// Gets ready to follow the speaker from a sentence on, and then waits in `Phase::Paused`.
@@ -712,9 +716,17 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
             let mut tracker = Tracker::new(&script, &translations)?;
             tracker.seek(from);
             ensure!(apple::request_microphone(), session::no_microphone());
+            let stopped = || stop.load(Ordering::Relaxed);
+            // Each of these can take a while, and there is nothing to keep yet.
+            if stopped() {
+                return Ok(Vec::new());
+            }
             if options.film {
-                open_camera(&app)?;
+                open_camera(&app, true)?;
                 show_preview(&app, false);
+            }
+            if stopped() {
+                return Ok(Vec::new());
             }
             let mut take = Take::new(
                 session::engine(&config)?,
@@ -765,7 +777,7 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
                 }
             }
             drop(capture);
-            if let Err(error) = close_camera(&app) {
+            if let Err(error) = stop_film(&app) {
                 app::notify_error(&app, &error);
             }
             // Even after a failure, to keep what has been recorded.
@@ -773,10 +785,12 @@ pub fn start(app: &AppHandle, from: usize) -> Result<()> {
             result.and(files)
         })();
         // If it did not get that far.
-        let _ = close_camera(&app);
+        let _ = stop_film(&app);
         // Before anything that needs the main thread, which may be waiting for this.
         drop(unfinished);
-        *state.prompter.running.lock().unwrap() = None;
+        // Until the window knows, or the next take could be said to be over.
+        let mut running = state.prompter.running.lock().unwrap();
+        *running = None;
         match result {
             Ok(files) => state.prompter.saved.lock().unwrap().extend(files),
             Err(error) => app::notify_error(&app, &error),
@@ -1022,7 +1036,7 @@ impl Take {
                     self.write_subtitles()?;
                 }
             }
-            Event::Failed(reason) => bail!(reason),
+            Event::Failed(reason) => return Err(reason.into()),
             Event::Inaudible => {}
         }
         Ok(())

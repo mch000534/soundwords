@@ -116,7 +116,7 @@ Redirects are refused on purpose, since following one could send the API key els
 - Whether the app opens at login is kept by macOS, not in the settings (`login.rs`). The app turns it on only once, so that it stays off when the user turns it off anywhere.
 - `updates.rs` only tells the user about a new version, as an app that is not notarized cannot safely replace itself. An automatic check that fails says nothing.
 - API keys live only in the macOS Keychain, never in the settings file. Those for the user's own servers are filed by address (`Settings::key_name`), so that a new address never gets the key of another. `Settings::key_moves` says where the keys of v0.12.0 and earlier belong; never work that out again from the current address.
-- Report failures with `app::notify_error`: the overlay shows only the top-level message, as others may see the screen, and the settings window shows the full error chain. Put server-supplied text in the cause, not the summary.
+- Report failures with `app::notify_error`: the overlay and the teleprompter show only the top-level message, as others may see the screen, and the settings window shows the full error chain. Put server-supplied text in the cause, not the summary.
 
 ### Interface language
 

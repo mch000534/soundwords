@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Error, Result, bail, ensure};
 use serde::Serialize;
 
 use crate::language::t;
@@ -166,17 +166,23 @@ impl Camera {
         Ok(())
     }
 
-    /// Finishes the film, and returns where it is.
-    pub fn finish(&mut self) -> Result<Option<PathBuf>> {
+    /// Finishes the film. Returns where it is, if anything was filmed, and whether all of it is there.
+    pub fn finish(&mut self) -> (Option<PathBuf>, Result<()>) {
         let Some(film) = self.film.take() else {
-            return Ok(None);
+            return (None, Ok(()));
         };
         let whole = unsafe { camera_finish(self.handle) };
         keep_private(&film);
         // It is gone if there was nothing in it, and still good up to a few seconds ago after a failure.
         let size = fs::metadata(&film).map_or(0, |file| file.len());
-        ensure!(whole || size == 0, incomplete(&film));
-        Ok(whole.then_some(film))
+        match (whole, size) {
+            (true, _) => (Some(film), Ok(())),
+            (false, 0) => (None, Ok(())),
+            (false, _) => {
+                let problem = Error::msg(incomplete(&film));
+                (Some(film), Err(problem))
+            }
+        }
     }
 }
 

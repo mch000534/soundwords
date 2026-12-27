@@ -834,7 +834,8 @@ $('open-recordings').addEventListener('click', async () => {
 
 $('microphone').addEventListener('change', (event) => {
   settings.microphone = event.target.value || null;
-  save();
+  // At once, so that nothing that waits to be saved has a newer one than the app.
+  saveNow();
 });
 
 $('mlx-model').addEventListener('change', async (event) => {
@@ -1131,8 +1132,8 @@ listen('notice', ({ payload }) => {
   if (payload.kind !== 'info') showHint(payload.detail ?? payload.text, payload.kind === 'error');
 });
 listen('settings', ({ payload }) => {
-  // The teleprompter can choose the microphone. While something is about to be saved, this is older.
-  if (saveTimer === undefined && settings.microphone !== payload.microphone) {
+  // The teleprompter can choose the microphone as well, also while something else is about to be saved.
+  if (settings.microphone !== payload.microphone) {
     settings.microphone = payload.microphone;
     $('microphone').value = settings.microphone ?? '';
   }

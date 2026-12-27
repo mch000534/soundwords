@@ -109,8 +109,8 @@ impl State {
         self.settings.lock().unwrap().clone()
     }
 
-    /// Changes and saves the settings, and returns what they were before.
-    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings> {
+    /// Changes and saves the settings. They apply from now on even if this fails.
+    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<()> {
         let mut settings = self.settings.lock().unwrap();
         let before = settings.clone();
         change(&mut settings);
@@ -119,8 +119,7 @@ impl State {
             self.sharing.fetch_add(1, Ordering::SeqCst);
         }
         language::set(settings.language);
-        settings.save(&self.data.join("settings.json"))?;
-        Ok(before)
+        settings.save(&self.data.join("settings.json"))
     }
 
     /// The key of a provider, for the address that is in these settings.
@@ -139,6 +138,12 @@ impl State {
             && !endpoint.url.is_empty()
             && (endpoint.key.is_some() || settings.provider.self_hosted());
         ready.then_some(endpoint)
+    }
+
+    /// Whether this is still the LLM that is set up, so that what the user agreed to send there may go on.
+    pub fn still_uses(&self, receiver: &str) -> bool {
+        self.endpoint(&self.settings())
+            .is_some_and(|endpoint| endpoint.receiver() == receiver)
     }
 
     pub fn set_key(&self, provider: Provider, key: Option<String>) -> Result<()> {
@@ -210,14 +215,20 @@ pub fn notify(app: &AppHandle, kind: Notice, text: &str) {
 /// The captions show only a summary, as other people may see the screen. The settings window
 /// also shows the cause, which can quote the server.
 pub fn notify_error(app: &AppHandle, error: &anyhow::Error) {
-    let _ = app.emit(
-        "notice",
-        serde_json::json!({
-            "kind": Notice::Error,
-            "text": error.to_string(),
-            "detail": format!("{error:#}"),
-        }),
-    );
+    let _ = app.emit("notice", full_notice(error));
+}
+
+/// For an error that another window shows a summary of.
+pub fn explain_in_settings(app: &AppHandle, error: &anyhow::Error) {
+    let _ = app.emit_to("settings", "notice", full_notice(error));
+}
+
+fn full_notice(error: &anyhow::Error) -> serde_json::Value {
+    serde_json::json!({
+        "kind": Notice::Error,
+        "text": error.to_string(),
+        "detail": format!("{error:#}"),
+    })
 }
 
 pub fn listening_changed(app: &AppHandle) {
@@ -229,19 +240,25 @@ pub fn listening_changed(app: &AppHandle) {
 pub fn change_settings(app: &AppHandle, change: impl FnOnce(&mut Settings)) -> Result<()> {
     let state = app.state::<State>();
     let sharing = state.sharing();
-    let mut after = None;
-    let before = state.update(|settings| {
+    let mut changed = None;
+    let saved = state.update(|settings| {
+        let before = settings.clone();
         change(settings);
-        after = Some(settings.clone());
+        changed = Some((before, settings.clone()));
     });
-    // Even if they could not be saved, as they apply from now on.
-    if let Some(after) = &after {
-        state.jobs.withdraw(after);
-        if !after.dictation.ai {
-            state.dictation.turn_ai_off();
-        }
+    let (before, after) = changed.expect("the settings were changed");
+    // All of this even if they could not be saved, as they apply from now on.
+    state.jobs.withdraw(&after);
+    if !after.dictation.ai {
+        state.dictation.turn_ai_off();
     }
-    let before = before?;
+    let applied = apply_settings(app, &before, sharing);
+    saved.and(applied)
+}
+
+/// Brings everything up to date with the settings, which were these `before`.
+fn apply_settings(app: &AppHandle, before: &Settings, sharing: u64) -> Result<()> {
+    let state = app.state::<State>();
     let after = state.settings();
     app.emit("settings", &after)?;
     tray::sync(app);
@@ -471,4 +488,44 @@ pub fn run() {
             RunEvent::ExitRequested { .. } | RunEvent::Exit => quit::finish(app),
             _ => {}
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_apply_even_if_they_cannot_be_saved() {
+        let state = State::for_test("unsaved", Settings::default());
+        // Where the folder would be.
+        std::fs::write(&state.data, "").unwrap();
+        let sharing = state.sharing();
+        let account = |settings: &mut Settings| {
+            let account = settings.accounts.entry(settings.provider).or_default();
+            account.model = "other".into();
+        };
+        assert!(state.update(account).is_err());
+        std::fs::remove_file(&state.data).unwrap();
+        assert_eq!(state.settings().endpoint(None).model, "other");
+        assert_ne!(state.sharing(), sharing);
+    }
+
+    #[test]
+    fn an_llm_whose_key_is_gone_is_not_used_any_more() {
+        let mut settings = Settings::default();
+        let account = settings.accounts.entry(settings.provider).or_default();
+        account.model = "m".into();
+        let state = State::for_test("key", settings.clone());
+        let receiver = settings.endpoint(None).receiver();
+        let name = settings.key_name(settings.provider);
+        let set = |key: Option<&str>| {
+            let key = key.map(str::to_owned);
+            state.keys.lock().unwrap().insert(name.clone(), key);
+        };
+        assert!(!state.still_uses(&receiver));
+        set(Some("k"));
+        assert!(state.still_uses(&receiver) && !state.still_uses("another"));
+        set(None);
+        assert!(!state.still_uses(&receiver));
+    }
 }

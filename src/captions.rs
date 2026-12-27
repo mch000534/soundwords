@@ -285,7 +285,7 @@ fn show(app: &AppHandle, heard: &mut Heard, event: Event) {
             heard.id = state.next_caption();
             heard.since = Instant::now();
         }
-        Event::Failed(reason) => app::notify(app, Notice::Error, &reason),
+        Event::Failed(reason) => app::notify_error(app, &reason.into()),
     }
 }
 

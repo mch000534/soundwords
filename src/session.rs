@@ -155,7 +155,7 @@ pub fn run(config: &Config, stop: &AtomicBool, emit: Emit) -> Result<()> {
 /// Saves a finished caption's original text, then forwards the event to the overlay.
 fn forward(recorder: &mut Recorder, event: Event, started: Instant, emit: Emit) -> Result<()> {
     match &event {
-        Event::Failed(reason) => return Err(anyhow::anyhow!(reason.clone())),
+        Event::Failed(reason) => return Err(reason.clone().into()),
         Event::Final(text) => recorder.write_text(started.elapsed(), text)?,
         _ => {}
     }

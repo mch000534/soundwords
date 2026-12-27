@@ -233,6 +233,25 @@ pub fn parts<'a, 'b>(
     if parts.is_empty() { whole } else { parts }
 }
 
+/// Like `parts`, for a subtitle that can be a fragment of a sentence. That tells more than the fragment, which
+/// may be nothing but a borrowed name, unless the fragment clearly is in the other language.
+pub fn parts_within<'a, 'b>(
+    text: &'b str,
+    sentence: &str,
+    target: &'a str,
+    back: &'a str,
+) -> Vec<(&'b str, Option<&'a str>)> {
+    let own = parts(text, target, back);
+    let clear = script(target) != script(back) && clearly(text).is_some();
+    if own.len() > 1 || clear && own[0].1.is_some() {
+        return own;
+    }
+    match parts(sentence, target, back)[..] {
+        [(_, Some(towards))] => vec![(text, Some(towards))],
+        _ => own,
+    }
+}
+
 /// How to tell the LLM which language a caption may be in, when the other one is `than`.
 pub fn spoken<'a>(language: &'a str, than: &str) -> &'a str {
     let both_chinese = script(than) == Some(Script::Chinese);
@@ -385,6 +404,31 @@ mod tests {
         ] {
             assert_eq!(parts(text, "written", "en").len(), 1, "{text}");
         }
+    }
+
+    #[test]
+    fn a_fragment_goes_the_way_of_its_sentence() {
+        let sentence = "我哋嗰個 project manager 話聽日先開會";
+        let within = |text, sentence| parts_within(text, sentence, "written", "en");
+        assert_eq!(
+            within("project manager", sentence),
+            [("project manager", Some("en"))]
+        );
+        // On its own, it is English.
+        assert_eq!(
+            within("project manager", "project manager"),
+            [("project manager", Some("written"))]
+        );
+        // The other person, without a full stop in between.
+        let both = "你好 Hello nice to meet you today my friend";
+        assert_eq!(within("你好", both), [("你好", Some("en"))]);
+        assert_eq!(within("你好。Hello, nice to meet you.", both).len(), 2);
+        // Only the rest of the sentence has words that tell.
+        let sentence = "今日下午三點 我哋喺樓下等";
+        assert_eq!(
+            parts_within("今日下午三點", sentence, "mandarin", CANTONESE),
+            [("今日下午三點", Some("mandarin"))]
+        );
     }
 
     #[test]

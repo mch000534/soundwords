@@ -151,7 +151,7 @@ Until this is set up, the app only shows the original.
 1. Set up the LLM first.
 2. In the settings, set **Captions › Show** to **Translation** or **Both**.
 3. Choose a language under **Translate into**.
-   - **Two-way translation** (off by default) is for two people who speak different languages: choose the other one there. With written Chinese under **Translate into** and English under **Two-way translation**, Cantonese is translated into English and English into written Chinese, without switching. Use Qwen3-ASR or a custom model for this, as the Apple engine listens for one language at a time. When people reply quickly, both may end up in one caption, which the app translates in parts where it can. It is only for live captions, not for files or voice input.
+   - **Two-way translation** (off by default) is for two people who speak different languages: choose the other one there. With written Chinese under **Translate into** and English under **Two-way translation**, Cantonese is translated into English and English into written Chinese, without switching. Use Qwen3-ASR or a custom model for this, as the Apple engine listens for one language at a time. When people reply quickly, both may end up in one caption, which the app translates in parts where it can. The translated subtitles of files follow this setting too, but voice input does not.
 4. Optionally, press **Add Term** under **Dictionary** to set how a name, place or term is translated, such as “港鐵 → MTR”. All languages share one dictionary.
    - You can also correct Chinese names that are misheard, such as “陳志明 → 陳智明”. If both sides are Chinese, equally long and share at least one character, the original captions, saved text and voice input are corrected too, without an LLM. Other terms are used only for translations and AI mode.
    - **Export…** saves the dictionary as a CSV file, to back it up, move it to another Mac or share it. The file contains only completed terms, not your API key or other settings.
@@ -216,6 +216,7 @@ Formats that macOS can play are supported, such as WAV, MP3, M4A, MP4 and MOV. M
 
 - **Speed**: with Apple's engine on an M-series Mac, an hour of audio takes about one or two minutes. Qwen3-ASR is slower but writes more punctuation.
 - **Language**: with Apple's engine, choose what is spoken in the file. Qwen3-ASR detects it.
+- **Translation**: the language is the one set for captions. With **Two-way translation** on, each line of a conversation in two languages, such as an interview or a meeting, is translated into the other one. Use Qwen3-ASR or a custom model, or only one side is understood. The two directions are sent separately, along with what the other person said in between, so this takes more requests.
 - **While listening**: transcription pauses during captions and voice input, then goes on by itself.
 - **Unsaved results** are only kept in memory. The app asks whether to save them before it quits, and they are lost if you do not.
 - If the translation or summary fails, you can still save the transcript and subtitles, or press **Try Again** to do only what is missing.

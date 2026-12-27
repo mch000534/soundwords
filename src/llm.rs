@@ -139,7 +139,7 @@ pub struct Guide {
     /// One of the presets in `instructions`, or any language the user typed.
     pub target: String,
     /// What to translate captions into that already are in `target`, for a conversation in two languages. Empty
-    /// for none, and only for live captions.
+    /// for none. The same goes for the subtitles of files.
     pub back: String,
     /// The user's own addition to the system prompt, and may be empty.
     pub prompt: String,
@@ -445,19 +445,25 @@ fn direction(guide: &Guide, towards: Option<&str>) -> (String, String) {
             always(target),
         );
     }
+    (either_way(guide, "caption"), AS_DESCRIBED.into())
+}
+
+/// For right before the user's own instructions, after `either_way`.
+pub const AS_DESCRIBED: &str = "Which language to translate into is as described above.";
+
+/// Leaves it to the LLM which way to translate. `what` it translates is a caption or a subtitle.
+pub fn either_way(guide: &Guide, what: &str) -> String {
+    let target = language_name(&guide.target);
     let back = language_name(&guide.back);
     let ours = direction::spoken(&guide.target, &guide.back);
     let theirs = direction::spoken(&guide.back, &guide.target);
-    (
-        format!(
-            "The speakers use two languages, and each caption is translated for those who use the other one:\n\n\
-             - A caption in {ours}: translate it into {back}.\n\
-             - A caption in {theirs}, or in any other language: translate it into {target}.\n\n\
-             Go by the language of the sentence, not by single words that are borrowed from another, and never \
-             by what earlier captions were translated into. When a caption has sentences of both, because two \
-             people spoke, translate each into the other language and keep them in order."
-        ),
-        "Which language to translate into is as described above.".into(),
+    format!(
+        "The speakers use two languages, and each {what} is translated for those who use the other one:\n\n\
+         - A {what} in {ours}: translate it into {back}.\n\
+         - A {what} in {theirs}, or in any other language: translate it into {target}.\n\n\
+         Go by the language of the sentence, not by single words that are borrowed from another, and never \
+         by what earlier {what}s were translated into. When a {what} has sentences of both, because two \
+         people spoke, translate each into the other language and keep them in order."
     )
 }
 

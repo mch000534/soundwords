@@ -99,10 +99,14 @@ const ENGLISH = {
   '雙向翻譯': 'Two-way translation',
   '關閉': 'Off',
   '聽到上面的語言，就譯成這種': 'Speech already in that language is translated into this one',
-  '適合兩個人用不同語言對話，例如上面選「書面語」、這裡選「英文」：廣東話會譯成英文，英文會譯成書面語。兩人接話很快時，兩句可能會在同一條字幕。只適用於即時字幕。':
-    'For two people who speak different languages. For example, with written Chinese above and English here, Cantonese is translated into English, and English into written Chinese. When they reply quickly, both may end up in one caption. Only for live captions.',
+  '適合兩個人用不同語言對話，例如上面選「書面語」、這裡選「英文」：廣東話會譯成英文，英文會譯成書面語。兩人接話很快時，兩句可能會在同一條字幕。檔案的翻譯字幕也會跟從這個設定，語音輸入不會。':
+    'For two people who speak different languages. For example, with written Chinese above and English here, Cantonese is translated into English, and English into written Chinese. When they reply quickly, both may end up in one caption. Translated subtitles of files follow this setting too, but voice input does not.',
   'Apple 內置引擎只聽得懂一種語言。要聽到雙方說話，請在「聲音與辨識」改用 Qwen3-ASR 或自選模型。':
     'The built-in Apple engine only understands one language. To hear both sides, choose Qwen3-ASR or a custom model under Sound & Recognition.',
+  '雙向翻譯已開啟：每句會譯成對方的語言。可在「即時字幕」更改。':
+    'Two-way translation is on: everything is translated into the language of the other person. You can change this under Captions.',
+  '雙向翻譯已開啟，但 Apple 內置引擎只聽得懂一種語言。要聽到雙方說話，請在下面改用 Qwen3-ASR 或自選模型。':
+    'Two-way translation is on, but the built-in Apple engine only understands one language. To hear both sides, choose Qwen3-ASR or a custom model below.',
   'LLM 供應商': 'LLM provider',
   '自訂（OpenAI 兼容）': 'Custom (OpenAI-compatible)',
   '你填寫的伺服器': 'the server you enter',
@@ -486,8 +490,8 @@ const ENGLISH = {
     'Opens what macOS can play, such as WAV, MP3, M4A, MP4 and MOV, but not MKV or WebM. It pauses while you use captions or voice input. Until you save them, results are only in memory and are lost when the app quits.',
   '翻譯和總結會傳送逐字稿文字':
     'Translation and summaries send the transcript\'s text',
-  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「AI 模型」所選的供應商，聲音不會傳送。處理其他人的說話前，請先取得對方同意。譯文語言跟「即時字幕」的設定，總結用介面語言。':
-    'Translation and summaries send the transcript\'s text, your dictionary and system prompt to the provider chosen under AI Model; sound is not sent. Get consent before processing what other people said. The translation language follows Captions, and summaries use the interface language.',
+  '翻譯和總結會把逐字稿的文字、翻譯詞典和系統提示詞傳送到你在「AI 模型」所選的供應商，聲音不會傳送。處理其他人的說話前，請先取得對方同意。譯文語言和雙向翻譯跟「即時字幕」的設定，總結用介面語言。':
+    'Translation and summaries send the transcript\'s text, your dictionary and system prompt to the provider chosen under AI Model; sound is not sent. Get consent before processing what other people said. The translation language and two-way translation follow Captions, and summaries use the interface language.',
   '跟隨你說話自動捲動':
     'Scrolls along as you speak',
   '在螢幕上顯示講稿。說錯、改用字詞、加插、跳過或重講都可以；沒有把握時會停在原位。':

@@ -175,6 +175,18 @@ function showFileEngines(downloaded) {
   fillSelect($('file-engine'), options, value);
 }
 
+/** Two-way translation is set with the captions, but also changes what comes out here. */
+function showFileBack() {
+  const apple = (settings.files.engine ?? settings.engine) === 'apple';
+  setText(
+    $('file-back'),
+    apple
+      ? '雙向翻譯已開啟，但 Apple 內置引擎只聽得懂一種語言。要聽到雙方說話，請在下面改用 Qwen3-ASR 或自選模型。'
+      : '雙向翻譯已開啟：每句會譯成對方的語言。可在「即時字幕」更改。',
+  );
+  $('file-back').hidden = !settings.back || settings.files.translated === 'none';
+}
+
 function showFileOptions() {
   for (const input of document.querySelectorAll('[data-file]')) {
     const value = settings.files[input.dataset.file];
@@ -189,6 +201,7 @@ function showFileOptions() {
       ? 'Apple 內置的速度最快，時間最準確，但標點較少。第一次使用其他語言時，macOS 會先下載該語言的模型。'
       : 'Qwen3-ASR 會自動分辨語言。每句的時間準確，句子中間分成兩條字幕時，分界的時間是估算的。',
   );
+  showFileBack();
   showFiles();
 }
 

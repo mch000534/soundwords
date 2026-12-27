@@ -411,6 +411,8 @@ pub async fn translate(app: &AppHandle) -> Result<()> {
         };
         let guide = Guide {
             target: other,
+            // The whole script is in one language.
+            back: String::new(),
             ..settings.guide()
         };
         let result = digest::translate(&llm, &guide, &mut lines, |progress, _| {

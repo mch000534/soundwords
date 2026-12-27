@@ -278,6 +278,7 @@ function showTarget() {
   if (same(settings.back)) settings.back = '';
   $('back').value = settings.back;
   $('back-engine').hidden = !settings.back || settings.engine !== 'apple';
+  showFileBack();
 }
 
 async function showDictation() {

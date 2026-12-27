@@ -64,6 +64,11 @@ fn ends_clause(text: &str) -> bool {
         .ends_with(['，', '、', '；', '：', ',', ';', ':'])
 }
 
+/// Whether a line ends a sentence, by its punctuation or the silence after it.
+pub fn is_last(line: &Line, next: &Line) -> bool {
+    ends_sentence(&line.text) || next.start - line.end >= PAUSE - LINGER
+}
+
 /// Divides a text whose words have no times of their own, and spreads the time over them.
 pub fn spread(text: &str, start: f64, end: f64) -> Vec<Word> {
     let step = (end - start) / width(text).max(1) as f64;

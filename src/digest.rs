@@ -4,14 +4,18 @@ use std::time::Duration;
 
 use anyhow::{Result, bail};
 
+use crate::direction;
 use crate::language::{Language, t};
 use crate::llm::{
-    Client, Endpoint, Exchange, Guide, add_own_instructions, dictionary, language_name,
+    AS_DESCRIBED, Client, Endpoint, Exchange, Guide, add_own_instructions, dictionary, either_way,
+    language_name,
 };
-use crate::subtitles::Line;
+use crate::subtitles::{Line, is_last};
 
 /// Subtitles sent at once: enough to understand them, few enough that small models keep count.
 const BATCH: usize = 20;
+/// What comes right before a batch in the other language, to know what is being answered.
+const BEFORE: usize = 2;
 /// Characters of transcript that a model with a small context window can take.
 const PART: usize = 6000;
 /// Waits before trying again, as a long file should not fail because of one busy moment.
@@ -62,6 +66,79 @@ fn with_guide(mut system: String, guide: &Guide, first: &str) -> String {
     system
 }
 
+/// What is translated at once: a line, or what one of two people says in it.
+struct Piece {
+    line: usize,
+    text: String,
+    /// The language to translate it into, or `None` if the LLM has to find out.
+    towards: Option<String>,
+    /// Empty until it is translated.
+    translation: String,
+}
+
+/// Everything that has no translation yet, in order.
+fn pieces(guide: &Guide, lines: &[Line]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut start = 0;
+    while start < lines.len() {
+        let rest = &lines[start..];
+        let ends = rest.windows(2).position(|pair| is_last(&pair[0], &pair[1]));
+        let end = ends.map_or(lines.len(), |last| start + last + 1);
+        let texts: Vec<_> = rest[..end - start].iter().map(|line| &*line.text).collect();
+        let sentence = texts.join(" ");
+        for (line, text) in (start..end).zip(texts) {
+            if text.trim().is_empty() || !lines[line].translation.trim().is_empty() {
+                continue;
+            }
+            let parts = if guide.back.is_empty() {
+                vec![(text, Some(guide.target.as_str()))]
+            } else {
+                direction::parts_within(text, &sentence, &guide.target, &guide.back)
+            };
+            pieces.extend(parts.into_iter().map(|(text, towards)| Piece {
+                line,
+                text: text.split_whitespace().collect::<Vec<_>>().join(" "),
+                towards: towards.map(str::to_owned),
+                translation: String::new(),
+            }));
+        }
+        start = end;
+    }
+    pieces
+}
+
+/// The system prompt for the pieces that go into one language.
+fn subtitles_prompt(guide: &Guide, towards: Option<&str>) -> String {
+    let rules = include_str!("prompts/subtitles.md");
+    let always = |target: &str| format!("The translation is always into {target}.");
+    if guide.back.is_empty() {
+        let target = language_name(&guide.target);
+        let system = format!("{rules}\nTranslate into {target}.");
+        return with_guide(system, guide, &always(target));
+    }
+    let (direction, first) = match towards.map(language_name) {
+        Some(target) => (
+            format!(
+                "The speakers use two languages, and each subtitle is translated for those who use the other \
+                 one. Translate the numbered subtitles into {target}."
+            ),
+            always(target),
+        ),
+        None => (either_way(guide, "subtitle"), AS_DESCRIBED.to_owned()),
+    };
+    let mut system = format!(
+        "{rules}\n{direction}\n\nLines that start with `-|` instead of a number are what was said in between, and \
+         are translated separately. Read them to understand the conversation, but leave them out of your reply."
+    );
+    if !guide.glossary.is_empty() {
+        system.push_str(
+            "\n\nThe dictionary below works both ways: when a subtitle contains a translation from it and you \
+             translate into the language of its source, use the source.",
+        );
+    }
+    with_guide(system, guide, &first)
+}
+
 /// Translates the lines that have text but no translation yet. Those that are done stay when a later one
 /// fails. `report` gets how much is done, from 0 to 1.
 pub async fn translate(
@@ -70,38 +147,36 @@ pub async fn translate(
     lines: &mut [Line],
     mut report: impl FnMut(f64, &[Line]),
 ) -> Result<()> {
-    let target = language_name(&guide.target);
-    let system = with_guide(
-        format!(
-            "{}\nTranslate into {target}.",
-            include_str!("prompts/subtitles.md")
-        ),
-        guide,
-        &format!("The translation is always into {target}."),
-    );
-    let open: Vec<usize> = (0..lines.len())
-        .filter(|&index| {
-            !lines[index].text.trim().is_empty() && lines[index].translation.trim().is_empty()
-        })
+    let mut pieces = pieces(guide, lines);
+    // Small models mix up two languages in one reply, so each has requests of its own.
+    let mut ways: Vec<Option<String>> = Vec::new();
+    for piece in &pieces {
+        if !ways.contains(&piece.towards) {
+            ways.push(piece.towards.clone());
+        }
+    }
+    let prompts: Vec<_> = ways
+        .iter()
+        .map(|towards| subtitles_prompt(guide, towards.as_deref()))
         .collect();
-    let mut history: Vec<Exchange> = Vec::new();
-    // Taken from the end, so in reverse.
-    let mut batches: Vec<&[usize]> = open.chunks(BATCH).rev().collect();
+    let mut histories: Vec<Vec<Exchange>> = vec![Vec::new(); ways.len()];
+    let mut batches: Vec<(usize, Vec<usize>)> = Vec::new();
+    for start in (0..pieces.len()).step_by(BATCH) {
+        let chunk = start..pieces.len().min(start + BATCH);
+        for (way, towards) in ways.iter().enumerate() {
+            let same = |index: &usize| pieces[*index].towards == *towards;
+            let batch: Vec<_> = chunk.clone().filter(same).collect();
+            if !batch.is_empty() {
+                batches.push((way, batch));
+            }
+        }
+    }
+    // Taken from the end.
+    batches.reverse();
     let mut done = 0;
-    while let Some(batch) = batches.pop() {
-        let numbered = |text: fn(&Line) -> &str| {
-            batch
-                .iter()
-                .enumerate()
-                .map(|(number, &index)| {
-                    let text = text(&lines[index]).split_whitespace();
-                    format!("{}|{}", number + 1, text.collect::<Vec<_>>().join(" "))
-                })
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-        let source = numbered(|line| &line.text);
-        let reply = llm.ask(&system, &history, &source).await?;
+    while let Some((way, batch)) = batches.pop() {
+        let source = message(&pieces, &batch, !guide.back.is_empty());
+        let reply = llm.ask(&prompts[way], &histories[way], &source).await?;
         let Some(translations) = read_numbered(&reply, batch.len()) else {
             if batch.len() == 1 {
                 bail!(t(
@@ -111,29 +186,63 @@ pub async fn translate(
             }
             // Fewer lines are easier to keep apart.
             let (first, second) = batch.split_at(batch.len() / 2);
-            batches.extend([second, first]);
+            batches.extend([(way, second.to_vec()), (way, first.to_vec())]);
             continue;
         };
-        for (&index, translation) in batch.iter().zip(translations) {
-            lines[index].translation = translation;
-        }
-        let translation = numbered_translations(batch, lines);
-        history = vec![Exchange {
+        let translation = translations
+            .iter()
+            .enumerate()
+            .map(|(number, text)| format!("{}|{text}", number + 1))
+            .collect::<Vec<_>>()
+            .join("\n");
+        histories[way] = vec![Exchange {
             source,
             translation,
         }];
+        for (&index, translation) in batch.iter().zip(translations) {
+            pieces[index].translation = translation;
+        }
+        for &index in &batch {
+            finish(&pieces, index, lines);
+        }
         done += batch.len();
-        report(done as f64 / open.len() as f64, lines);
+        report(done as f64 / pieces.len() as f64, lines);
     }
     Ok(())
 }
 
-fn numbered_translations(batch: &[usize], lines: &[Line]) -> String {
-    let texts = batch.iter().enumerate();
-    texts
-        .map(|(number, &index)| format!("{}|{}", number + 1, lines[index].translation))
-        .collect::<Vec<_>>()
-        .join("\n")
+/// Numbers the pieces of a batch. `conversation` adds what was said in between in the other language.
+fn message(pieces: &[Piece], batch: &[usize], conversation: bool) -> String {
+    let (first, last) = (batch[0], batch[batch.len() - 1]);
+    let from = first.saturating_sub(if conversation { BEFORE } else { 0 });
+    let mut number = 0;
+    let mut texts = Vec::new();
+    for (index, piece) in pieces.iter().enumerate().take(last + 1).skip(from) {
+        if batch.contains(&index) {
+            number += 1;
+            texts.push(format!("{number}|{}", piece.text));
+        } else if conversation {
+            texts.push(format!("-|{}", piece.text));
+        }
+    }
+    texts.join("\n")
+}
+
+/// Fills in the line that a piece belongs to, once all of it is translated.
+fn finish(pieces: &[Piece], index: usize, lines: &mut [Line]) {
+    let line = pieces[index].line;
+    let start = pieces[..index]
+        .iter()
+        .rposition(|piece| piece.line != line)
+        .map_or(0, |before| before + 1);
+    let parts: Vec<_> = pieces[start..]
+        .iter()
+        .take_while(|piece| piece.line == line)
+        .map(|piece| piece.translation.as_str())
+        .collect();
+    if parts.iter().all(|part| !part.is_empty()) {
+        lines[line].translation = parts.join(" ");
+    }
 }
 
 /// Reads `number|text` lines, or returns `None` unless there is exactly one with text for each number.
@@ -306,6 +415,82 @@ mod tests {
             assert_eq!(lines[index].translation, format!("No. {index}句"));
         }
         assert_eq!(progress.last(), Some(&1.0));
+    }
+
+    #[tokio::test]
+    async fn two_languages_are_translated_both_ways() {
+        let llm = fake(|system, text| {
+            let mark = match system {
+                _ if system.contains("numbered subtitles into natural English") => "EN",
+                _ if system.contains("numbered subtitles into standard written Chinese") => "ZH",
+                _ => "??",
+            };
+            let numbered = text.lines().filter(|line| !line.starts_with("-|"));
+            let replies = numbered.map(|line| line.replace('|', &format!("|{mark} ")));
+            Ok(replies.collect::<Vec<_>>().join("\n"))
+        });
+        let mut lines: Vec<Line> = [
+            "你聽日得唔得閒？",
+            "Yes, I am free tomorrow.",
+            "你好。Hello, nice to meet you.",
+            "我哋嗰個",
+            "project manager",
+            "話聽日先開會。",
+            "123",
+        ]
+        .into_iter()
+        .map(|text| Line {
+            text: text.into(),
+            ..Line::default()
+        })
+        .collect();
+        let guide = Guide {
+            target: "written".into(),
+            back: "en".into(),
+            ..Guide::default()
+        };
+        translate(&llm, &guide, &mut lines, |_, _| {})
+            .await
+            .unwrap();
+        let translations: Vec<_> = lines.iter().map(|line| &*line.translation).collect();
+        assert_eq!(
+            translations,
+            [
+                "EN 你聽日得唔得閒？",
+                "ZH Yes, I am free tomorrow.",
+                "EN 你好。 ZH Hello, nice to meet you.",
+                "EN 我哋嗰個",
+                "EN project manager",
+                "EN 話聽日先開會。",
+                "?? 123",
+            ]
+        );
+        let asked = llm.asked.borrow();
+        assert_eq!(asked.len(), 3);
+        assert_eq!(
+            asked[1],
+            "-|你聽日得唔得閒？\n1|Yes, I am free tomorrow.\n-|你好。\n2|Hello, nice to meet you."
+        );
+    }
+
+    #[tokio::test]
+    async fn half_a_line_is_not_a_translation() {
+        let llm = fake(|system, _| {
+            if system.contains("subtitles into natural English") {
+                return Ok("1|Hello.".into());
+            }
+            bail!("busy")
+        });
+        let mut lines = some_lines(1);
+        lines[0].text = "你好。Hello, nice to meet you.".into();
+        let guide = Guide {
+            target: "written".into(),
+            back: "en".into(),
+            ..Guide::default()
+        };
+        let result = translate(&llm, &guide, &mut lines, |_, _| {}).await;
+        assert!(result.is_err());
+        assert_eq!(lines[0].translation, "");
     }
 
     #[tokio::test]
